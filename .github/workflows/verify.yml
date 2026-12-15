@@ -1,0 +1,56 @@
+name: Verify local SOP browser
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: macos-latest, browser: chromium, profile: desktop, python_cmd: python3}
+          - {os: ubuntu-latest, browser: chromium, profile: desktop, python_cmd: python3}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Python cases and bytecode checks
+        id: python
+        run: |
+          set -o pipefail
+          python -m compileall -q app.py catalog.py office.py tests
+          python -m unittest discover -s tests -p 'test_*.py' -v 2>&1 | tee python.log
+      - name: Install pinned browser driver
+        id: driver
+        run: npm ci && npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Browser one-click, reindex and multi-document cases
+        id: browser
+        env:
+          PYTHON: ${{ matrix.python_cmd }}
+        run: |
+          set -o pipefail
+          node --check web/app.js
+          node --check web/local-reader.js
+          (npm run test:browser -- ${{ matrix.profile }} && node tests/chrome-folder.mjs) 2>&1 | tee browser.log
+      - name: Report failure boundary
+        if: failure()
+        env:
+          PYTHON_STATE: ${{ steps.python.outcome }}
+          DRIVER_STATE: ${{ steps.driver.outcome }}
+          BROWSER_STATE: ${{ steps.browser.outcome }}
+        run: |
+          {
+            printf 'Expected: Python cases, pinned browser installation, and UI cases pass. Actual: Python=%s, driver=%s, browser=%s. The first non-successful step is the failure boundary.\n' "$PYTHON_STATE" "$DRIVER_STATE" "$BROWSER_STATE"
+            if [[ -f python.log ]]; then tail -25 python.log; fi
+            if [[ -f browser.log ]]; then tail -25 browser.log; fi
+          } >> "$GITHUB_STEP_SUMMARY"

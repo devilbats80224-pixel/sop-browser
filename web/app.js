@@ -1,0 +1,207 @@
+'use strict';
+const $=id=>document.getElementById(id);
+const make=(tag,cn,str)=>{const n=document.createElement(tag);if(cn)n.className=cn;if(str!==undefined)n.textContent=str;return n;};
+const state={docs:[],byId:new Map(),open:new Map(),localFiles:new Map(),localHints:new Map(),stamps:new Map(),root:null,chosen:null,picked:false,active:null,mode:'all',kind:''};
+const read=k=>{try {const v=JSON.parse(localStorage.getItem('sop-'+k)||'[]');return Array.isArray(v)?v:[];} catch{return [];}};
+const save=(k,rows)=>{try{localStorage.setItem('sop-'+k,JSON.stringify(rows));}catch{}};
+const vendorLabels={'applied-materials':'Applied Materials','lam-research':'Lam Research','tokyo-electron':'TEL','asml':'ASML','kla':'KLA','demo':'功能測試檔'};
+const tag=x=>vendorLabels[x]??({'model-unspecified':'機型未標示','general':'一般', 'demo-sop':'四種檔案預覽'}[x]??x);
+const vendorKeys={'amat':'applied-materials','applied materials':'applied-materials','lam':'lam-research','lam research':'lam-research','tel':'tokyo-electron','tokyo electron':'tokyo-electron','kla-tencor':'kla'};
+const vendorKey=v=>vendorKeys[v.toLowerCase()]||v;
+const suffix={pdf:'PDF',docx:'WORD',pptx:'PPT',xlsx:'XLS'};
+const heading={all:'全部手冊',favorites:'我的收藏',recent:'最近開啟'};
+function signal(s){$('summary').textContent=s}
+function optionise(node,values, first) {
+ const prev=node.value;
+ node.replaceChildren(new Option(first,''));
+ for(const k of [...new Set(values)].sort((a,b)=>tag(a).localeCompare(tag(b),'zh-Hant'))) node.append(new Option(tag(k),k));
+ if([...node.options].some(o=>o.value===prev))node.value=prev;
+}
+function categories(){
+ optionise($('vendor'),state.docs.map(r=>r.vendor),'全部設備商');
+ const first=state.docs.filter(r=>!$('vendor').value||r.vendor===$('vendor').value);
+ optionise($('model'),first.map(r=>r.model),'全部機型');
+ const second=first.filter(r=>!$('model').value||r.model===$('model').value);
+ optionise($('topic'),second.map(r=>r.topic),'全部類別');
+ const seen=new Map();
+ for(const row of state.docs)seen.set(row.vendor,(seen.get(row.vendor)||0)+1);
+ const nav=$('vendors'); nav.replaceChildren();
+ for(const [key,count] of [...seen].sort((a,b)=>tag(a[0]).localeCompare(tag(b[0]),'zh-Hant'))){
+  const b=make('button','side-btn vendor'+($('vendor').value===key?' active':'')); b.type='button';
+  b.append(make('span','vendor-dot'),make('span','vendor-text',tag(key)),make('small','',count));
+  b.onclick=()=>{$('vendor').value=$('vendor').value===key?'':key;$('model').value='';$('topic').value='';state.mode='all';categories();render();};
+  nav.append(b);
+ }
+}
+function visibleDocs(){
+ const vendor=$('vendor').value,model=$('model').value,topic=$('topic').value;
+ const tokens=$('query').value.toLowerCase().trim().split(/\s+/u).filter(Boolean);
+ const subset=state.mode==='all'?null:read(state.mode);
+ let docs=state.docs.filter(r=>(!vendor||r.vendor===vendor)&&(!model||r.model===model)&&(!topic||r.topic===topic)&&(!state.kind||r.kind===state.kind)&&(!subset||subset.includes(r.id))&&tokens.every(w=>[r.name,r.path,tag(r.vendor),r.kind].join(' ').toLowerCase().includes(w)));
+ if(subset)docs=docs.sort((a,b)=>subset.indexOf(a.id)-subset.indexOf(b.id));
+ return docs;
+}
+function toggle(id){
+ const rows=read('favorites');save('favorites',rows.includes(id)?rows.filter(x=>x!==id):[id,...rows]);render();
+}
+function render(){
+ $('list-title').textContent=heading[state.mode];$('quick').querySelectorAll('button').forEach(n=>n.classList.toggle('active',n.dataset.mode===state.mode));
+ const out=$('items'),show=visibleDocs(),favs=new Set(read('favorites'));out.replaceChildren();signal(show.length+' / '+state.docs.length+' 份');
+ if(!show.length){
+  const empty=make('div','empty'); empty.append(make('strong','',state.mode==='favorites'?'還沒有符合的收藏':'找不到符合的手冊'),make('p','','試試較短的關鍵字，或清除篩選。'));out.append(empty);return;
+ }
+ for(const row of show){
+  const card=make('article','card'+(state.active===row.id?' viewing':''));card.dataset.card=row.id;
+  const b=make('button','open'); b.type='button'; b.setAttribute('aria-label','預覽 '+row.name);
+  const txt=make('span','card-text');txt.append(make('strong','',row.name),make('small','',tag(row.vendor)+'  ›  '+tag(row.model)+'  ›  '+tag(row.topic)));
+  b.append(make('span','badge '+row.kind,suffix[row.kind]||row.kind.toUpperCase()),txt,make('span','arrow','›'));
+  b.onclick=()=>openDoc(row);
+  const star=make('button','star',favs.has(row.id)?'★':'☆');star.type='button';star.setAttribute('aria-label',(favs.has(row.id)?'取消收藏 ':'收藏 ')+row.name);star.setAttribute('aria-pressed',favs.has(row.id));star.onclick=()=>toggle(row.id);
+  card.append(b,star);out.append(card);
+ }
+}
+let requestCounter=0, scanning=false, needsLoad=false;
+async function collectLocal(){
+ const entries=state.root?SopLocal.walk(state.root):state.chosen||[];
+ const docs=new Map(),files=new Map(),stamps=new Map();
+ for await(const {path,file} of entries){
+  const kind=file.name.split('.').at(-1).toLowerCase();
+  const stamp=path+'|'+file.size+'|'+file.lastModified;
+  const id=state.stamps.get(stamp)||kind+'-'+await SopLocal.digest(file);
+  stamps.set(stamp,id);
+  if(docs.has(id))continue;
+  const before=state.localHints.get(id), parts=path.split('/').slice(0,-1);
+  const dirname=state.root?.name||'';
+  if(dirname&&(vendorLabels[vendorKey(dirname)]||vendorKey(dirname)==='kla'))parts.unshift(dirname);
+  const [v='未分類',model='未指定機型',topic='其他']=parts;
+  docs.set(id,{id,kind,path,name:before?.name||file.name.replace(/\.[^.]+$/,''),filename:file.name,
+    vendor:vendorKey(v),model,topic,sources:before?.sources||[],size:file.size,modified:file.lastModified});
+  files.set(id,file);
+ }
+ state.localFiles=files;state.stamps=stamps;
+ return [...docs.values()].sort((a,b)=>a.path.localeCompare(b.path,'zh-Hant'));
+}
+async function load(){
+ if(scanning)return;
+ const n=++requestCounter;scanning=true;
+ try{
+  let docs;
+  if(state.picked){
+   docs=await collectLocal();
+   $('folder-state').textContent=(state.root?.name||'選取的資料夾')+' · 只在 Chrome 本機讀取'+(state.root?'，自動檢查變更。':'；資料夾有變更時可重選。');
+  }else{
+   const resp=await fetch('/api/library',{cache:'no-store'});
+   if(!resp.ok)throw Error('無法讀取資料夾');
+   docs=(await resp.json()).documents;
+   state.localHints=new Map(docs.map(d=>[d.id,d]));
+  }
+  if(n!==requestCounter)return;
+  const prior=JSON.stringify(state.docs);
+  state.docs=docs;state.byId=new Map(state.docs.map(d=>[d.id,d]));
+  if(prior!==JSON.stringify(state.docs)||!$('items').childElementCount){categories();render();}
+ }catch(err){if(n===requestCounter)signal(err.name==='NotAllowedError'?'需重新授權這個資料夾。':err.message);}
+ finally{scanning=false;if(needsLoad){needsLoad=false;load();}}
+}
+function switchFolder(dir,files){
+ state.root=dir;state.chosen=files;state.picked=true;state.stamps=new Map();requestCounter++;needsLoad=scanning;
+ state.mode='all';state.kind='';$('query').value='';$('vendor').value='';$('model').value='';$('topic').value='';
+ for(const b of $('formats').children)b.classList.toggle('selected',b.dataset.kind==='');
+ for(const id of [...state.open.keys()])closeTab(id);
+ signal('正在掃描選取資料夾…');load();
+}
+function renderTable(host,rows){
+ const wrap=make('div','grid-box'),table=make('table','data-table');
+ const n=Math.max(0,...rows.map(r=>r.length));
+ if(!n){host.append(make('p','notice','未找到可顯示的文字或資料。'));return;}
+ for(const row of rows){const tr=make('tr'); for(let i=0;i<n;i++)tr.append(make('td','',row[i]||''));table.append(tr);}
+ wrap.append(table);host.append(wrap);
+}
+function notice(block,label){block.append(make('p','notice',label));}
+function safeHttps(u){try{const x=new URL(u);return x.protocol==='https:'&&!x.username&&!x.password;}catch{return false;}}
+async function makePanel(entry,panel){
+ const id=encodeURIComponent(entry.id);
+ const actions=make('div','preview-meta');actions.append(make('span','folder',entry.path));
+ for(const u of (entry.sources||[]).slice(0,1).filter(safeHttps)){
+  const a=make('a','source','公開來源 ↗');a.href=u;a.target='_blank';a.rel='noreferrer noopener';actions.append(a);
+ }
+ panel.append(actions);
+ const file=state.localFiles.get(entry.id);
+ if(entry.kind==='pdf'){
+  let url='/api/pdf/'+id;
+  if(state.picked){
+   if(!file){notice(panel,'原檔已移除，請重新選取資料夾。');return;}
+   if(!(await file.slice(0,5).text()).startsWith('%PDF-')){notice(panel,'不是有效的 PDF');return;}
+   if(!panel.isConnected)return;
+   url=URL.createObjectURL(new Blob([file],{type:'application/pdf'}));panel.dataset.blob=url;
+  }
+  const f=make('iframe','pdf-frame');f.title='PDF 預覽：'+entry.name;f.src=url;
+  const a=make('a','source','另開 PDF ↗');a.href=f.src;a.target='_blank';a.rel='noopener';actions.append(a);
+  panel.append(f);return;
+ }
+ const body=make('div','office-sheet');panel.append(body);notice(body,'讀取同一份原檔…');
+ try{
+  let x;
+  if(state.picked){if(!file)throw Error('原檔已移除，請重新掃描。');x=await SopLocal.office(file,entry.kind);}
+  else {const resp=await fetch('/api/preview/'+id);x=await resp.json();if(!resp.ok)throw Error(x.error||'無法開啟文件');}
+  body.replaceChildren();
+  if(entry.kind==='docx'){
+   notice(body,'Word 閱讀預覽 · 顯示正文與表格，非原樣排版');
+   for(const b of x.blocks){if(b.type==='table')renderTable(body,b.rows);else body.append(make('p','paragraph',b.text));}
+   if(!x.blocks.length||x.limited)notice(body,'部分圖文、頁面樣式或後續內容可能未顯示。');
+  } else if(entry.kind==='pptx'){
+   notice(body,'PowerPoint 閱讀預覽 · 依投影片顯示文字，非完整投影片畫面');
+   for(const s of x.slides){const slide=make('article','slide');slide.append(make('small','eyebrow','投影片 '+s.number));for(const line of s.lines)slide.append(make('p','paragraph',line));body.append(slide);}
+   if(!x.slides.length||x.limited)notice(body,'可能只有圖片或已超出預覽頁數。');
+  } else {
+   notice(body,'Excel 閱讀預覽 · 使用檔案內儲存的值，不執行公式或巨集');
+   const choices=make('div','sheet-tabs'),view=make('div','sheet-data');body.append(choices,view);
+   for(const [idx,s] of x.sheets.entries()){
+    const bt=make('button','outline',s.name);bt.type='button';bt.onclick=()=>{for(const b of choices.children)b.classList.remove('selected');bt.classList.add('selected');view.replaceChildren();renderTable(view,s.rows);if(s.limited)notice(view,'限前 200 列、32 欄。');};
+    choices.append(bt);if(!idx)bt.click();
+   }
+   if(!x.sheets.length)notice(view,'沒有可顯示的工作表。');
+  }
+ }catch(e){body.replaceChildren();notice(body,e.message);}
+}
+function openDoc(entry){
+ const id=entry.id;
+ if(!state.open.has(id)){
+  const panel=make('section','document-panel');panel.dataset.doc=id;panel.hidden=true;$('frames').append(panel);
+  state.open.set(id,{entry,panel});makePanel(entry,panel).catch(e=>notice(panel,e.message));
+ }
+ state.active=id;save('recent',[id,...read('recent').filter(x=>x!==id)].slice(0,50));syncPreview();
+}
+function syncPreview(){
+ const item=state.open.get(state.active);$('shell').classList.toggle('has-preview',!!item);$('preview').hidden=!item;
+ if(item)$('preview-title').textContent=item.entry.name;
+ $('items').querySelectorAll('.card').forEach(n=>n.classList.toggle('viewing',n.dataset.card===state.active));
+ for(const [id,doc] of state.open)doc.panel.hidden=id!==state.active;
+ const dock=$('dock');dock.hidden=!state.open.size;$('dock-count').textContent=state.open.size;const tabs=$('tabs');tabs.replaceChildren();
+ for(const [id,doc] of state.open){
+  const tab=make('span','dock-tab'+(state.active===id?' current':'')); const open=make('button','tab-open',doc.entry.name);open.type='button';open.setAttribute('aria-label','切換到 '+doc.entry.name);open.onclick=()=>{state.active=id;syncPreview();};
+  const close=make('button','tab-close','×');close.type='button';close.setAttribute('aria-label','關閉 '+doc.entry.name);close.onclick=()=>closeTab(id);
+  tab.append(open,close);tabs.append(tab);
+ }
+ document.body.classList.toggle('has-dock',!!state.open.size);
+}
+function closeTab(id){const p=state.open.get(id)?.panel;if(p?.dataset.blob)URL.revokeObjectURL(p.dataset.blob);p?.remove();state.open.delete(id);if(state.active===id)state.active=[...state.open.keys()].at(-1)||null;syncPreview();}
+$('minimize').onclick=()=>{state.active=null;syncPreview();$('query').focus({preventScroll:true});};
+$('close').onclick=()=>closeTab(state.active);
+$('pick-folder').onclick=async()=>{
+ if(typeof window.showDirectoryPicker==='function'){
+  try{const h=await window.showDirectoryPicker({mode:'read'});switchFolder(h,null);return;}
+  catch(e){if(e.name==='AbortError')return;}
+ }
+ $('folder-files').click();
+};
+$('folder-files').onchange=e=>{if(e.target.files.length)switchFolder(null,SopLocal.snapshots(e.target.files));e.target.value='';};
+$('refresh').onclick=()=>state.picked&&!state.root?$('folder-files').click():load();
+$('query').oninput=render;
+$('vendor').onchange=()=>{$('model').value='';$('topic').value='';categories();render()};
+$('model').onchange=()=>{$('topic').value='';categories();render()};
+$('topic').onchange=render;
+$('quick').onclick=e=>{const b=e.target.closest('button');if(!b)return;state.mode=b.dataset.mode;$('vendor').value='';$('model').value='';$('topic').value='';categories();render();};
+$('formats').onclick=e=>{const b=e.target.closest('button');if(!b)return;state.kind=b.dataset.kind;for(const tab of $('formats').children)tab.classList.toggle('selected',tab===b);render();};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.active)$('minimize').click();if(e.key==='/'&&!e.target.matches('input,textarea,select')){e.preventDefault();$('query').focus();}});
+load();
+setInterval(()=>{if(!document.hidden)load()},3000);
