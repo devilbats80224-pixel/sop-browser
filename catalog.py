@@ -5,6 +5,8 @@ from pathlib import Path
 from threading import RLock
 from urllib.parse import urlsplit
 import json
+import os
+import stat
 import re
 import time
 
@@ -21,6 +23,7 @@ class Entry:
     facets: tuple[str, ...]
     sources: tuple[str, ...]
     title: str
+    stat: object
 
     def public(self):
         return dict(id=self.key, name=self.title or self.path.stem, filename=self.path.name,
@@ -71,6 +74,15 @@ class Catalog:
         self.scanned = float("-inf")
         self.duplicates = 0
 
+    def open_file(self, path, expected=None):
+        return path.open("rb")
+
+    def paths(self):
+        return self.root.rglob("*")
+
+    def accepted(self, st):
+        return True
+
     def scan(self, force=False):
         with self.guard:
             if not force and time.monotonic() - self.scanned < self.interval:
@@ -82,7 +94,7 @@ class Catalog:
             current, docs = {}, {}
             folders = []
             duplicates = 0
-            for path in sorted(self.root.rglob("*")):
+            for path in sorted(self.paths()):
                 try:
                     relative = path.relative_to(self.root)
                     if (any(s.startswith((".", "~$")) for s in relative.parts)
@@ -96,12 +108,12 @@ class Catalog:
                     if not path.is_file() or path.suffix.lower() not in SUPPORTED:
                         continue
                     st = path.stat()
-                    if not 0 < st.st_size <= MAX_BYTES:
+                    if not 0 < st.st_size <= MAX_BYTES or not self.accepted(st):
                         continue
                     stamp = (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
                     key = self.seen.get(stamp)
                     if not key:
-                        with path.open("rb") as fh:
+                        with self.open_file(path, st) as fh:
                             h = sha256()
                             while chunk := fh.read(1024 * 1024): h.update(chunk)
                             key = path.suffix.lower()[1:] + "-" + h.hexdigest()
@@ -112,7 +124,7 @@ class Catalog:
                     name, refs = annotations.get(key.split("-", 1)[1], ("", ()))
                     facets = tuple((relative.parts[i] if i < len(relative.parts) - 1 else default)
                                    for i, default in enumerate(("未分類", "未指定機型", "其他")))
-                    docs[key] = Entry(key, path, relative.as_posix(), st.st_size, st.st_mtime_ns // 1000000, facets, refs, name)
+                    docs[key] = Entry(key, path, relative.as_posix(), st.st_size, st.st_mtime_ns // 1000000, facets, refs, name, st)
                 except (OSError, RuntimeError):
                     continue
             self.seen, self.docs, self.scanned, self.duplicates = current, docs, time.monotonic(), duplicates
@@ -123,3 +135,96 @@ class Catalog:
         # Revalidate the actual file identity. A moved/replaced/deleted path is never served as stale content.
         self.scan(force=True)
         return self.docs.get(key)
+
+
+class ConfinedCatalog(Catalog):
+    """LAN reads hold a pinned root and never follow symlinks at any level."""
+    def __init__(self, root, smb_mount_root=None):
+        if (not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY")
+                or os.open not in os.supports_dir_fd or os.scandir not in os.supports_fd):
+            raise ValueError("Private LAN mode requires macOS/Linux descriptor-relative reads")
+        root = Path(root)
+        if not root.is_absolute() or root.resolve(strict=True) != root:
+            raise ValueError("Private LAN requires a canonical absolute library path")
+        self.mount = self.mount_identity = None
+        if smb_mount_root is not None:
+            mount = Path(smb_mount_root)
+            if (not mount.is_absolute() or not root.is_relative_to(mount) or
+                    not mount.is_dir() or mount.resolve(strict=True) != mount or not os.path.ismount(mount)):
+                raise ValueError("Expected an explicit active mount point containing the library")
+            st = mount.stat(follow_symlinks=False)
+            self.mount, self.mount_identity = mount, (st.st_dev, st.st_ino)
+        super().__init__(root)
+        self.anchor = os.open(self.root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        st = os.fstat(self.anchor)
+        self.identity = st.st_dev, st.st_ino
+
+    def close(self):
+        os.close(self.anchor)
+
+    def paths(self):
+        def visit(dirfd, path):
+            with os.scandir(dirfd) as entries:
+                for entry in entries:
+                    if entry.name.startswith((".", "~$")) or (path == self.root and entry.name in {"__MACOSX", "node_modules"}):
+                        continue
+                    child = path / entry.name
+                    try:
+                        st = entry.stat(follow_symlinks=False)
+                        if st.st_dev != self.identity[0]:
+                            continue
+                        if stat.S_ISDIR(st.st_mode):
+                            opened = os.open(entry.name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=dirfd)
+                            try:
+                                current = os.fstat(opened)
+                                if (current.st_dev, current.st_ino) != (st.st_dev, st.st_ino):
+                                    continue
+                                yield child
+                                yield from visit(opened, child)
+                            finally:
+                                os.close(opened)
+                        elif stat.S_ISREG(st.st_mode) and entry.name.lower().endswith(tuple(SUPPORTED)):
+                            yield child
+                    except OSError:
+                        continue
+        return visit(self.anchor, self.root)
+
+    def accepted(self, st):
+        return st.st_nlink == 1 and st.st_dev == self.identity[0]
+
+    def scan(self, force=False):
+        # Do not disclose a fallback directory or a replacement mount.
+        if self.mount is not None:
+            if not os.path.ismount(self.mount):
+                raise OSError("Configured LAN mount no longer present")
+            st = self.mount.stat(follow_symlinks=False)
+            if (st.st_dev, st.st_ino) != self.mount_identity:
+                raise OSError("Configured LAN mount changed")
+        st = self.root.stat(follow_symlinks=False)
+        if not stat.S_ISDIR(st.st_mode) or (st.st_dev, st.st_ino) != self.identity:
+            raise OSError("LAN library root changed")
+        return super().scan(force)
+
+    def open_file(self, path, expected=None):
+        parts = path.relative_to(self.root).parts
+        directory = os.dup(self.anchor)
+        fd = None
+        try:
+            for part in parts[:-1]:
+                child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)
+                os.close(directory)
+                directory = child
+            fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+            st = os.fstat(fd)
+            if not stat.S_ISREG(st.st_mode) or not self.accepted(st) or not 0 < st.st_size <= MAX_BYTES:
+                raise OSError("File is not a confined regular document")
+            if expected is not None and (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns) != (
+                    expected.st_dev, expected.st_ino, expected.st_size, expected.st_mtime_ns, expected.st_ctime_ns):
+                raise OSError("Document changed while opening")
+            stream = os.fdopen(fd, "rb")
+            fd = None
+            return stream
+        finally:
+            if fd is not None:
+                os.close(fd)
+            os.close(directory)

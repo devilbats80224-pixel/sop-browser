@@ -1,5 +1,5 @@
-"""SOP browser, bound to localhost. No upload API."""
-import argparse, json, mimetypes, re, webbrowser
+"""SOP browser: loopback by default; opt-in authenticated private LAN TLS."""
+import argparse, base64, hmac, ipaddress, json, mimetypes, re, ssl, stat, webbrowser
 from threading import Timer
 from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 from zipfile import BadZipFile
 from xml.etree.ElementTree import ParseError
 
-from catalog import Catalog
+from catalog import Catalog, ConfinedCatalog
 from office import preview
 
 PUBLIC=Path(__file__).resolve().parent/"web"
@@ -37,32 +37,51 @@ class Handler(BaseHTTPRequestHandler):
         self.do_GET()
 
     def do_GET(self):
-        host=self.headers.get("Host","")
         port=self.server.server_port
-        if host not in {f"127.0.0.1:{port}", f"localhost:{port}"}:
-            self.json({"error":"僅允許本機存取"},403); return
+        hosts=self.headers.get_all("Host", [])
+        lan=getattr(self.server,"lan_name",None)
+        allowed={f"{lan}:{port}"} if lan else {f"127.0.0.1:{port}",f"localhost:{port}"}
+        if lan and port==443: allowed.add(lan)
+        if len(hosts)!=1 or hosts[0].lower() not in allowed:
+            self.json({"error":"不允許此主機位址"},403); return
+        if lan:
+            origin=self.headers.get("Origin")
+            if (origin and origin!="https://"+hosts[0].lower()) or self.headers.get("Sec-Fetch-Site") in {"cross-site","same-site"}:
+                self.json({"error":"不允許跨來源存取"},403); return
+            auth=self.headers.get_all("Authorization", [])
+            if len(auth)!=1 or not hmac.compare_digest(auth[0].encode("latin1"),self.server.credential):
+                self.send_response(401)
+                self.send_header("WWW-Authenticate",'Basic realm="Private SOP"')
+                self.headers_common("text/plain; charset=utf-8",0)
+                self.end_headers();return
         route=urlsplit(self.path).path
         files={"/":"index.html","/style.css":"style.css","/app.js":"app.js","/local-reader.js":"local-reader.js"}
         if route in files:
             path=PUBLIC/files[route]
             self.send(path.read_bytes(),(mimetypes.guess_type(path)[0] or "text/plain")+"; charset=utf-8"); return
         if route=="/api/library":
-            docs=self.server.catalog.scan()
+            try: docs=self.server.catalog.scan()
+            except OSError:
+                self.json({"error":"指定的文件庫目前無法讀取"},503);return
             self.json({"documents":[d.public() for d in docs.values()],"duplicates":self.server.catalog.duplicates,"folders":self.server.catalog.folders});return
         match=re.fullmatch(r"/api/(preview|pdf)/([a-z]{3,4}-[a-f0-9]{64})",route)
         if match:
-            mode,key=match.groups(); entry=self.server.catalog.get(key)
+            mode,key=match.groups()
+            try: entry=self.server.catalog.get(key)
+            except OSError:
+                self.json({"error":"指定的文件庫目前無法讀取"},503);return
             if not entry: self.json({"error":"找不到該文件，可能已刪除或移到資料夾外"},404);return
             try:
                 if mode=="pdf" and entry.path.suffix.lower()==".pdf": self.pdf(entry);return
                 if mode=="preview" and entry.path.suffix.lower() in {".docx",".pptx",".xlsx"}:
-                    self.json(preview(entry.path));return
+                    with self.server.catalog.open_file(entry.path,entry.stat) as stream:
+                        self.json(preview(stream,entry.path.suffix.lower()));return
             except (ValueError, OSError, BadZipFile, KeyError, ParseError, RuntimeError):
                 self.json({"error":"無法預覽：檔案不完整、已加密或超出支援範圍"},422);return
         self.json({"error":"找不到可預覽文件"},404)
 
     def pdf(self, entry):
-        with entry.path.open("rb") as fh:
+        with self.server.catalog.open_file(entry.path,entry.stat) as fh:
             if fh.read(5)!=b"%PDF-": self.json({"error":"不是有效的 PDF"},422);return
             total=entry.size; low=0; high=total-1; status=200
             if span:=self.headers.get("Range"):
@@ -95,18 +114,81 @@ class LoopbackHTTPServer(ThreadingHTTPServer):
         self.server_name, self.server_port = self.server_address
 
 
-def make_server(root,meta=None,port=8765):
-    server=LoopbackHTTPServer(("127.0.0.1",port), Handler)
-    server.catalog=Catalog(root,meta)
+class PrivateLanServer(LoopbackHTTPServer):
+    def finish_request(self, request, client_address):
+        # TLS handshakes run in a request thread, with an I/O timeout.
+        request.settimeout(10)
+        try:
+            with self.tls.wrap_socket(request, server_side=True) as secure:
+                super().finish_request(secure, client_address)
+        except (OSError, ssl.SSLError):
+            return
+
+    def server_close(self):
+        super().server_close()
+        if hasattr(self,"catalog"): self.catalog.close()
+
+
+def make_server(root,meta=None,port=8765,*,lan_host=None,lan_name=None,certificate=None,private_key=None,password_file=None,smb_mount_root=None):
+    settings=(lan_host,lan_name,certificate,private_key,password_file)
+    if all(x is None for x in settings) and smb_mount_root is None:
+        server=LoopbackHTTPServer(("127.0.0.1",port),Handler)
+        try:
+            server.catalog=Catalog(root,meta)
+            return server
+        except Exception:
+            server.server_close()
+            raise
+    if not all(settings) or meta is not None:
+        raise ValueError("Private LAN requires bind/name/TLS/password and one explicit library (no metadata import)")
+    addr=ipaddress.IPv4Address(lan_host)
+    # RFC1918 allows only deliberately addressed private IPv4; loopback also
+    # permitted for local acceptance. Never listen on wildcard or public IPs.
+    allowed=any(addr in ipaddress.IPv4Network(n) for n in ("10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","127.0.0.0/8"))
+    name=lan_name.lower()
+    if not allowed or not re.fullmatch(r"[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?",name):
+        raise ValueError("Use an explicit private IPv4 and valid TLS hostname")
+    pw=Path(password_file)
+    if pw.is_symlink() or not pw.is_file() or stat.S_IMODE(pw.stat().st_mode)&0o077:
+        raise ValueError("Password file must be a real, owner-readable-only file (chmod 600)")
+    with pw.open("rb") as f: password=f.read(1025).rstrip(b"\r\n")
+    if not re.fullmatch(rb"[!-~]{24,128}",password):
+        raise ValueError("Private LAN password must be 24–128 printable ASCII characters without spaces")
+    ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);ctx.minimum_version=ssl.TLSVersion.TLSv1_2
+    ctx.load_cert_chain(certificate,private_key)
+    catalog=ConfinedCatalog(root,smb_mount_root=smb_mount_root)
+    try:
+        server=PrivateLanServer((lan_host,port),Handler)
+    except BaseException:
+        catalog.close();raise
+    server.catalog=catalog
+    server.credential=b"Basic "+base64.b64encode(b"sop:"+password)
+    server.lan_name=name
+    server.tls=ctx
     return server
+
 
 def main():
     p=argparse.ArgumentParser(description="唯讀本機 SOP 檔案庫")
-    p.add_argument("--library",type=Path,default=Path("sop-library"));p.add_argument("--meta",type=Path,default=Path("local-corpus.json"));p.add_argument("--port",type=int,default=8765)
+    p.add_argument("--library",type=Path);p.add_argument("--meta",type=Path);p.add_argument("--port",type=int,default=8765)
     p.add_argument("--open",action="store_true",help="用預設瀏覽器開啟")
+    p.add_argument("--private-lan",action="store_true")
+    p.add_argument("--bind");p.add_argument("--lan-name")
+    p.add_argument("--certificate",type=Path);p.add_argument("--private-key",type=Path)
+    p.add_argument("--password-file",type=Path)
+    p.add_argument("--smb-mount-root",type=Path,help="require a live mounted share at this canonical absolute path")
     args=p.parse_args()
-    with make_server(args.library,args.meta,args.port) as server:
-        url=f"http://127.0.0.1:{server.server_port}"
+    settings=dict(lan_host=args.bind,lan_name=args.lan_name,certificate=args.certificate,
+                  private_key=args.private_key,password_file=args.password_file)
+    if args.private_lan and (not args.library or not all(settings.values()) or args.meta or args.open):
+        p.error("Private LAN requires an explicit absolute --library, --bind, --lan-name, TLS files and password file; no --meta/--open")
+    if not args.private_lan and (any(settings.values()) or args.smb_mount_root is not None):
+        p.error("LAN flags require explicit --private-lan")
+    with make_server(args.library or Path("sop-library"),
+                     None if args.private_lan else args.meta or Path("local-corpus.json"),
+                     args.port,smb_mount_root=args.smb_mount_root,**settings) as server:
+        url=(f"https://{args.lan_name}:{server.server_port}" if args.private_lan else
+             f"http://127.0.0.1:{server.server_port}")
         print(f"SOP 檔案庫：{url}",flush=True)
         if args.open: Timer(.3,webbrowser.open,args=(url,)).start()
         try: server.serve_forever()
