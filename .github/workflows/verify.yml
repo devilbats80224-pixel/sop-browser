@@ -188,5 +188,5 @@ jobs:
       - name: Report first failure boundary
         if: failure()
         run: |
-          printf 'Expected exact package gate, publish and online readback success. Actual gate=%s artifact visibility=%s publish=%s readback=%s.\n' '${{ steps.gate.outcome }}' '${{ steps.publish.outcome }}' '${{ steps.readback.outcome }}' >> "$GITHUB_STEP_SUMMARY"
+          printf 'Expected exact package gate, publish and online readback success. Actual gate=%s artifact visibility=%s publish=%s readback=%s.\n' '${{ steps.gate.outcome }}' '${{ steps.pages_visibility.outcome }}' '${{ steps.publish.outcome }}' '${{ steps.readback.outcome }}' >> "$GITHUB_STEP_SUMMARY"
           if test -f readback.log; then tail -4 readback.log >> "$GITHUB_STEP_SUMMARY"; fi
