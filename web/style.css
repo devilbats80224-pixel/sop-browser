@@ -23,3 +23,4 @@
 .filters{grid-template-columns:minmax(0,1fr)}.filters label{max-width:410px}
 
 .pdf-page-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}.pdf-page-bar button{min-height:38px}.pdf-page-bar input{width:4em;min-height:36px}.pdf-viewer canvas{max-width:100%;height:auto;width:100%}
+.literal-text{white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;margin:0;padding:12px;line-height:1.55}

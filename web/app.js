@@ -63,7 +63,7 @@ function visibleDocs(){
  const folder=state.selectedFolder;
  const tokens=$('query').value.toLowerCase().trim().split(/\s+/u).filter(Boolean);
  const subset=state.mode==='all'?null:read(state.mode);
- let docs=state.docs.filter(r=>(!folder||r.path.startsWith(folder+'/'))&&(!state.kind||r.kind===state.kind)&&(!subset||subset.includes(r.id))&&tokens.every(w=>[r.name,r.path,r.kind].join(' ').toLowerCase().includes(w)));
+ let docs=state.docs.filter(r=>(!folder||r.path.startsWith(folder+'/'))&&(!state.kind||(state.kind==='text'?SopLocal.isText(r.kind):r.kind===state.kind))&&(!subset||subset.includes(r.id))&&tokens.every(w=>[r.name,r.path,r.kind].join(' ').toLowerCase().includes(w)));
  if(subset)docs=docs.sort((a,b)=>subset.indexOf(a.id)-subset.indexOf(b.id));
  return docs;
 }
@@ -83,6 +83,7 @@ function render(){
   const card=make('article','card'+(state.active===row.id?' viewing':''));card.dataset.card=row.id;
   const b=make('button','open'); b.type='button'; b.setAttribute('aria-label','預覽 '+row.name);
   const txt=make('span','card-text');txt.append(make('strong','',row.name),make('small','',row.path.split('/').slice(0,-1).join('  ›  ')||'根資料夾'));
+  if(row.preview&&row.preview!=='ready')txt.append(make('small','preview-unavailable','僅列名 · 無法預覽'));
   b.append(make('span','badge '+row.kind,suffix[row.kind]||row.kind.toUpperCase()),txt,make('span','arrow','›'));
   b.onclick=()=>openDoc(row);
   const star=make('button','star',favs.has(row.id)?'★':'☆');star.type='button';star.setAttribute('aria-label',(favs.has(row.id)?'取消收藏 ':'收藏 ')+row.name);star.setAttribute('aria-pressed',favs.has(row.id));star.onclick=()=>toggle(row.id);
@@ -98,14 +99,15 @@ async function collectLocal(progress){
   if(directory){folders.add(path);continue;}
   const kind=file.name.split('.').at(-1).toLowerCase();
   const stamp=path+'|'+file.size+'|'+file.lastModified;
-  const id=state.stamps.get(stamp)||kind+'-'+await SopLocal.digest(file);
+  const preview=SopLocal.previewStatus(file,kind);
+  const id=preview==='ready'?(state.stamps.get(stamp)||kind+'-'+await SopLocal.digest(file)):'meta-'+await SopLocal.digest(new Blob([path]));
   stamps.set(stamp,id);progress(++checked);
   if(docs.has(id))continue;
   const before=state.localHints.get(id), parts=path.split('/').slice(0,-1);
   const [v='未分類',model='未指定機型',topic='其他']=parts;
-  docs.set(id,{id,kind,path,name:before?.name||file.name.replace(/\.[^.]+$/,''),filename:file.name,
+  docs.set(id,{id,kind,path,name:before?.name||file.name.replace(/\.[^.]+$/,''),filename:file.name,preview,
     vendor:v,model,topic,sources:before?.sources||[],size:file.size,modified:file.lastModified});
-  files.set(id,file);
+  if(preview==='ready')files.set(id,file);
  }
  state.localFiles=files;state.stamps=stamps;
  return {docs:[...docs.values()].sort((a,b)=>byName(a.path,b.path)),folders:[...folders]};
@@ -120,7 +122,7 @@ async function load(){
    ({docs,folders}=await collectLocal(checked=>{
     if(selectedScan&&n===requestCounter&&(checked===1||checked%10===0))pickerStatus('正在讀取本機文件：已檢查 '+checked+' 份…',true);
    }));
-   if(n===requestCounter&&selectedScan)pickerStatus(docs.length?'已讀取 '+docs.length+' 份本機文件。':'沒有找到支援的 PDF、Word、PowerPoint 或 Excel 文件。');
+   if(n===requestCounter&&selectedScan)pickerStatus(docs.length?(docs.some(d=>d.preview!=='ready')?'已找到 '+docs.length+' 份本機文件（含僅列名的檔案）。':'已讀取 '+docs.length+' 份本機文件。'):'沒有找到可預覽的檔案。支援 PDF、DOCX、PPTX、XLSX 和純文字（2 MB 以內）。');
    $('folder-state').textContent=(state.root?.name||'選取的文件')+' · 只在瀏覽器本機讀取'+(state.root?'，自動檢查變更。':'；資料夾有變更時可重選。');
   }else if(staticPages){
    docs=[];folders=[];
@@ -161,6 +163,11 @@ async function makePanel(entry,panel){
   const a=make('a','source','公開來源 ↗');a.href=u;a.target='_blank';a.rel='noreferrer noopener';actions.append(a);
  }
  panel.append(actions);
+ if(entry.preview&&entry.preview!=='ready'){
+  const reason={'text-limit':'純文字預覽上限為 2 MiB。請在原電腦開啟。','size-limit':'超過網頁預覽大小上限（128 MiB）。請在原電腦開啟。',empty:'檔案是空的，沒有內容可預覽。'}[entry.preview];
+  notice(panel,reason||'此格式目前不能在網頁內預覽，須在原電腦開啟。');
+  return;
+ }
  const file=state.localFiles.get(entry.id);
  if(entry.kind==='pdf'){
   let url='/api/pdf/'+id;
@@ -180,6 +187,34 @@ async function makePanel(entry,panel){
   return;
  }
  const body=make('div','office-sheet');panel.append(body);notice(body,'讀取同一份原檔…');
+ if(SopLocal.isText(entry.kind)){
+  async function loadText(legacy=false){
+   try{
+    let x;
+    if(state.picked){if(!file)throw Error('原檔已移除，請重新掃描。');x=await SopLocal.text(file,legacy);}
+    else{
+     let response;
+     try{response=await fetch('/api/preview/'+id+(legacy?'?encoding=big5':''));}
+     catch{throw Error('連不到電腦分享，可能是連線中斷或分享已關閉。');}
+     if(response.status===401||response.status===403)throw Error('電腦分享拒絕存取，請重新登入或確認閱讀權限。');
+     if(response.status===503)throw Error('電腦目前讀不到共享資料夾，請確認分享或掛載仍開著。');
+     try{x=await response.json();}catch{throw Error('電腦回傳的預覽資料不完整。');}
+     if(!response.ok)throw Object.assign(Error(x.error||'無法開啟文件'),{big5:x.big5});
+    }
+    body.replaceChildren();
+    if(x.encoding==='big5')notice(body,'以 Big5／CP950 顯示原文');
+    body.append(make('pre','literal-text',x.text));
+   }catch(e){
+    body.replaceChildren();notice(body,e.message);
+    if(e.big5&&!legacy){
+     const retry=make('button','outline','以 Big5／CP950 重新讀取');retry.type='button';
+     retry.onclick=()=>{retry.disabled=true;loadText(true);};body.append(retry);
+    }
+   }
+  }
+  await loadText();return;
+ }
+
  try{
   let x;
   if(state.picked){if(!file)throw Error('原檔已移除，請重新掃描。');x=await SopLocal.office(file,entry.kind);}
@@ -285,7 +320,7 @@ for(const input of [$('folder-files'),$('single-files')]){
   const snapshots=SopLocal.snapshots(e.target.files);
   e.target.value='';
   if(snapshots.length)switchFolder(null,snapshots);
-  else pickerStatus('沒有選取支援的 PDF、Word、PowerPoint 或 Excel 文件。');
+  else pickerStatus('沒有選取可預覽的檔案。支援 PDF、DOCX、PPTX、XLSX 和純文字（2 MB 以內）。');
  };
 }
 $('refresh').onclick=()=>state.picked&&!state.root?$('pick-folder').click():load();

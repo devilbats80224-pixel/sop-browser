@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 from zipfile import BadZipFile
 from xml.etree.ElementTree import ParseError
 
-from catalog import Catalog, ConfinedCatalog
+from catalog import MAX_TEXT_BYTES, TEXT_SUFFIXES, Catalog, ConfinedCatalog
 from office import preview
 
 PUBLIC=Path(__file__).resolve().parent/"web"
@@ -54,7 +54,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("WWW-Authenticate",'Basic realm="Private SOP"')
                 self.headers_common("text/plain; charset=utf-8",0)
                 self.end_headers();return
-        route=urlsplit(self.path).path
+        request=urlsplit(self.path)
+        route=request.path
         files={"/":"index.html","/style.css":"style.css","/app.js":"app.js","/local-reader.js":"local-reader.js", **{"/"+n:n for n in ("mobile-pdf.mjs","pdf.min.mjs","pdf.worker.min.mjs","pdfjs-LICENSE.txt")}}
         if route in files:
             path=PUBLIC/files[route]
@@ -67,15 +68,39 @@ class Handler(BaseHTTPRequestHandler):
             except OSError:
                 self.json({"error":"指定的文件庫目前無法讀取"},503);return
             self.json({"documents":[d.public() for d in docs.values()],"duplicates":self.server.catalog.duplicates,"folders":self.server.catalog.folders});return
-        match=re.fullmatch(r"/api/(preview|pdf)/([a-z]{3,4}-[a-f0-9]{64})",route)
+        match=re.fullmatch(r"/api/(preview|pdf)/([a-z]{2,4}-[a-f0-9]{64})",route)
         if match:
             mode,key=match.groups()
             try: entry=self.server.catalog.get(key)
             except OSError:
                 self.json({"error":"指定的文件庫目前無法讀取"},503);return
             if not entry: self.json({"error":"找不到該文件，可能已刪除或移到資料夾外"},404);return
+            if entry.preview != "ready":
+                self.json({"error":"此檔案不提供網頁預覽"},422);return
             try:
                 if mode=="pdf" and entry.path.suffix.lower()==".pdf": self.pdf(entry);return
+                if mode=="preview" and entry.path.suffix.lower() in TEXT_SUFFIXES:
+                    with self.server.catalog.open_file(entry.path,entry.stat) as stream:
+                        data=stream.read(MAX_TEXT_BYTES+1)
+                    if len(data)>MAX_TEXT_BYTES:
+                        self.json({"error":"純文字預覽上限為 2 MB"},422);return
+                    unsafe = re.compile(r"[\x00-\x08\x0b\x0e-\x1f\x7f]")
+                    try:
+                        value=data.decode("utf-16" if data.startswith((b"\xff\xfe",b"\xfe\xff")) else "utf-8-sig")
+                    except UnicodeError:
+                        can_retry = not data.startswith((b"\xff\xfe", b"\xfe\xff", b"\xef\xbb\xbf")) and not unsafe.search(data.decode("latin-1"))
+                        if request.query!="encoding=big5" or not can_retry:
+                            self.json({"error":"無法讀取純文字；請使用 UTF-8 或含 BOM 的 UTF-16。","big5":can_retry},422);return
+                        try:
+                            value=data.decode("cp950")
+                        except UnicodeError:
+                            self.json({"error":"Big5／CP950 無法解碼這份文件。"},422);return
+                        if unsafe.search(value):
+                            self.json({"error":"Big5／CP950 無法解碼這份文件。"},422);return
+                        self.json({"text":value,"encoding":"big5"});return
+                    if unsafe.search(value):
+                        self.json({"error":"無法讀取純文字；文件含有不支援的控制字元。"},422);return
+                    self.json({"text":value});return
                 if mode=="preview" and entry.path.suffix.lower() in {".docx",".pptx",".xlsx"}:
                     with self.server.catalog.open_file(entry.path,entry.stat) as stream:
                         self.json(preview(stream,entry.path.suffix.lower()));return

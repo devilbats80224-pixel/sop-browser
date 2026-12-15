@@ -2,7 +2,10 @@
 // Local File handles and ZIP reads never pass through the network.
 window.SopLocal=(()=>{
  const MAX_FILE=128*1024*1024,MAX_XML=24*1024*1024;
- const kinds=new Set(['pdf','docx','pptx','xlsx']);
+ const textKinds=new Set(['txt','md','csv','tsv','log','json','xml','yaml','yml']);
+ const MAX_TEXT=2*1024*1024;
+ const listOnly=new Set(['doc','ppt','xls','rtf','odt','ods','odp','docm','pptm','xlsm','pages','numbers','epub']);
+ const kinds=new Set(['pdf','docx','pptx','xlsx',...textKinds,...listOnly]);
  const end=tag=>tag.split(':').at(-1);
  const matches=(n,tag)=>Array.from(n?.getElementsByTagNameNS('*',tag)||[]);
  const children=(n,tag)=>Array.from(n?.children||[]).filter(x=>!tag||x.localName===tag);
@@ -18,7 +21,12 @@ window.SopLocal=(()=>{
   const sha=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
   return [...new Uint8Array(sha)].map(x=>x.toString(16).padStart(2,'0')).join('');
  }
- function supported(file){const k=file.name.split('.').at(-1).toLowerCase();return !file.name.startsWith('~$')&&kinds.has(k)&&file.size>0&&file.size<=MAX_FILE;}
+ function supported(file){return !file.name.startsWith('~$')&&file.name.includes('.')&&kinds.has(file.name.split('.').at(-1).toLowerCase());}
+ function previewStatus(file,k){
+  if(listOnly.has(k))return 'unsupported';
+  if(file.size>(textKinds.has(k)?MAX_TEXT:MAX_FILE))return textKinds.has(k)?'text-limit':'size-limit';
+  return file.size?'ready':'empty';
+ }
  async function* walk(dir,parents=[]){
   if(parents.length>22)return;
   for await(const [name,entry] of dir.entries()){
@@ -142,5 +150,22 @@ window.SopLocal=(()=>{
   }
   return {sheets,limited:ordered.length>20||sheets.some(x=>x.limited)};
  }
- return {walk,snapshots,digest,office};
+ async function text(file,legacy=false){
+  if(file.size>MAX_TEXT)throw Error('純文字預覽上限為 2 MiB');
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  const encoding=bytes[0]===0xff&&bytes[1]===0xfe?'utf-16le':bytes[0]===0xfe&&bytes[1]===0xff?'utf-16be':'utf-8';
+  const unsafe=value=>/[\x00-\x08\x0b\x0e-\x1f\x7f]/.test(value);
+  let value;
+  try{value=new TextDecoder(encoding,{fatal:true}).decode(bytes);}
+  catch{
+   const canRetry=encoding==='utf-8'&&!(bytes[0]===0xef&&bytes[1]===0xbb&&bytes[2]===0xbf)&&!bytes.some(b=>b<0x09||b===0x0b||(b>=0x0e&&b<=0x1f)||b===0x7f);
+   if(!legacy||!canRetry)throw Object.assign(Error('無法讀取純文字；請使用 UTF-8 或含 BOM 的 UTF-16。'),{big5:canRetry});
+   try{value=new TextDecoder('big5',{fatal:true}).decode(bytes);if(unsafe(value))throw Error();}
+   catch{throw Error('Big5／CP950 無法解碼這份文件。');}
+   return {text:value,encoding:'big5'};
+  }
+  if(unsafe(value))throw Error('無法讀取純文字；文件含有不支援的控制字元。');
+  return {text:value};
+ }
+ return {walk,snapshots,digest,office,text,previewStatus,isText:k=>textKinds.has(k)};
 })();
