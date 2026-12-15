@@ -10,9 +10,11 @@ import stat
 import re
 import time
 
-TEXT_SUFFIXES = frozenset({".txt", ".md", ".csv", ".tsv", ".log"})
+TEXT_SUFFIXES = frozenset({".txt", ".md", ".csv", ".tsv", ".log", ".json", ".xml", ".yaml", ".yml"})
 MAX_TEXT_BYTES = 2 * 1024 * 1024
-SUPPORTED = {".pdf", ".docx", ".pptx", ".xlsx"} | TEXT_SUFFIXES
+RENDERABLE = {".pdf", ".docx", ".pptx", ".xlsx"} | TEXT_SUFFIXES
+LIST_ONLY = frozenset({".doc", ".ppt", ".xls", ".rtf", ".odt", ".ods", ".odp", ".docm", ".pptm", ".xlsm", ".pages", ".numbers", ".epub"})
+SUPPORTED = RENDERABLE | LIST_ONLY
 MAX_BYTES = 128 * 1024 * 1024
 
 @dataclass(frozen=True)
@@ -26,10 +28,11 @@ class Entry:
     sources: tuple[str, ...]
     title: str
     stat: object
+    preview: str = "ready"
 
     def public(self):
         return dict(id=self.key, name=self.title or self.path.stem, filename=self.path.name,
-                    path=self.relative, size=self.size, modified=self.mtime, kind=self.path.suffix[1:].lower(),
+                    path=self.relative, preview=self.preview, size=self.size, modified=self.mtime, kind=self.path.suffix[1:].lower(),
                     vendor=self.facets[0], model=self.facets[1], topic=self.facets[2], sources=self.sources)
 
 def metadata(path):
@@ -110,23 +113,31 @@ class Catalog:
                     if not path.is_file() or path.suffix.lower() not in SUPPORTED:
                         continue
                     st = path.stat()
-                    if not 0 < st.st_size <= (MAX_TEXT_BYTES if path.suffix.lower() in TEXT_SUFFIXES else MAX_BYTES) or not self.accepted(st):
+                    if not self.accepted(st):
                         continue
-                    stamp = (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
-                    key = self.seen.get(stamp)
-                    if not key:
-                        with self.open_file(path, st) as fh:
-                            h = sha256()
-                            while chunk := fh.read(1024 * 1024): h.update(chunk)
-                            key = path.suffix.lower()[1:] + "-" + h.hexdigest()
-                    current[stamp] = key
+                    suffix = path.suffix.lower()
+                    cap = MAX_TEXT_BYTES if suffix in TEXT_SUFFIXES else MAX_BYTES
+                    status = ("text-limit" if suffix in TEXT_SUFFIXES else "size-limit") if st.st_size > cap else "empty" if not st.st_size else "ready"
+                    if suffix in LIST_ONLY:
+                        status = "unsupported"
+                    if status != "ready":
+                        key = "meta-" + sha256(os.fsencode(relative.as_posix())).hexdigest()
+                    else:
+                        stamp = (suffix, st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+                        key = self.seen.get(stamp)
+                        if not key:
+                            with self.open_file(path, st) as fh:
+                                h = sha256()
+                                while chunk := fh.read(1024 * 1024): h.update(chunk)
+                                key = suffix[1:] + "-" + h.hexdigest()
+                        current[stamp] = key
                     if key in docs:
                         duplicates += 1
                         continue
-                    name, refs = annotations.get(key.split("-", 1)[1], ("", ()))
+                    name, refs = annotations.get(key.split("-", 1)[1], ("", ())) if status == "ready" else ("", ())
                     facets = tuple((relative.parts[i] if i < len(relative.parts) - 1 else default)
                                    for i, default in enumerate(("未分類", "未指定機型", "其他")))
-                    docs[key] = Entry(key, path, relative.as_posix(), st.st_size, st.st_mtime_ns // 1000000, facets, refs, name, st)
+                    docs[key] = Entry(key, path, relative.as_posix(), st.st_size, st.st_mtime_ns // 1000000, facets, refs, name, st, status)
                 except (OSError, RuntimeError):
                     continue
             self.seen, self.docs, self.scanned, self.duplicates = current, docs, time.monotonic(), duplicates

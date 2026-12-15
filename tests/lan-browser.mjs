@@ -53,7 +53,7 @@ try {
  const initial=await page.goto(address);
  assert.equal(initial.status(),200);
  await page.locator('.card').first().waitFor();
- assert.equal(await page.locator('.card').count(),7);
+ assert.equal(await page.locator('.card').count(),9);
  await page.getByText('目前瀏覽：電腦已分享的資料夾', {exact:true}).waitFor({timeout:2500});
  await page.getByRole('button',{name:'選這台裝置的資料夾',exact:true}).waitFor({timeout:2500});
  await page.getByText('如何分享其他資料夾？',{exact:true}).click();
@@ -63,8 +63,8 @@ try {
  await page.locator('#folder-select').selectOption('設備商/型號/腔室');
  assert.equal(await page.locator('#folder-select').inputValue(),'設備商/型號/腔室');
  await page.locator('#query').fill('腔室 demo');
- assert.equal(await page.locator('.card').count(),6);
- const open=kind=>page.locator('.card').filter({has:page.locator('.badge.'+kind)}).locator('button.open').click();
+ assert.equal(await page.locator('.card').count(),8);
+ const open=kind=>page.locator('.card[data-card^="'+kind+'-"]').locator('button.open').click();
  const dismiss=async()=>{await page.locator('#minimize').click();await page.locator('#preview').waitFor({state:'hidden'});};
  for(const [kind,label] of [['docx','步驟一：確認腔室已冷卻。'],['pptx','腔室保養：確認安全狀態'],['xlsx','合格數量']]){
   phase='phone '+kind+' preview';
@@ -81,6 +81,17 @@ try {
  await open('txt');
  await page.getByText(/無法讀取純文字/).waitFor();await dismiss();
  await page.locator('#query').fill('腔室 demo');
+ phase='metadata-only entries cannot be previewed or fetched';
+ for(const [name,msg] of [['unsupported',/目前不能在網頁內預覽/],['oversize',/2 MiB/]]){
+  const entry=page.locator('.card').filter({hasText:name});
+  const id=await entry.getAttribute('data-card');assert.match(id,/^meta-/);
+  await entry.locator('button.open').click();
+  await page.getByText(msg).last().waitFor();await dismiss();
+  for(const path of ['preview','pdf']){
+   const rejection=await ctx.request.get(address+'/api/'+path+'/'+id);
+   assert.equal(rejection.status(),422);
+  }
+ }
  phase='phone same-origin PDF preview sends authenticated request';
  const response=page.waitForResponse(r=>r.url().includes('/api/pdf/')&&[200,206].includes(r.status()));
  await open('pdf');await response;

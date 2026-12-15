@@ -2,9 +2,10 @@
 // Local File handles and ZIP reads never pass through the network.
 window.SopLocal=(()=>{
  const MAX_FILE=128*1024*1024,MAX_XML=24*1024*1024;
- const textKinds=new Set(['txt','md','csv','tsv','log']);
+ const textKinds=new Set(['txt','md','csv','tsv','log','json','xml','yaml','yml']);
  const MAX_TEXT=2*1024*1024;
- const kinds=new Set(['pdf','docx','pptx','xlsx',...textKinds]);
+ const listOnly=new Set(['doc','ppt','xls','rtf','odt','ods','odp','docm','pptm','xlsm','pages','numbers','epub']);
+ const kinds=new Set(['pdf','docx','pptx','xlsx',...textKinds,...listOnly]);
  const end=tag=>tag.split(':').at(-1);
  const matches=(n,tag)=>Array.from(n?.getElementsByTagNameNS('*',tag)||[]);
  const children=(n,tag)=>Array.from(n?.children||[]).filter(x=>!tag||x.localName===tag);
@@ -20,7 +21,12 @@ window.SopLocal=(()=>{
   const sha=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
   return [...new Uint8Array(sha)].map(x=>x.toString(16).padStart(2,'0')).join('');
  }
- function supported(file){const k=file.name.split('.').at(-1).toLowerCase();return !file.name.startsWith('~$')&&kinds.has(k)&&file.size>0&&file.size<=(textKinds.has(k)?MAX_TEXT:MAX_FILE);}
+ function supported(file){return !file.name.startsWith('~$')&&file.name.includes('.')&&kinds.has(file.name.split('.').at(-1).toLowerCase());}
+ function previewStatus(file,k){
+  if(listOnly.has(k))return 'unsupported';
+  if(file.size>(textKinds.has(k)?MAX_TEXT:MAX_FILE))return textKinds.has(k)?'text-limit':'size-limit';
+  return file.size?'ready':'empty';
+ }
  async function* walk(dir,parents=[]){
   if(parents.length>22)return;
   for await(const [name,entry] of dir.entries()){
@@ -154,5 +160,5 @@ window.SopLocal=(()=>{
    return {text:value};
   }catch{throw Error('無法讀取純文字；請使用 UTF-8 或含 BOM 的 UTF-16。');}
  }
- return {walk,snapshots,digest,office,text,isText:k=>textKinds.has(k)};
+ return {walk,snapshots,digest,office,text,previewStatus,isText:k=>textKinds.has(k)};
 })();

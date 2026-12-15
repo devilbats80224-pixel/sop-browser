@@ -73,11 +73,11 @@ try{
  assert.equal(await picker.element().getAttribute('id'),'folder-files');
  await picker.setFiles(folder);
  }
- const card=ext=>page.locator('.card').filter({has:page.locator('.badge.'+ext)});
+ const card=ext=>page.locator('.card[data-card^="'+ext+'-"]');
  for(const kind of ['pdf','docx','pptx','xlsx','txt','md'])await card(kind).waitFor();
- assert.equal(await page.locator('.card').count(),6);
+ assert.equal(await page.locator('.card').count(),8);
  if(mobile){
-   assert.match(await page.locator('#picker-status').textContent(),/已讀取 6 份/);
+   assert.match(await page.locator('#picker-status').textContent(),/已找到 8 份/);
    assert.ok((await page.evaluate(()=>window.scanMessages)).some(text=>/正在讀取/.test(text)),'Expected visible progress before file reads complete');
  }
  if(!mobile){
@@ -86,7 +86,7 @@ try{
  const leaf=page.locator('#folder-tree').getByRole('button',{name:'腔室',exact:true});
  await leaf.click();
  assert.equal(await leaf.getAttribute('aria-current'),'true');
- assert.equal(await page.locator('.card').count(),6);
+ assert.equal(await page.locator('.card').count(),8);
  }
  phase='preview four local documents and retain all tabs';
  for(const [ext,expected] of Object.entries({pdf:null,docx:'步驟一：確認腔室已冷卻。',pptx:'腔室保養：確認安全狀態',xlsx:'合格數量',txt:literal,md:'繁中維修紀錄'})){
@@ -114,7 +114,18 @@ try{
  if(mobile){
    await page.locator('.tab-open').filter({hasText:'PDF'}).click();
    await page.locator('.pdf-viewer[data-rendered-page="3"]').waitFor();
+   await page.locator("#minimize").click();
+
  }
+ phase='list unsupported documents and large text without reading their contents';
+ for(const [name,msg] of [['unsupported',/目前不能在網頁內預覽/],['oversize',/2 MiB/]]){
+   await page.locator('.card').filter({hasText:name}).locator('button.open').click();
+   await page.getByText(msg).last().waitFor();await page.locator('#minimize').click();
+ }
+ phase='structured text renders as literal text';
+ await page.locator('#single-files').setInputFiles({name:'settings.yaml',mimeType:'text/yaml',buffer:Buffer.from('enabled: true\n項目: 點檢')});
+ await card('yaml').locator('button.open').click();
+ assert.equal(await page.locator('.document-panel:not([hidden]) .literal-text').textContent(),'enabled: true\n項目: 點檢');
  phase='verify no backend traffic or document requests';
  assert.deepEqual(browserErrors,[]);
  assert.deepEqual(unexpected,[]);

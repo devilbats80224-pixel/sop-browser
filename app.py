@@ -74,6 +74,8 @@ class Handler(BaseHTTPRequestHandler):
             except OSError:
                 self.json({"error":"指定的文件庫目前無法讀取"},503);return
             if not entry: self.json({"error":"找不到該文件，可能已刪除或移到資料夾外"},404);return
+            if entry.preview != "ready":
+                self.json({"error":"此檔案不提供網頁預覽"},422);return
             try:
                 if mode=="pdf" and entry.path.suffix.lower()==".pdf": self.pdf(entry);return
                 if mode=="preview" and entry.path.suffix.lower() in TEXT_SUFFIXES:
