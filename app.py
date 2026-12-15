@@ -4,6 +4,7 @@ from threading import Timer
 from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from socketserver import TCPServer
 from urllib.parse import urlsplit
 from zipfile import BadZipFile
 from xml.etree.ElementTree import ParseError
@@ -86,8 +87,16 @@ class Handler(BaseHTTPRequestHandler):
                 except (BrokenPipeError, ConnectionResetError): break
                 size-=len(data)
 
+class LoopbackHTTPServer(ThreadingHTTPServer):
+    def server_bind(self):
+        # HTTPServer's default calls socket.getfqdn even for a numeric IPv4
+        # loopback. Startup must not depend on the host resolver.
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address
+
+
 def make_server(root,meta=None,port=8765):
-    server=ThreadingHTTPServer(("127.0.0.1",port), Handler)
+    server=LoopbackHTTPServer(("127.0.0.1",port), Handler)
     server.catalog=Catalog(root,meta)
     return server
 

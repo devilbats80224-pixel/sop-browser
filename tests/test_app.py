@@ -5,10 +5,19 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
 from app import make_server
 from make_demo import pdf, docx, pptx, xlsx
+
+class StartupTests(unittest.TestCase):
+    def test_numeric_loopback_does_not_resolve_dns(self):
+        with TemporaryDirectory() as root, patch("socket.getfqdn", side_effect=AssertionError("Unexpected DNS lookup during numeric loopback startup")):
+            with make_server(Path(root), port=0) as server:
+                self.assertEqual(server.server_address[0], "127.0.0.1")
+                self.assertGreater(server.server_port, 0)
+
 
 class CatalogTests(unittest.TestCase):
     def setUp(self):
