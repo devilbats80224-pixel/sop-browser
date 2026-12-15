@@ -28,7 +28,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options","nosniff")
         self.send_header("X-Frame-Options","SAMEORIGIN")
         self.send_header("Referrer-Policy","no-referrer")
-        self.send_header("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-src 'self' blob:; img-src 'self' data:; form-action 'none'; base-uri 'none'; frame-ancestors 'self'")
+        self.send_header("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; worker-src 'self'; frame-src 'self' blob:; img-src 'self' data:; form-action 'none'; base-uri 'none'; frame-ancestors 'self'")
 
     def json(self,obj,status=200):
         self.send(json.dumps(obj,ensure_ascii=False),"application/json; charset=utf-8",status)
@@ -55,10 +55,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.headers_common("text/plain; charset=utf-8",0)
                 self.end_headers();return
         route=urlsplit(self.path).path
-        files={"/":"index.html","/style.css":"style.css","/app.js":"app.js","/local-reader.js":"local-reader.js"}
+        files={"/":"index.html","/style.css":"style.css","/app.js":"app.js","/local-reader.js":"local-reader.js", **{"/"+n:n for n in ("mobile-pdf.mjs","pdf.min.mjs","pdf.worker.min.mjs","pdfjs-LICENSE.txt")}}
         if route in files:
             path=PUBLIC/files[route]
-            self.send(path.read_bytes(),(mimetypes.guess_type(path)[0] or "text/plain")+"; charset=utf-8"); return
+            self.send(path.read_bytes(),("text/javascript" if path.suffix==".mjs" else mimetypes.guess_type(path)[0] or "text/plain")+"; charset=utf-8"); return
         if route=="/api/library":
             try: docs=self.server.catalog.scan()
             except OSError:

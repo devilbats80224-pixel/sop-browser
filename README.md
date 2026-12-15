@@ -55,3 +55,7 @@ python3 app.py --private-lan --library /path/to/approved-readonly-sop   --bind 1
 
 原本同一台電腦的 `python3 app.py` 仍只監聽 `127.0.0.1`。自動回歸用合成檔與
 HTTPS loopback，不會連公司網路、掛載分享或改防火牆。
+
+### iPhone PDF 網頁預覽
+
+選取 PDF 後可在頁面內上一頁、下一頁，也可以輸入頁碼；切換分頁再回來會保留頁碼。Android／桌面仍使用瀏覽器預覽。iPhone 按需載入隨站點封裝的 PDF.js 5.4.624（Apache-2.0，官方 `pdfjs-dist` legacy build），不向 CDN 傳送文件或下載模型。

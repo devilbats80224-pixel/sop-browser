@@ -4,7 +4,9 @@ from pathlib import Path
 import argparse
 import json
 
-ALLOWED={"index.html","style.css","app.js","local-reader.js"}
+STATIC={"index.html","style.css","app.js","local-reader.js"}
+
+ALLOWED=STATIC|{"mobile-pdf.mjs","pdf.min.mjs","pdf.worker.min.mjs","pdfjs-LICENSE.txt"}
 
 def verify(root, commit=None):
     files={p.name for p in root.iterdir()}
@@ -17,7 +19,7 @@ def verify(root, commit=None):
         assert sha256((root/name).read_bytes()).hexdigest()==m["sha256"][name], ("asset bytes changed",name)
     text=(root/"index.html").read_text(encoding="utf-8")
     assert 'data-static-pages="true"' in text and "connect-src 'none'" in text
-    for name in ALLOWED-{"index.html"}: assert '"./'+name+'"' in text
+    for name in STATIC-{"index.html"}: assert '"./'+name+'"' in text
     print("Verified code-only Pages asset manifest",m["commit"])
 
 if __name__=="__main__":

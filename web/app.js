@@ -1,4 +1,5 @@
 'use strict';
+const scriptBase=document.currentScript.src;
 const $=id=>document.getElementById(id);
 const make=(tag,cn,str)=>{const n=document.createElement(tag);if(cn)n.className=cn;if(str!==undefined)n.textContent=str;return n;};
 const staticPages=document.documentElement.dataset.staticPages==='true';
@@ -168,7 +169,12 @@ async function makePanel(entry,panel){
   }
   const f=make('iframe','pdf-frame');f.title='PDF 預覽：'+entry.name;f.src=url;
   const a=make('a','source','另開 PDF ↗');a.href=f.src;a.target='_blank';a.rel='noopener';actions.append(a);
-  panel.append(f);return;
+  if(!appleMobile){panel.append(f);return;}
+  try{
+   const {mountPdf}=await import(new URL('./mobile-pdf.mjs',scriptBase));
+   if(panel.isConnected)await mountPdf(panel,{file,url});
+  }catch{if(panel.isConnected)notice(panel,'PDF 預覽元件無法載入。請重新整理後再試。');}
+  return;
  }
  const body=make('div','office-sheet');panel.append(body);notice(body,'讀取同一份原檔…');
  try{
@@ -216,7 +222,7 @@ function syncPreview(){
  }
  document.body.classList.toggle('has-dock',!!state.open.size);
 }
-function closeTab(id){const p=state.open.get(id)?.panel;if(p?.dataset.blob)URL.revokeObjectURL(p.dataset.blob);p?.remove();state.open.delete(id);if(state.active===id)state.active=[...state.open.keys()].at(-1)||null;syncPreview();}
+function closeTab(id){const p=state.open.get(id)?.panel;p?.pdfCleanup?.();if(p?.dataset.blob)URL.revokeObjectURL(p.dataset.blob);p?.remove();state.open.delete(id);if(state.active===id)state.active=[...state.open.keys()].at(-1)||null;syncPreview();}
 $('minimize').onclick=()=>{state.active=null;syncPreview();$('query').focus({preventScroll:true});};
 $('close').onclick=()=>closeTab(state.active);
 function pickerStatus(message,scanning=false){
