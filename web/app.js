@@ -87,15 +87,16 @@ function render(){
  }
 }
 let requestCounter=0, scanning=false, needsLoad=false;
-async function collectLocal(){
+async function collectLocal(progress){
  const entries=state.root?SopLocal.walk(state.root):state.chosen||[];
+ let checked=0;
  const docs=new Map(),files=new Map(),stamps=new Map(),folders=new Set();
  for await(const {path,file,directory} of entries){
   if(directory){folders.add(path);continue;}
   const kind=file.name.split('.').at(-1).toLowerCase();
   const stamp=path+'|'+file.size+'|'+file.lastModified;
   const id=state.stamps.get(stamp)||kind+'-'+await SopLocal.digest(file);
-  stamps.set(stamp,id);
+  stamps.set(stamp,id);progress(++checked);
   if(docs.has(id))continue;
   const before=state.localHints.get(id), parts=path.split('/').slice(0,-1);
   const [v='未分類',model='未指定機型',topic='其他']=parts;
@@ -112,8 +113,12 @@ async function load(){
  try{
   let docs,folders;
   if(state.picked){
-   ({docs,folders}=await collectLocal());
-   $('folder-state').textContent=(state.root?.name||'選取的資料夾')+' · 只在 Chrome 本機讀取'+(state.root?'，自動檢查變更。':'；資料夾有變更時可重選。');
+   const selectedScan=$('picker-status').dataset.scanning==='true';
+   ({docs,folders}=await collectLocal(checked=>{
+    if(selectedScan&&n===requestCounter&&(checked===1||checked%10===0))pickerStatus('正在讀取本機文件：已檢查 '+checked+' 份…',true);
+   }));
+   if(n===requestCounter&&selectedScan)pickerStatus(docs.length?'已讀取 '+docs.length+' 份本機文件。':'沒有找到支援的 PDF、Word、PowerPoint 或 Excel 文件。');
+   $('folder-state').textContent=(state.root?.name||'選取的文件')+' · 只在瀏覽器本機讀取'+(state.root?'，自動檢查變更。':'；資料夾有變更時可重選。');
   }else if(staticPages){
    docs=[];folders=[];
   }else{
@@ -126,7 +131,7 @@ async function load(){
   const prior=JSON.stringify([state.docs,state.folders]);
   state.docs=docs;state.folders=rawFolderSet(docs,folders);state.byId=new Map(state.docs.map(d=>[d.id,d]));
   if(prior!==JSON.stringify([state.docs,state.folders])||!$('items').childElementCount){categories();render();}
- }catch(err){if(n===requestCounter)signal(err.name==='NotAllowedError'?'需重新授權這個資料夾。':err.message);}
+ }catch(err){if(n===requestCounter){const message=err.name==='NotAllowedError'?'需重新授權這個資料夾。':err.message;signal(message);if(state.picked)pickerStatus(message);}}
  finally{scanning=false;if(needsLoad){needsLoad=false;load();}}
 }
 function switchFolder(dir,files){
@@ -134,7 +139,7 @@ function switchFolder(dir,files){
  state.mode='all';state.kind='';state.selectedFolder='';state.expanded.clear();$('query').value='';
  for(const b of $('formats').children)b.classList.toggle('selected',b.dataset.kind==='');
  for(const id of [...state.open.keys()])closeTab(id);
- signal('正在掃描選取資料夾…');load();
+ signal('正在掃描選取資料夾…');pickerStatus('正在讀取本機文件…',true);load();
 }
 function renderTable(host,rows){
  const wrap=make('div','grid-box'),table=make('table','data-table');
@@ -214,15 +219,40 @@ function syncPreview(){
 function closeTab(id){const p=state.open.get(id)?.panel;if(p?.dataset.blob)URL.revokeObjectURL(p.dataset.blob);p?.remove();state.open.delete(id);if(state.active===id)state.active=[...state.open.keys()].at(-1)||null;syncPreview();}
 $('minimize').onclick=()=>{state.active=null;syncPreview();$('query').focus({preventScroll:true});};
 $('close').onclick=()=>closeTab(state.active);
+function pickerStatus(message,scanning=false){
+ const status=$('picker-status');status.hidden=false;status.dataset.scanning=String(scanning);status.textContent=message;
+}
+const appleMobile=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+$('picker-help').hidden=!appleMobile;
+$('pick-files').hidden=false;
+function noSelection(){pickerStatus('沒有選取文件。請重新選擇資料夾，或改選檔案。');}
+function selectFiles(input){
+ try{input.click();}
+ catch{pickerStatus('瀏覽器無法開啟選取視窗。請改選檔案，或換支援本機選取的瀏覽器。');}
+}
 $('pick-folder').onclick=async()=>{
  if(typeof window.showDirectoryPicker==='function'){
   try{const h=await window.showDirectoryPicker({mode:'read'});switchFolder(h,null);return;}
-  catch(e){if(e.name==='AbortError')return;}
+  catch(e){
+   if(e.name==='AbortError'){noSelection();return;}
+   pickerStatus('目前無法開啟資料夾。請用「改選檔案」繼續。');return;
+  }
  }
- $('folder-files').click();
+ if(!('webkitdirectory' in $('folder-files'))){pickerStatus('這個瀏覽器不支援選取資料夾。請用「改選檔案」。');return;}
+ pickerStatus('請在系統視窗選擇資料夾。沒有「打開」時，可以改選檔案。');
+ selectFiles($('folder-files'));
 };
-$('folder-files').onchange=e=>{if(e.target.files.length)switchFolder(null,SopLocal.snapshots(e.target.files));e.target.value='';};
-$('refresh').onclick=()=>state.picked&&!state.root?$('folder-files').click():load();
+$('pick-files').onclick=()=>selectFiles($('single-files'));
+for(const input of [$('folder-files'),$('single-files')]){
+ input.oncancel=noSelection;
+ input.onchange=e=>{
+  const snapshots=SopLocal.snapshots(e.target.files);
+  e.target.value='';
+  if(snapshots.length)switchFolder(null,snapshots);
+  else pickerStatus('沒有選取支援的 PDF、Word、PowerPoint 或 Excel 文件。');
+ };
+}
+$('refresh').onclick=()=>state.picked&&!state.root?$('pick-folder').click():load();
 $('query').oninput=render;
 $('folder-select').onchange=()=>selectFolder($('folder-select').value);
 $('quick').onclick=e=>{const b=e.target.closest('button');if(!b)return;state.mode=b.dataset.mode;state.selectedFolder='';categories();render();};

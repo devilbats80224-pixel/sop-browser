@@ -103,12 +103,14 @@ jobs:
           set -euo pipefail
           python3 scripts/verify-pages.py pages-output --commit "$GITHUB_SHA"
           npm ci
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium webkit
       - name: Static root, real folder input, previews and no egress
         id: browser
         run: |
           set -o pipefail
           node tests/pages-browser.mjs 2>&1 | tee pages-browser.log
+          node tests/pages-browser.mjs --webkit 2>&1 | tee -a pages-browser.log
+
       - name: Report first failed Pages step
         if: failure()
         env:

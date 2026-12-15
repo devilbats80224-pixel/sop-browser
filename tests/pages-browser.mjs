@@ -5,10 +5,11 @@ import {tmpdir} from 'node:os';
 import {resolve,join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {once} from 'node:events';
-import {chromium} from 'playwright';
+import {chromium,webkit,devices} from 'playwright';
 
 const prefix='/sop-browser/';
-const output=resolve(process.argv[2]||'pages-output');
+const mobile=process.argv.includes('--webkit');
+const output=resolve(process.argv.slice(2).find(x=>!x.startsWith('--'))||'pages-output');
 const tmp=await mkdtemp(join(tmpdir(),'sop-pages-'));
 const folder=join(tmp,'測試資料夾');
 const assets=new Map([['','text/html'],['index.html','text/html'],['app.js','text/javascript'],['local-reader.js','text/javascript'],['style.css','text/css']]);
@@ -32,8 +33,8 @@ try{
  });
  server.listen(0,'127.0.0.1');await once(server,'listening');
  const address='http://127.0.0.1:'+server.address().port;
- browser=await chromium.launch(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{});
- const context=await browser.newContext({viewport:{width:1440,height:900}});
+ browser=await (mobile?webkit:chromium).launch(!mobile&&process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{});
+ const context=await browser.newContext(mobile?devices['iPhone 13']:{viewport:{width:1440,height:900}});
  await context.addInitScript(()=>Object.defineProperty(window,'showDirectoryPicker',{value:undefined,configurable:true}));
  await context.route(/^https?:/,route=>{
    const req=route.request();const url=new URL(req.url());
@@ -50,18 +51,35 @@ try{
  assert.deepEqual(unexpected,[]);
  const baseline=requests.slice();
  phase='choose a real directory through Chrome file input';
+ if(mobile){
+   phase='iPhone WebKit: folder picker guidance, cancel and explicit multi-file fallback';
+   await page.getByText(/進入資料夾.*打開/).waitFor();
+   await page.locator('#folder-files').dispatchEvent('cancel');
+   assert.match(await page.locator('#picker-status').textContent(),/沒有選取/);
+   const [picker]=await Promise.all([page.waitForEvent('filechooser'),page.locator('#pick-files').click()]);
+   assert.equal(await picker.element().getAttribute('id'),'single-files');
+   await page.evaluate(()=>{const status=document.querySelector('#picker-status');window.scanMessages=[];new MutationObserver(()=>window.scanMessages.push(status.textContent)).observe(status,{childList:true});});
+   await picker.setFiles(['pdf','docx','pptx','xlsx'].map(ext=>join(folder,'設備商','機型','腔室','demo-sop.'+ext)));
+ }else{
  const [picker]=await Promise.all([page.waitForEvent('filechooser'),page.locator('#pick-folder').click()]);
  assert.equal(await picker.element().getAttribute('id'),'folder-files');
  await picker.setFiles(folder);
+ }
  const card=ext=>page.locator('.card').filter({has:page.locator('.badge.'+ext)});
  for(const kind of ['pdf','docx','pptx','xlsx'])await card(kind).waitFor();
  assert.equal(await page.locator('.card').count(),4);
+ if(mobile){
+   assert.match(await page.locator('#picker-status').textContent(),/已讀取 4 份/);
+   assert.ok((await page.evaluate(()=>window.scanMessages)).some(text=>/正在讀取/.test(text)),'Expected visible progress before file reads complete');
+ }
+ if(!mobile){
  phase='expand nested folder tree and select leaf';
  for(const label of ['設備商','機型'])await page.getByRole('button',{name:'展開 '+label,exact:true}).click();
  const leaf=page.locator('#folder-tree').getByRole('button',{name:'腔室',exact:true});
  await leaf.click();
  assert.equal(await leaf.getAttribute('aria-current'),'true');
  assert.equal(await page.locator('.card').count(),4);
+ }
  phase='preview four local documents and retain all tabs';
  for(const [ext,expected] of Object.entries({pdf:null,docx:'步驟一：確認腔室已冷卻。',pptx:'腔室保養：確認安全狀態',xlsx:'合格數量'})){
    await card(ext).locator('button.open').click();
@@ -77,7 +95,7 @@ try{
  assert.deepEqual(browserErrors,[]);
  assert.deepEqual(unexpected,[]);
  assert.deepEqual(requests,baseline,'Document selection and preview must require zero new HTTP requests');
- console.log('PASS: actual Pages artifact under /sop-browser/; initial empty, native Chrome directory input, folder tree, four retained previews, no HTTP file/API traffic.');
+ console.log('PASS: exact Pages artifact under /sop-browser/, '+(mobile?'iPhone WebKit simulation: guidance, cancel, multiple files and scan feedback':'Chrome directory input and folder tree')+', four retained previews, no HTTP file/API traffic.');
 }catch(error){
  console.error('Failed step / case: '+phase+'; expected the behavior in the assertion, actual: '+error.message);
  throw error;
