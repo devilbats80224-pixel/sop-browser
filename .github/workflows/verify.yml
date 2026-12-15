@@ -1,5 +1,8 @@
 name: Verify local SOP browser
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
 jobs:
@@ -9,7 +12,7 @@ jobs:
       matrix:
         include:
           - {os: macos-latest, browser: chromium, profile: desktop, python_cmd: python3}
-          - {os: ubuntu-latest, browser: chromium, profile: desktop, python_cmd: python3}
+          - {os: ubuntu-24.04, browser: chromium, profile: desktop, python_cmd: python3}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     defaults:
