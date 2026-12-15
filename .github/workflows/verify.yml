@@ -71,6 +71,7 @@ jobs:
           set -euo pipefail
           python3 scripts/build-pages.py pages-output --commit "$GITHUB_SHA"
           python3 scripts/verify-pages.py pages-output --commit "$GITHUB_SHA"
+          python3 -m unittest discover -s tests -p test_pages_readback.py -v
       - uses: actions/upload-artifact@v4
         with:
           name: sop-pages-static
@@ -172,15 +173,7 @@ jobs:
           test "${PAGES_URL%/}" = "$base"
           for delay in 0 2 4 8 12; do
             sleep "$delay"
-            target=$(mktemp -d)
-            if (
-              for file in build.json index.html style.css app.js local-reader.js; do
-                curl -fsSL --max-time 20 "$base/$file?v=$GITHUB_SHA" > "$target/$file" || exit 1
-              done
-              touch "$target/.nojekyll"
-              cmp "$target/build.json" pages-output/build.json &&
-              python3 scripts/verify-pages.py "$target" --commit "$GITHUB_SHA"
-            ); then exit 0; fi
+            if python3 scripts/readback-pages.py pages-output --commit "$GITHUB_SHA" --base "$base" 2>&1 | tee readback.log; then exit 0; fi
           done
           echo "Expected publicly served files from $GITHUB_SHA match the checked manifest; actual differs or URL not ready." >&2
           exit 1
@@ -188,3 +181,4 @@ jobs:
         if: failure()
         run: |
           printf 'Expected exact package gate, publish and online readback success. Actual gate=%s publish=%s readback=%s.\n' '${{ steps.gate.outcome }}' '${{ steps.publish.outcome }}' '${{ steps.readback.outcome }}' >> "$GITHUB_STEP_SUMMARY"
+          if test -f readback.log; then tail -4 readback.log >> "$GITHUB_STEP_SUMMARY"; fi
