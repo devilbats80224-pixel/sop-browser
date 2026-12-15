@@ -136,6 +136,7 @@ jobs:
     permissions:
       contents: read
       pages: write
+      actions: read
       id-token: write
     environment:
       name: github-pages
@@ -156,9 +157,16 @@ jobs:
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
           python3 scripts/verify-pages.py pages-output --commit "$GITHUB_SHA"
       - uses: actions/upload-pages-artifact@v4
+        id: pages_upload
         with:
           name: sop-pages-${{ github.run_id }}-${{ github.run_attempt }}
           path: pages-output
+      - name: Wait for this attempt's Pages artifact to become visible
+        id: pages_visibility
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.pages_upload.outputs.artifact_id }}
+        run: python3 scripts/pages_visibility.py --repo "$GITHUB_REPOSITORY" --run "$GITHUB_RUN_ID" --name "sop-pages-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --id "$ARTIFACT_ID"
       - uses: actions/deploy-pages@v4
         id: publish
         with:
@@ -180,5 +188,5 @@ jobs:
       - name: Report first failure boundary
         if: failure()
         run: |
-          printf 'Expected exact package gate, publish and online readback success. Actual gate=%s publish=%s readback=%s.\n' '${{ steps.gate.outcome }}' '${{ steps.publish.outcome }}' '${{ steps.readback.outcome }}' >> "$GITHUB_STEP_SUMMARY"
+          printf 'Expected exact package gate, publish and online readback success. Actual gate=%s artifact visibility=%s publish=%s readback=%s.\n' '${{ steps.gate.outcome }}' '${{ steps.pages_visibility.outcome }}' '${{ steps.publish.outcome }}' '${{ steps.readback.outcome }}' >> "$GITHUB_STEP_SUMMARY"
           if test -f readback.log; then tail -4 readback.log >> "$GITHUB_STEP_SUMMARY"; fi
