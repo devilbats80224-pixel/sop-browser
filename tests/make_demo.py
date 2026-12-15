@@ -1,0 +1,111 @@
+"""Generate synthetic QA documents: python3 tests/make_demo.py OUTPUT_DIR."""
+import argparse
+from pathlib import Path
+from zipfile import ZipFile, ZIP_DEFLATED
+
+PART = 'http://schemas.openxmlformats.org/'
+REL = PART + 'officeDocument/2006/relationships'
+MIME = 'application/vnd.openxmlformats-officedocument.'
+PML = PART + 'presentationml/2006/main'
+DRAW = PART + 'drawingml/2006/main'
+
+
+def relationships(entries):
+    body = ''.join(f'<Relationship Id="rId{i}" Type="{REL}/{kind}" Target="{path}"/>'
+                   for i, (kind, path) in enumerate(entries, 1))
+    return f'<Relationships xmlns="{PART}package/2006/relationships">{body}</Relationships>'
+
+
+def office(out, parts, main, extra=()):
+    types = ''.join(f'<Override PartName="/{path}" ContentType="{MIME}{kind}+xml"/>'
+                    for path, kind in (main, *extra))
+    with ZipFile(out, 'x', compression=ZIP_DEFLATED) as z:
+        for path, xml in {
+            '[Content_Types].xml': f'<Types xmlns="{PART}package/2006/content-types">'
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            f'<Default Extension="xml" ContentType="application/xml"/>{types}</Types>',
+            '_rels/.rels': relationships([('officeDocument', main[0])]), **parts
+        }.items():
+            z.writestr(path, '<?xml version="1.0" encoding="UTF-8"?>' + xml)
+
+
+def docx(out):
+    rows = ''.join(f'<w:p><w:r><w:t>{s}</w:t></w:r></w:p>' for s in
+                   ('設備保養 SOP', '步驟一：確認腔室已冷卻。', '步驟二：使用無塵布擦拭。'))
+    office(out, {'word/document.xml':
+                 f'<w:document xmlns:w="{PART}wordprocessingml/2006/main"><w:body>{rows}'
+                 '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr></w:body></w:document>'},
+           ('word/document.xml', 'wordprocessingml.document.main'))
+
+
+def pptx(out):
+    slide = ('<p:slide><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/>'
+             '<p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr>'
+             '<p:cNvPr id="2" name="SOP"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>'
+             '<a:xfrm><a:off x="400000" y="400000"/><a:ext cx="7000000" cy="900000"/></a:xfrm>'
+             '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr><p:txBody>'
+             '<a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>腔室保養：確認安全狀態</a:t></a:r></a:p>'
+             '</p:txBody></p:sp></p:spTree></p:cSld></p:slide>')
+    slide = slide.replace('<p:slide>', f'<p:slide xmlns:p="{PML}" xmlns:a="{DRAW}">', 1)
+    office(out, {
+        'ppt/presentation.xml': f'<p:presentation xmlns:p="{PML}" xmlns:r="{REL}">'
+        '<p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst>'
+        '<p:sldSz cx="9144000" cy="5143500"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>',
+        'ppt/_rels/presentation.xml.rels': relationships([('slide', 'slides/slide1.xml')]),
+        'ppt/slides/slide1.xml': slide,
+    }, ('ppt/presentation.xml', 'presentationml.presentation.main'),
+        (('ppt/slides/slide1.xml', 'presentationml.slide'),))
+
+
+def xlsx(out):
+    ns = PART + 'spreadsheetml/2006/main'
+    office(out, {
+        'xl/workbook.xml': f'<workbook xmlns="{ns}" xmlns:r="{REL}"><sheets>'
+        '<sheet name="點檢表" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        'xl/_rels/workbook.xml.rels': relationships([('worksheet', 'worksheets/sheet1.xml')]),
+        'xl/worksheets/sheet1.xml': f'<worksheet xmlns="{ns}"><dimension ref="A1:B2"/>'
+        '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>點檢項目</t></is></c>'
+        '<c r="B1" t="inlineStr"><is><t>合格數量</t></is></c></row>'
+        '<row r="2"><c r="A2" t="inlineStr"><is><t>腔室清潔</t></is></c>'
+        '<c r="B2"><v>3</v></c></row></sheetData></worksheet>',
+    }, ('xl/workbook.xml', 'spreadsheetml.sheet.main'),
+        (('xl/worksheets/sheet1.xml', 'spreadsheetml.worksheet'),))
+
+
+def pdf(out):
+    content = b'BT /F1 20 Tf 42 780 Td (Chamber Maintenance SOP) Tj 0 -30 Td (1. Verify the chamber has cooled.) Tj ET\n'
+    items = [
+        b'<< /Type /Catalog /Pages 2 0 R >>',
+        b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+        b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+        f'<< /Length {len(content)} >>\nstream\n'.encode() + content + b'endstream',
+    ]
+    data = bytearray(b'%PDF-1.4\n')
+    offsets = []
+    for i, item in enumerate(items, 1):
+        offsets.append(len(data))
+        data += f'{i} 0 obj\n'.encode() + item + b'\nendobj\n'
+    xref = len(data)
+    data += f'xref\n0 {len(items)+1}\n0000000000 65535 f \n'.encode()
+    data += ''.join(f'{p:010d} 00000 n \n' for p in offsets).encode()
+    data += f'trailer\n<< /Size {len(items)+1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n'.encode()
+    with out.open('xb') as stream:
+        stream.write(data)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('output', type=Path)
+    out = parser.parse_args().output
+    files = [(writer, out / f'demo-sop.{writer.__name__}') for writer in (docx, pptx, xlsx, pdf)]
+    for _, path in files:
+        if path.exists() or path.is_symlink():
+            parser.error(f'won\'t overwrite {path}')
+    out.mkdir(parents=True, exist_ok=True)
+    for writer, path in files:
+        writer(path)
+
+
+if __name__ == '__main__':
+    main()
