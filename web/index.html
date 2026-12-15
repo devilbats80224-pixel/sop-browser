@@ -11,8 +11,13 @@
   <div class="side-footer"><i></i> 本機唯讀 · 不上傳</div>
  </aside>
  <main id="library" class="library">
-  <header class="headline"><div><div class="eyebrow">設備文件工作區</div><h1>SOP 檔案庫</h1><p>直接搜尋機型、腔室或文件名，點一下就預覽。</p></div><div class="folder-actions"><button id="pick-folder" class="primary">選擇本機資料夾</button><input id="folder-files" aria-label="選擇本機資料夾" type="file" webkitdirectory multiple hidden><button id="pick-files" class="outline" hidden>改選檔案（可多選）</button><input id="single-files" aria-label="選擇本機檔案" type="file" multiple hidden><button id="refresh" class="outline">↻ <span>重新掃描</span></button></div></header>
+  <header class="headline"><div><div class="eyebrow">設備文件工作區</div><h1>SOP 檔案庫</h1><p>直接搜尋機型、腔室或文件名，點一下就預覽。</p></div><div class="folder-actions"><button id="pick-folder" class="primary">選擇本機資料夾</button><input id="folder-files" aria-label="選擇本機資料夾" type="file" webkitdirectory multiple hidden><button id="pick-files" class="outline" hidden>改選檔案（可多選）</button><input id="single-files" aria-label="選擇本機檔案" type="file" multiple hidden><button id="restore-share" class="outline" hidden>回到電腦分享</button><button id="refresh" class="outline">↻ <span>重新掃描</span></button></div></header>
   <p class="folder-state" id="folder-state" aria-live="polite">目前顯示內建試點資料夾。</p>
+  <details class="folder-state" id="share-guide" hidden>
+   <summary>如何分享其他資料夾？</summary>
+   <p>在主機上由管理者指定另一個唯讀資料夾。手機只看得到主機已分享的範圍，不能替電腦開權限。</p>
+   <p>Mac 作主機時可指定本機資料夾；Windows 公用資料夾可經核准的唯讀 SMB 掛載提供。公司環境由 IT 設定，不用把檔案上傳。</p>
+  </details>
   <p class="folder-state" id="picker-help" hidden>iPhone／iPad：進入資料夾後，點右上角「打開」。若沒有這個選項，請用「改選檔案」。</p>
   <p class="folder-state" id="picker-status" role="status" hidden></p>
   <div class="search"><span aria-hidden="true">⌕</span><input id="query" type="search" placeholder="搜尋：例如 Endura、Degas、PM…" aria-label="搜尋手冊"><kbd>/</kbd></div>

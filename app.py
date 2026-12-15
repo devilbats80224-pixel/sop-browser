@@ -58,7 +58,10 @@ class Handler(BaseHTTPRequestHandler):
         files={"/":"index.html","/style.css":"style.css","/app.js":"app.js","/local-reader.js":"local-reader.js", **{"/"+n:n for n in ("mobile-pdf.mjs","pdf.min.mjs","pdf.worker.min.mjs","pdfjs-LICENSE.txt")}}
         if route in files:
             path=PUBLIC/files[route]
-            self.send(path.read_bytes(),("text/javascript" if path.suffix==".mjs" else mimetypes.guess_type(path)[0] or "text/plain")+"; charset=utf-8"); return
+            data=path.read_bytes()
+            if lan and route=="/":
+                data=data.replace(b'<html lang="zh-Hant-TW">', b'<html lang="zh-Hant-TW" data-private-lan="true">', 1)
+            self.send(data,("text/javascript" if path.suffix==".mjs" else mimetypes.guess_type(path)[0] or "text/plain")+"; charset=utf-8"); return
         if route=="/api/library":
             try: docs=self.server.catalog.scan()
             except OSError:

@@ -3,6 +3,8 @@ const scriptBase=document.currentScript.src;
 const $=id=>document.getElementById(id);
 const make=(tag,cn,str)=>{const n=document.createElement(tag);if(cn)n.className=cn;if(str!==undefined)n.textContent=str;return n;};
 const staticPages=document.documentElement.dataset.staticPages==='true';
+const privateLan=document.documentElement.dataset.privateLan==='true';
+const shareLabel='目前瀏覽：電腦已分享的資料夾';
 const state={docs:[],byId:new Map(),open:new Map(),localFiles:new Map(),localHints:new Map(),stamps:new Map(),folders:[],selectedFolder:"",expanded:new Set(),root:null,chosen:null,picked:false,active:null,mode:'all',kind:''};
 const read=k=>{try {const v=JSON.parse(localStorage.getItem('sop-'+k)||'[]');return Array.isArray(v)?v:[];} catch{return [];}};
 const save=(k,rows)=>{try{localStorage.setItem('sop-'+k,JSON.stringify(rows));}catch{}};
@@ -137,6 +139,7 @@ async function load(){
 }
 function switchFolder(dir,files){
  state.root=dir;state.chosen=files;state.picked=true;state.stamps=new Map();requestCounter++;needsLoad=scanning;
+ if(privateLan)$('restore-share').hidden=false;
  state.mode='all';state.kind='';state.selectedFolder='';state.expanded.clear();$('query').value='';
  for(const b of $('formats').children)b.classList.toggle('selected',b.dataset.kind==='');
  for(const id of [...state.open.keys()])closeTab(id);
@@ -229,7 +232,20 @@ function pickerStatus(message,scanning=false){
  const status=$('picker-status');status.hidden=false;status.dataset.scanning=String(scanning);status.textContent=message;
 }
 const appleMobile=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-$('picker-help').hidden=!appleMobile;
+$('picker-help').hidden=!appleMobile||privateLan;
+if(privateLan){
+ $('folder-state').textContent=shareLabel;
+ $('share-guide').hidden=false;
+ $('pick-folder').textContent='選這台裝置的資料夾';
+ $('restore-share').onclick=()=>{
+  state.root=null;state.chosen=null;state.picked=false;state.localFiles.clear();state.stamps=new Map();
+  requestCounter++;needsLoad=scanning;state.mode='all';state.kind='';state.selectedFolder='';state.expanded.clear();$('query').value='';
+  for(const b of $('formats').children)b.classList.toggle('selected',b.dataset.kind==='');
+  for(const id of [...state.open.keys()])closeTab(id);
+  $('folder-state').textContent=shareLabel;$('picker-status').hidden=true;$('restore-share').hidden=true;
+  state.docs=[];state.folders=[];state.byId.clear();categories();render();load();
+ };
+}
 $('pick-files').hidden=false;
 function noSelection(){pickerStatus('沒有選取文件。請重新選擇資料夾，或改選檔案。');}
 function selectFiles(input){
