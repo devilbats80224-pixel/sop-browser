@@ -72,15 +72,23 @@ def xlsx(out):
         (('xl/worksheets/sheet1.xml', 'spreadsheetml.worksheet'),))
 
 
-def pdf(out):
+def pdf(out, pages=3):
     content = b'BT /F1 20 Tf 42 780 Td (Chamber Maintenance SOP) Tj 0 -30 Td (1. Verify the chamber has cooled.) Tj ET\n'
     items = [
         b'<< /Type /Catalog /Pages 2 0 R >>',
-        b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        b'',
         b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
         b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
         f'<< /Length {len(content)} >>\nstream\n'.encode() + content + b'endstream',
     ]
+    ids = [3]
+    for number in range(2, pages+1):
+        content = f'BT /F1 20 Tf 42 780 Td (Page {number}: Continued procedure) Tj ET\n'.encode()
+        page_id = len(items)+1
+        ids.append(page_id)
+        items += [items[2].replace(b'/Contents 5 0 R',f'/Contents {page_id+1} 0 R'.encode()),
+                  f'<< /Length {len(content)} >>\nstream\n'.encode() + content + b'endstream']
+    items[1] = ('<< /Type /Pages /Kids ['+' '.join(f'{i} 0 R' for i in ids)+f'] /Count {pages} >>').encode()
     data = bytearray(b'%PDF-1.4\n')
     offsets = []
     for i, item in enumerate(items, 1):

@@ -21,3 +21,5 @@
 .folder-row{display:flex;align-items:center;gap:1px}.tree-toggle{flex:none;width:20px;height:30px;border:0;border-radius:5px;background:transparent;color:#cae2ea;padding:0;font-size:18px}.tree-toggle:hover:not(:disabled){background:#2b4962}.tree-toggle:disabled{cursor:default}
 .folder-btn{min-width:0;gap:6px;font-size:13px}.folder-name{flex:1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.folder-btn small{color:#b7cbd8}
 .filters{grid-template-columns:minmax(0,1fr)}.filters label{max-width:410px}
+
+.pdf-page-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}.pdf-page-bar button{min-height:38px}.pdf-page-bar input{width:4em;min-height:36px}.pdf-viewer canvas{max-width:100%;height:auto;width:100%}

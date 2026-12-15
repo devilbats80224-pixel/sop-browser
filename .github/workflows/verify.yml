@@ -110,6 +110,7 @@ jobs:
           set -o pipefail
           node tests/pages-browser.mjs 2>&1 | tee pages-browser.log
           node tests/pages-browser.mjs --webkit 2>&1 | tee -a pages-browser.log
+          node tests/lan-browser.mjs webkit 2>&1 | tee -a pages-browser.log
 
       - name: Report first failed Pages step
         if: failure()

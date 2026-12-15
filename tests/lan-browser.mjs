@@ -60,7 +60,20 @@ try {
  }
  phase='phone same-origin PDF preview sends authenticated request';
  const response=page.waitForResponse(r=>r.url().includes('/api/pdf/')&&[200,206].includes(r.status()));
- await open('pdf');await response;await page.locator('iframe.pdf-frame').waitFor();
+ await open('pdf');await response;
+ if(useWebkit){
+  await page.locator('.pdf-viewer[data-rendered-page="1"]').waitFor();
+  await page.getByRole('button',{name:'下一頁',exact:true}).click();
+  await page.locator('.pdf-viewer[data-rendered-page="2"]').waitFor();
+  await page.getByRole('spinbutton',{name:'PDF 頁碼'}).fill('3');
+  await page.getByRole('spinbutton',{name:'PDF 頁碼'}).press('Enter');
+  await page.locator('.pdf-viewer[data-rendered-page="3"]').waitFor();
+  await dismiss();
+  await page.locator('.tab-open').filter({hasText:'WORD'}).click();
+  await page.getByText('步驟一：確認腔室已冷卻。',{exact:true}).waitFor();
+  await page.locator('.tab-open').filter({hasText:'PDF'}).click();
+  await page.locator('.pdf-viewer[data-rendered-page="3"]').waitFor();
+ }else await page.locator('iframe.pdf-frame').waitFor();
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
  assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
  console.log('Verified '+(useWebkit?'iPhone WebKit':'mobile Chromium')+' on local-only HTTPS: authentication, tree/search, four previews, no external requests.');

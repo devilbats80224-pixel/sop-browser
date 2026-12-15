@@ -13,6 +13,8 @@ const output=resolve(process.argv.slice(2).find(x=>!x.startsWith('--'))||'pages-
 const tmp=await mkdtemp(join(tmpdir(),'sop-pages-'));
 const folder=join(tmp,'測試資料夾');
 const assets=new Map([['','text/html'],['index.html','text/html'],['app.js','text/javascript'],['local-reader.js','text/javascript'],['style.css','text/css']]);
+const pdfAssets=['mobile-pdf.mjs','pdf.min.mjs','pdf.worker.min.mjs'];
+for(const name of pdfAssets)assets.set(name,'text/javascript');
 const unexpected=[],browserErrors=[],requests=[];
 let server,browser,phase='load built Pages files';
 try{
@@ -84,17 +86,33 @@ try{
  for(const [ext,expected] of Object.entries({pdf:null,docx:'步驟一：確認腔室已冷卻。',pptx:'腔室保養：確認安全狀態',xlsx:'合格數量'})){
    await card(ext).locator('button.open').click();
    if(expected)await page.getByText(expected,{exact:true}).waitFor();
-   else{
+   else if(mobile){
+     const first=page.locator('.pdf-viewer[data-rendered-page="1"] canvas');
+     await first.waitFor();const rendered=await first.evaluate(canvas=>canvas.toDataURL());
+     await page.getByRole('button',{name:'上一頁',exact:true}).isDisabled().then(value=>assert.equal(value,true));
+     await page.getByRole('button',{name:'下一頁',exact:true}).click();
+     await page.locator('.pdf-viewer[data-rendered-page="2"]').waitFor();
+     await page.getByRole('spinbutton',{name:'PDF 頁碼'}).fill('3');
+     await page.getByRole('spinbutton',{name:'PDF 頁碼'}).press('Enter');
+     const last=page.locator('.pdf-viewer[data-rendered-page="3"] canvas');
+     await last.waitFor();
+     assert.notEqual(await last.evaluate(canvas=>canvas.toDataURL()),rendered,'Expected output pixels to change across actual pages');
+     assert.equal(await page.getByRole('button',{name:'下一頁',exact:true}).isDisabled(),true);
+   }else{
      const frame=page.locator('iframe.pdf-frame');await frame.waitFor();
      assert.match(await frame.getAttribute('src'),/^blob:/,'PDF must use local bytes, not a URL on GitHub Pages');
    }
    await page.locator('#minimize').click();
  }
  assert.equal(await page.locator('.dock-tab').count(),4);
+ if(mobile){
+   await page.locator('.tab-open').filter({hasText:'PDF'}).click();
+   await page.locator('.pdf-viewer[data-rendered-page="3"]').waitFor();
+ }
  phase='verify no backend traffic or document requests';
  assert.deepEqual(browserErrors,[]);
  assert.deepEqual(unexpected,[]);
- assert.deepEqual(requests,baseline,'Document selection and preview must require zero new HTTP requests');
+ assert.deepEqual(requests.slice(baseline.length).sort(),mobile?pdfAssets.map(file=>prefix+file).sort():[], 'Only pinned SOP-origin viewer assets may load after selection');
  console.log('PASS: exact Pages artifact under /sop-browser/, '+(mobile?'iPhone WebKit simulation: guidance, cancel, multiple files and scan feedback':'Chrome directory input and folder tree')+', four retained previews, no HTTP file/API traffic.');
 }catch(error){
  console.error('Failed step / case: '+phase+'; expected the behavior in the assertion, actual: '+error.message);
