@@ -41,6 +41,11 @@ PDF 由瀏覽器原生預覽，可另開。DOCX 顯示正文及表格；PPTX 顯
 python3 app.py --private-lan --library /path/to/approved-readonly-sop   --bind 192.168.50.20 --lan-name sop.example.internal --port 8765   --certificate /path/to/server-chain.pem --private-key /path/to/server-key.pem   --password-file /path/to/sop-password
 ```
 
+手機看到「目前瀏覽：電腦已分享的資料夾」時，直接點清單內的文件即可。
+「選這台裝置的資料夾」只會讀取手機或當前裝置；切換後可按「回到電腦分享」。
+更換分享資料夾仍由主機管理者處理，手機不會替主機授權。Mac 可作為服務主機；
+Windows 目前可當本機瀏覽器，或由 IT 提供經核准的唯讀 SMB 來源，尚不是內網服務主機。
+
 在核准的同一內網或 VPN，手機開啟 `https://sop.example.internal:8765`，帳號 `sop`。
 不提供 HTTP 降級、公網綁定、預設密碼、上傳、刪除、表單寫入或免登入預覽。
 換掛載來源或修改憑證／授權後，停止服務並重新驗證，不應用假憑證繞過 iPhone 驗證。

@@ -48,6 +48,12 @@ try {
  assert.equal(initial.status(),200);
  await page.locator('.card').first().waitFor();
  assert.equal(await page.locator('.card').count(),4);
+ await page.getByText('目前瀏覽：電腦已分享的資料夾', {exact:true}).waitFor({timeout:2500});
+ await page.getByRole('button',{name:'選這台裝置的資料夾',exact:true}).waitFor({timeout:2500});
+ await page.getByText('如何分享其他資料夾？',{exact:true}).click();
+ await page.getByText(/在主機上由管理者指定另一個唯讀資料夾/).waitFor({timeout:2500});
+ await page.getByText('如何分享其他資料夾？',{exact:true}).click();
+
  await page.locator('#folder-select').selectOption('設備商/型號/腔室');
  assert.equal(await page.locator('#folder-select').inputValue(),'設備商/型號/腔室');
  await page.locator('#query').fill('腔室 demo');
@@ -74,6 +80,27 @@ try {
   await page.locator('.tab-open').filter({hasText:'PDF'}).click();
   await page.locator('.pdf-viewer[data-rendered-page="3"]').waitFor();
  }else await page.locator('iframe.pdf-frame').waitFor();
+ phase='temporary office network failure explains the source and retry loads the same file';
+ await dismiss();
+ await page.locator('.dock-tab').filter({hasText:'XLS'}).getByRole('button',{name:'關閉 demo-sop',exact:true}).click();
+ let failOneXlsx=true;
+ await ctx.route('**/api/preview/xlsx-*',route=>{
+  if(failOneXlsx){failOneXlsx=false;return route.abort();}
+  return route.continue();
+ });
+ await open('xlsx');
+ await page.getByText('連不到電腦分享，可能是連線中斷或分享已關閉。',{exact:true}).waitFor({timeout:2500});
+ await page.getByRole('button',{name:'重試這份文件',exact:true}).click();
+ await page.getByText('合格數量',{exact:true}).waitFor();
+ await dismiss();
+ phase='device files are distinct from the host share and can switch back';
+ await page.locator('#single-files').setInputFiles(join(folder,'demo-sop.pdf'));
+ await page.getByText(/只在瀏覽器本機讀取/).waitFor();
+ assert.equal(await page.locator('.card').count(),1);
+ await page.getByRole('button',{name:'回到電腦分享',exact:true}).click();
+ await page.getByText('目前瀏覽：電腦已分享的資料夾',{exact:true}).waitFor();
+ await page.locator('.card').nth(3).waitFor();
+ assert.equal(await page.locator('.card').count(),4);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
  assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
  console.log('Verified '+(useWebkit?'iPhone WebKit':'mobile Chromium')+' on local-only HTTPS: authentication, tree/search, four previews, no external requests.');
