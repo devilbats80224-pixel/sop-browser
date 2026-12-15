@@ -10,7 +10,7 @@ import subprocess
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ("index.html", "style.css", "app.js", "local-reader.js")
 PDF_ASSETS = ("mobile-pdf.mjs", "pdf.min.mjs", "pdf.worker.min.mjs", "pdfjs-LICENSE.txt")
-CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; worker-src 'self'; frame-src blob:; img-src 'self' data:; form-action 'none'; base-uri 'none'; object-src 'none'"
+CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; worker-src 'self'; frame-src 'self' blob:; img-src 'self' data: blob:; form-action 'none'; base-uri 'none'; object-src 'none'"
 
 def build(dst, commit):
     if dst.is_symlink() or (dst.exists() and (not dst.is_dir() or any(dst.iterdir()))):

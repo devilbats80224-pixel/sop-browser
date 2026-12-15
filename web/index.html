@@ -2,6 +2,11 @@
 <html lang="zh-Hant-TW">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SOP 檔案庫</title><link rel="stylesheet" href="/style.css"><script defer src="/local-reader.js"></script><script defer src="/app.js"></script></head>
 <body>
+<header class="workspace-bar" id="workspace-bar" hidden>
+ <strong>設備文件工作台</strong>
+ <nav aria-label="切換工作區"><button type="button" id="workspace-sop" aria-pressed="true">SOP 檔案庫</button><button type="button" id="workspace-translate" aria-pressed="false">翻譯翻譯</button></nav>
+</header>
+<section id="translation-workspace" class="translation-workspace" aria-label="翻譯翻譯工作區" hidden></section>
 <div class="shell" id="shell">
  <aside class="sidebar">
   <a class="brand" href="/" aria-label="SOP 檔案庫首頁"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-11Z" stroke="currentColor" stroke-width="1.7"/><path d="M7.5 12h9m-9 3h6" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></svg></span><span>SOP 檔案庫<small>設備文件 · 本機瀏覽</small></span></a>

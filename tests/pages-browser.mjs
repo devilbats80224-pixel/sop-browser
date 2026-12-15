@@ -18,6 +18,22 @@ const assets=new Map([['','text/html'],['index.html','text/html'],['app.js','tex
 const pdfAssets=['mobile-pdf.mjs','pdf.min.mjs','pdf.worker.min.mjs'];
 for(const name of pdfAssets)assets.set(name,'text/javascript');
 const unexpected=[],browserErrors=[],requests=[];
+const translator='/offline-manual-translator/';
+const childFixtures=new Map([
+ [translator,'<!doctype html><title>Translation workspace fixture</title><main><h1>翻譯工具測試</h1><input type=file></main>'],
+ [translator+'sop-pdf.html',`<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; connect-src 'none'"><script>
+  addEventListener('message',async e=>{
+   if(e.source!==parent||e.origin!==location.origin||e.data.type!=='sop:open-pdf:v1'||e.data.file instanceof File||
+      await e.data.file.slice(0,5).text()!=='%PDF-')throw Error('Expected anonymous, browser-only PDF bytes');
+   const port=e.ports[0];
+   const render=page=>{const canvas=document.createElement('canvas');canvas.width=24;canvas.height=32;
+    const ctx=canvas.getContext('2d');ctx.fillStyle='#047656';ctx.fillRect(0,0,24,32);
+    canvas.toBlob(blob=>port.postMessage({type:'sop:preview:v1',page,blob,note:'測試譯頁'}));};
+   port.onmessage=({data})=>{if(data.type==='sop:page:v1')render(data.page);};
+   port.postMessage({type:'sop:ready:v1',nonce:e.data.nonce});render(e.data.page);
+  });
+ </script>`]
+]);
 let server,browser,phase='load built Pages files';
 try{
  const gen=spawnSync(process.env.PYTHON||'python3',['tests/make_demo.py',join(folder,'設備商','機型','腔室')],{encoding:'utf8'});
@@ -29,6 +45,7 @@ try{
  await readFile(join(output,'index.html'));
  server=createServer(async(req,res)=>{
    const path=new URL(req.url,'http://127.0.0.1').pathname;
+   if(req.method==='GET'&&childFixtures.has(path)){requests.push(path);return res.writeHead(200,{'content-type':'text/html; charset=utf-8'}).end(childFixtures.get(path));}
    const file=path.startsWith(prefix)?path.slice(prefix.length):null;
    if(req.method!=='GET'||!assets.has(file)){
      unexpected.push(req.method+' '+path);res.writeHead(404).end();return;
@@ -46,7 +63,7 @@ try{
  await context.addInitScript(()=>Object.defineProperty(window,'showDirectoryPicker',{value:undefined,configurable:true}));
  await context.route(/^https?:/,route=>{
    const req=route.request();const url=new URL(req.url());
-   if(url.origin===address&&url.pathname.startsWith(prefix)&&assets.has(url.pathname.slice(prefix.length))&&req.method()==='GET')return route.continue();
+   if(url.origin===address&&(childFixtures.has(url.pathname)||(url.pathname.startsWith(prefix)&&assets.has(url.pathname.slice(prefix.length))))&&req.method()==='GET')return route.continue();
    unexpected.push(req.method()+' '+req.url());return route.abort();
  });
  const page=await context.newPage();
@@ -92,7 +109,7 @@ try{
  for(const [ext,expected] of Object.entries({pdf:null,docx:'步驟一：確認腔室已冷卻。',pptx:'腔室保養：確認安全狀態',xlsx:'合格數量',txt:literal,md:'繁中維修紀錄'})){
    await card(ext).locator('button.open').click();
    if(expected)await page.getByText(expected,{exact:true}).waitFor();
-   else if(mobile){
+   else{
      const first=page.locator('.pdf-viewer[data-rendered-page="1"] canvas');
      await first.waitFor();const rendered=await first.evaluate(canvas=>canvas.toDataURL());
      await page.getByRole('button',{name:'上一頁',exact:true}).isDisabled().then(value=>assert.equal(value,true));
@@ -104,19 +121,28 @@ try{
      await last.waitFor();
      assert.notEqual(await last.evaluate(canvas=>canvas.toDataURL()),rendered,'Expected output pixels to change across actual pages');
      assert.equal(await page.getByRole('button',{name:'下一頁',exact:true}).isDisabled(),true);
-   }else{
-     const frame=page.locator('iframe.pdf-frame');await frame.waitFor();
-     assert.match(await frame.getAttribute('src'),/^blob:/,'PDF must use local bytes, not a URL on GitHub Pages');
+     assert.match(await page.getByRole('link',{name:'另開 PDF ↗'}).getAttribute('href'),/^blob:/,'the actual original PDF remains a local Blob');
    }
    await page.locator('#minimize').click();
  }
  assert.equal(await page.locator('.dock-tab').count(),6);
- if(mobile){
-   await page.locator('.tab-open').filter({hasText:'PDF'}).click();
-   await page.locator('.pdf-viewer[data-rendered-page="3"]').waitFor();
-   await page.locator("#minimize").click();
-
- }
+ await page.locator('.tab-open').filter({hasText:'PDF'}).click();
+ await page.locator('.pdf-viewer[data-rendered-page="3"]').waitFor();
+ phase='verify only viewer assets were needed before requesting translation';
+ assert.deepEqual(requests.slice(baseline.length).sort(),pdfAssets.map(file=>prefix+file).sort(), 'Only pinned SOP-origin viewer assets may load after selection');
+ phase='two workspaces retain the same open SOP page and pass only a local PDF Blob';
+ await page.getByRole('button',{name:'翻譯翻譯',exact:true}).click();
+ await page.frameLocator('iframe.translation-app').getByRole('heading',{name:'翻譯工具測試'}).waitFor();
+ await page.getByRole('button',{name:'SOP 檔案庫',exact:true}).click();
+ await page.getByRole('button',{name:'翻成中文',exact:true}).click();
+ await page.locator('.pdf-viewer[data-translated-page="3"] img').waitFor();
+ await page.getByRole('button',{name:'看原文',exact:true}).click();
+ await page.locator('.pdf-viewer[data-rendered-page="3"] canvas').waitFor();
+ await page.getByRole('button',{name:'翻成中文',exact:true}).click();
+ await page.getByRole('button',{name:'上一頁',exact:true}).click();
+ await page.locator('.pdf-viewer[data-translated-page="2"] img').waitFor();
+ assert.deepEqual(requests.filter(path=>path.startsWith(translator)).sort(),[translator,translator+'sop-pdf.html'].sort());
+ await page.locator('#minimize').click();
  phase='list unsupported documents and large text without reading their contents';
  for(const [name,msg] of [['unsupported',/目前不能在網頁內預覽/],['oversize',/2 MiB/]]){
    await page.locator('.card').filter({hasText:name}).locator('button.open').click();
@@ -141,11 +167,11 @@ try{
    else{await visible.getByText(/Big5.*無法解碼/).waitFor();assert.equal(await visible.locator('.literal-text').count(),0);}
    await page.locator('#minimize').click();
  }
- phase='verify no backend traffic or document requests';
+ phase='verify no external traffic or document requests';
  assert.deepEqual(browserErrors,[]);
  assert.deepEqual(unexpected,[]);
- assert.deepEqual(requests.slice(baseline.length).sort(),mobile?pdfAssets.map(file=>prefix+file).sort():[], 'Only pinned SOP-origin viewer assets may load after selection');
- console.log('PASS: exact Pages artifact under /sop-browser/, '+(mobile?'iPhone WebKit simulation: guidance, cancel, multiple files and scan feedback':'Chrome directory input and folder tree')+', six retained previews, no HTTP file/API traffic.');
+
+ console.log('PASS: exact Pages artifact under /sop-browser/, '+(mobile?'iPhone WebKit simulation: guidance, cancel, multiple files and scan feedback':'Chrome directory input and folder tree')+', six retained previews, strict text and opt-in Big5, no HTTP file/API traffic.');
 }catch(error){
  console.error('Failed step / case: '+phase+'; expected the behavior in the assertion, actual: '+error.message);
  throw error;

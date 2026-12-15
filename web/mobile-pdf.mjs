@@ -2,7 +2,7 @@ import {getDocument, GlobalWorkerOptions} from './pdf.min.mjs';
 
 GlobalWorkerOptions.workerSrc=new URL('./pdf.worker.min.mjs',import.meta.url).href;
 
-export async function mountPdf(panel,{file,url}){
+export async function mountPdf(panel,{file,url,translate}){
  const root=document.createElement('section');root.className='pdf-viewer';panel.append(root);
  const bar=document.createElement('div');bar.className='pdf-page-bar';root.append(bar);
  const button=(label)=>{const el=document.createElement('button');el.type='button';el.textContent=label;el.disabled=true;bar.append(el);return el;};
@@ -13,19 +13,56 @@ export async function mountPdf(panel,{file,url}){
  const next=button('下一頁');
  const status=document.createElement('p');status.role='status';status.textContent='正在讀取 PDF…';root.append(status);
  const canvas=document.createElement('canvas');root.append(canvas);
+ const zh=document.createElement('img');zh.hidden=true;zh.alt='同頁繁體中文翻譯預覽';if(translate)root.append(zh);
+ let activeZh=false, port, frame, previewUrl, connectTimer, shownPage=0, alive=false;
+ const chooser=translate?button('翻成中文'):null;
+ const reset=()=>{clearTimeout(connectTimer);port?.close();port=null;frame?.remove();frame=null;alive=false;};
+ const updateSide=()=>{
+  canvas.hidden=activeZh&&shownPage===current;
+  zh.hidden=!canvas.hidden;
+  if(chooser){chooser.textContent=activeZh?'看原文':'翻成中文';chooser.setAttribute('aria-pressed',String(activeZh));}
+ };
+ const failure=()=>{reset();activeZh=false;updateSide();status.hidden=false;status.textContent='翻譯工具無法載入。原文仍可瀏覽，也可再試。';};
+ function requestPage(page){if(alive)port.postMessage({type:'sop:page:v1',page});}
+ if(chooser)chooser.onclick=()=>{
+  activeZh=!activeZh;updateSide();
+  if(!activeZh){status.hidden=true;return;}
+  if(shownPage!==current){status.hidden=false;status.textContent='正在這台裝置翻譯這份 PDF…';}
+  if(port){requestPage(current);return;}
+  if(translate.origin!==location.origin){failure();return;}
+  frame=document.createElement('iframe');
+  frame.hidden=true;frame.title='離線 PDF 翻譯引擎';frame.referrerPolicy='no-referrer';
+  const token=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
+  const channel=new MessageChannel();port=channel.port1;
+  port.onmessage=({data})=>{
+   if(!alive&&data?.type==='sop:ready:v1'&&data.nonce===token){alive=true;clearTimeout(connectTimer);requestPage(current);return;}
+   if(!alive)return;
+   if(data?.type==='sop:error:v1'){failure();return;}
+   if(data?.type!=='sop:preview:v1'||data.page!==current||!(data.blob instanceof Blob)||data.blob.type!=='image/png')return;
+   if(previewUrl)URL.revokeObjectURL(previewUrl);
+   previewUrl=URL.createObjectURL(data.blob);zh.src=previewUrl;shownPage=data.page;
+   root.dataset.translatedPage=String(shownPage);
+   updateSide();
+   if(activeZh){status.textContent=data.note||'自動翻譯預覽。';status.hidden=false;}
+  };
+  frame.addEventListener('load',()=>{frame.contentWindow.postMessage({type:'sop:open-pdf:v1',nonce:token,file:file.slice(0,file.size,'application/pdf'),page:current},translate.origin,[channel.port2]);},{once:true});
+  // Only the fixed same-origin Pages bridge receives bytes. The route uses a
+  // separate restrictive CSP, and the file never becomes a URL or form body.
+  frame.src=translate.href;panel.append(frame);connectTimer=setTimeout(failure,45000);
+ };
  let documentTask,rendering,disposed=false,epoch=0,current=1;
- panel.pdfCleanup=()=>{disposed=true;epoch++;rendering?.cancel();const quit=documentTask?.destroy();quit?.catch(()=>{});};
+ panel.pdfCleanup=()=>{disposed=true;epoch++;reset();if(previewUrl)URL.revokeObjectURL(previewUrl);rendering?.cancel();const quit=documentTask?.destroy();quit?.catch(()=>{});};
  try{
   const input=file?{data:new Uint8Array(await file.arrayBuffer())}:{url};
   if(disposed)return;
   documentTask=getDocument({...input,isEvalSupported:false,useWasm:false});
   const doc=await documentTask.promise;
   if(disposed)return;
-  number.max=String(doc.numPages);total.textContent=' / '+doc.numPages;number.disabled=false;
+  number.max=String(doc.numPages);total.textContent=' / '+doc.numPages;number.disabled=false;if(chooser)chooser.disabled=false;
   async function go(wanted){
    if(disposed)return;
    const pageNo=Math.max(1,Math.min(doc.numPages,Math.trunc(Number(wanted)||current)));
-   current=pageNo;number.value=String(pageNo);
+   current=pageNo;number.value=String(pageNo);requestPage(pageNo);zh.hidden=true;
    prev.disabled=pageNo===1;next.disabled=pageNo===doc.numPages;
    delete root.dataset.renderedPage;
    const token=++epoch;
@@ -41,7 +78,7 @@ export async function mountPdf(panel,{file,url}){
     rendering=p.render({canvas,viewport:v});
     await rendering.promise;
     if(disposed||token!==epoch)return;
-    root.dataset.renderedPage=String(pageNo);canvas.hidden=false;status.hidden=true;
+    root.dataset.renderedPage=String(pageNo);updateSide();status.hidden=!activeZh||shownPage===pageNo;if(activeZh&&!status.hidden)status.textContent='正在這台裝置翻譯第 '+pageNo+' 頁…';
    }catch(error){
     if(!disposed&&token===epoch&&error.name!=='RenderingCancelledException')status.textContent='無法顯示這一頁。請嘗試其他頁。';
    }

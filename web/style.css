@@ -24,3 +24,18 @@
 
 .pdf-page-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}.pdf-page-bar button{min-height:38px}.pdf-page-bar input{width:4em;min-height:36px}.pdf-viewer canvas{max-width:100%;height:auto;width:100%}
 .literal-text{white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;margin:0;padding:12px;line-height:1.55}
+
+
+.pdf-viewer img{width:100%;height:auto;max-width:100%}
+
+.with-workspace{--workspace-top:54px}
+.workspace-bar{position:sticky;top:0;z-index:7;display:flex;gap:16px;align-items:center;background:#0d263b;color:#fff;padding:6px 14px;height:var(--workspace-top)}
+.workspace-bar nav{display:flex;gap:5px;align-items:center}
+.workspace-bar button{border:1px solid transparent;border-radius:8px;background:transparent;color:#e0edf4;padding:7px 11px;min-height:37px;white-space:nowrap}
+.workspace-bar button[aria-pressed=true]{background:#e4f7f1;color:#0b4d47}
+.workspace-bar[hidden],.translation-workspace[hidden],body[data-workspace=translation] #shell,body[data-workspace=translation] #dock{display:none}
+.translation-app{display:block;width:100%;height:calc(100dvh - var(--workspace-top));border:0}
+@media(max-width:1050px){.with-workspace .shell.has-preview .preview{top:var(--workspace-top)}}
+@media(max-width:420px){.workspace-bar{gap:7px;padding-inline:8px}.workspace-bar strong{white-space:nowrap;font-size:12px}.workspace-bar button{font-size:12px;padding-inline:7px}}
+.with-workspace .shell{height:calc(100dvh - var(--workspace-top))}
+.with-workspace.has-dock .shell{height:calc(100dvh - var(--workspace-top) - 57px)}
