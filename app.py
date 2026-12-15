@@ -129,9 +129,9 @@ class PrivateLanServer(LoopbackHTTPServer):
         if hasattr(self,"catalog"): self.catalog.close()
 
 
-def make_server(root,meta=None,port=8765,*,lan_host=None,lan_name=None,certificate=None,private_key=None,password_file=None):
+def make_server(root,meta=None,port=8765,*,lan_host=None,lan_name=None,certificate=None,private_key=None,password_file=None,smb_mount_root=None):
     settings=(lan_host,lan_name,certificate,private_key,password_file)
-    if all(x is None for x in settings):
+    if all(x is None for x in settings) and smb_mount_root is None:
         server=LoopbackHTTPServer(("127.0.0.1",port),Handler)
         try:
             server.catalog=Catalog(root,meta)
@@ -156,7 +156,7 @@ def make_server(root,meta=None,port=8765,*,lan_host=None,lan_name=None,certifica
         raise ValueError("Private LAN password must be 24–128 printable ASCII characters without spaces")
     ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);ctx.minimum_version=ssl.TLSVersion.TLSv1_2
     ctx.load_cert_chain(certificate,private_key)
-    catalog=ConfinedCatalog(root)
+    catalog=ConfinedCatalog(root,smb_mount_root=smb_mount_root)
     try:
         server=PrivateLanServer((lan_host,port),Handler)
     except BaseException:
@@ -176,16 +176,17 @@ def main():
     p.add_argument("--bind");p.add_argument("--lan-name")
     p.add_argument("--certificate",type=Path);p.add_argument("--private-key",type=Path)
     p.add_argument("--password-file",type=Path)
+    p.add_argument("--smb-mount-root",type=Path,help="require a live mounted share at this canonical absolute path")
     args=p.parse_args()
     settings=dict(lan_host=args.bind,lan_name=args.lan_name,certificate=args.certificate,
                   private_key=args.private_key,password_file=args.password_file)
     if args.private_lan and (not args.library or not all(settings.values()) or args.meta or args.open):
         p.error("Private LAN requires an explicit absolute --library, --bind, --lan-name, TLS files and password file; no --meta/--open")
-    if not args.private_lan and any(settings.values()):
+    if not args.private_lan and (any(settings.values()) or args.smb_mount_root is not None):
         p.error("LAN flags require explicit --private-lan")
     with make_server(args.library or Path("sop-library"),
                      None if args.private_lan else args.meta or Path("local-corpus.json"),
-                     args.port,**settings) as server:
+                     args.port,smb_mount_root=args.smb_mount_root,**settings) as server:
         url=(f"https://{args.lan_name}:{server.server_port}" if args.private_lan else
              f"http://127.0.0.1:{server.server_port}")
         print(f"SOP 檔案庫：{url}",flush=True)

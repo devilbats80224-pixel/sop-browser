@@ -139,13 +139,21 @@ class Catalog:
 
 class ConfinedCatalog(Catalog):
     """LAN reads hold a pinned root and never follow symlinks at any level."""
-    def __init__(self, root):
+    def __init__(self, root, smb_mount_root=None):
         if (not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY")
                 or os.open not in os.supports_dir_fd or os.scandir not in os.supports_fd):
             raise ValueError("Private LAN mode requires macOS/Linux descriptor-relative reads")
         root = Path(root)
         if not root.is_absolute() or root.resolve(strict=True) != root:
             raise ValueError("Private LAN requires a canonical absolute library path")
+        self.mount = self.mount_identity = None
+        if smb_mount_root is not None:
+            mount = Path(smb_mount_root)
+            if (not mount.is_absolute() or not root.is_relative_to(mount) or
+                    not mount.is_dir() or mount.resolve(strict=True) != mount or not os.path.ismount(mount)):
+                raise ValueError("Expected an explicit active mount point containing the library")
+            st = mount.stat(follow_symlinks=False)
+            self.mount, self.mount_identity = mount, (st.st_dev, st.st_ino)
         super().__init__(root)
         self.anchor = os.open(self.root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         st = os.fstat(self.anchor)
@@ -185,7 +193,13 @@ class ConfinedCatalog(Catalog):
         return st.st_nlink == 1 and st.st_dev == self.identity[0]
 
     def scan(self, force=False):
-        # Do not disclose names from a newly mounted replacement share.
+        # Do not disclose a fallback directory or a replacement mount.
+        if self.mount is not None:
+            if not os.path.ismount(self.mount):
+                raise OSError("Configured LAN mount no longer present")
+            st = self.mount.stat(follow_symlinks=False)
+            if (st.st_dev, st.st_ino) != self.mount_identity:
+                raise OSError("Configured LAN mount changed")
         st = self.root.stat(follow_symlinks=False)
         if not stat.S_ISDIR(st.st_mode) or (st.st_dev, st.st_ino) != self.identity:
             raise OSError("LAN library root changed")

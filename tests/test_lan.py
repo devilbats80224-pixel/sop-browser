@@ -1,6 +1,8 @@
 import base64, http.client, os, ssl, subprocess, tempfile, threading, unittest
 from pathlib import Path
 from contextlib import closing
+from unittest.mock import patch
+from catalog import ConfinedCatalog
 from app import make_server
 from make_demo import pdf, docx, pptx, xlsx
 
@@ -61,6 +63,11 @@ class LanTests(unittest.TestCase):
                     with self.assertRaises(OSError):
                         server.catalog.open_file(original_entry.path,original_entry.stat)
                     self.assertEqual(get(pdf_route,creds)[0],404)
+                    server.catalog.mount=root
+                    server.catalog.mount_identity=server.catalog.identity
+                    with patch('catalog.os.path.ismount',return_value=False):
+                        self.assertEqual(get('/api/library',creds)[0],503)
+                        self.assertEqual(get(pdf_route,creds)[0],503)
                 finally:
                     server.shutdown();t.join()
 
@@ -70,3 +77,30 @@ class LanTests(unittest.TestCase):
                 make_server(tmp,None,0,lan_host='127.0.0.1')
             with self.assertRaises(ValueError):
                 make_server(tmp,None,0,lan_host='0.0.0.0',lan_name='sop.internal',certificate='cert',private_key='key',password_file='password')
+
+
+    def test_explicit_smb_root_fails_closed_before_mount_and_after_mount_loss(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp).resolve()
+            mount=p/'mount'
+            docs=mount/'approved'
+            docs.mkdir(parents=True)
+            pdf(docs/'live.pdf')
+            with self.assertRaisesRegex(ValueError,'mount'):
+                ConfinedCatalog(docs,smb_mount_root=mount)
+            with patch('catalog.os.path.ismount',return_value=True):
+                cat=ConfinedCatalog(docs,smb_mount_root=mount)
+            try:
+                with patch('catalog.os.path.ismount',return_value=True):
+                    self.assertEqual(len(cat.scan(force=True)),1)
+                with patch('catalog.os.path.ismount',return_value=False):
+                    with self.assertRaisesRegex(OSError,'mount'):
+                        cat.scan()
+                mount.rename(p/'old-mount')
+                docs.mkdir(parents=True)
+                pdf(docs/'unexpected-fallback.pdf')
+                with patch('catalog.os.path.ismount',return_value=True):
+                    with self.assertRaisesRegex(OSError,'mount'):
+                        cat.scan()
+            finally:
+                cat.close()
