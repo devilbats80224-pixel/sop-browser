@@ -67,6 +67,7 @@ class Catalog:
         self.guard = RLock()
         self.seen = {}
         self.docs = {}
+        self.folders = ()
         self.scanned = float("-inf")
         self.duplicates = 0
 
@@ -79,15 +80,20 @@ class Catalog:
             except (OSError, ValueError, AttributeError):
                 annotations = {}
             current, docs = {}, {}
+            folders = []
             duplicates = 0
             for path in sorted(self.root.rglob("*")):
                 try:
                     relative = path.relative_to(self.root)
-                    if any(s.startswith((".", "~$")) for s in relative.parts) or path.suffix.lower() not in SUPPORTED:
+                    if (any(s.startswith((".", "~$")) for s in relative.parts)
+                            or relative.parts[0] in {"__MACOSX", "node_modules"}):
                         continue
-                    if relative.parts[0] in {"__MACOSX", "node_modules"}:
+                    if path.is_symlink() or path.resolve(strict=True) != path:
                         continue
-                    if path.is_symlink() or not path.is_file() or path.resolve(strict=True) != path:
+                    if path.is_dir():
+                        folders.append(relative.as_posix())
+                        continue
+                    if not path.is_file() or path.suffix.lower() not in SUPPORTED:
                         continue
                     st = path.stat()
                     if not 0 < st.st_size <= MAX_BYTES:
@@ -110,6 +116,7 @@ class Catalog:
                 except (OSError, RuntimeError):
                     continue
             self.seen, self.docs, self.scanned, self.duplicates = current, docs, time.monotonic(), duplicates
+            self.folders = tuple(folders)
             return self.docs
 
     def get(self, key):

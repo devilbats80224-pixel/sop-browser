@@ -48,7 +48,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send(path.read_bytes(),(mimetypes.guess_type(path)[0] or "text/plain")+"; charset=utf-8"); return
         if route=="/api/library":
             docs=self.server.catalog.scan()
-            self.json({"documents":[d.public() for d in docs.values()],"duplicates":self.server.catalog.duplicates});return
+            self.json({"documents":[d.public() for d in docs.values()],"duplicates":self.server.catalog.duplicates,"folders":self.server.catalog.folders});return
         match=re.fullmatch(r"/api/(preview|pdf)/([a-z]{3,4}-[a-f0-9]{64})",route)
         if match:
             mode,key=match.groups(); entry=self.server.catalog.get(key)

@@ -32,7 +32,12 @@ try {
  const q=page.locator('#query');
  await q.fill('腔室 demo');
  const open=k=>page.locator('.card').filter({has:page.locator('.badge.'+k)}).locator('button.open');
- const hide=()=>page.locator('#minimize').click();
+ const hide=async()=>{
+  await page.locator('#minimize').click();
+  await page.locator('#preview').waitFor({state:'hidden'});
+  // Chromium composites its native PDF frame independently: let the new library frame paint before sending the next pointer click.
+  await page.evaluate(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok))));
+ };
  phase='click PDF and ensure renderer receives original bytes';
  const fetched=page.waitForResponse(r=>r.url().includes('/api/pdf/')&&(r.status()===200||r.status()===206));
  await open('pdf').click(); await fetched; await page.locator('iframe.pdf-frame').waitFor();
@@ -49,7 +54,9 @@ try {
  assert.equal(await pdfHandle.evaluate(el=>el===document.querySelector('iframe.pdf-frame')),true,'expected the original PDF frame to remain, actual a recreated frame');
  await hide();
  phase='discover added file without refresh, then preserve favorite after moving and renaming';
- await page.locator('.card').filter({has:page.locator('.badge.pdf')}).locator('button.star').click();
+ const star=page.locator('.card').filter({has:page.locator('.badge.pdf')}).locator('button.star');
+ await star.click();
+ await star.and(page.locator('[aria-pressed="true"]')).waitFor();
  const newdir=join(tmp,'另一個設備商','機型 Y','保養');await mkdir(newdir,{recursive:true});
  const prev=await page.locator('.card').filter({has:page.locator('.badge.pdf')}).getAttribute('data-card');
  await rename(join(vendor,'demo-sop.pdf'),join(newdir,'移動後 保養檔.pdf'));
