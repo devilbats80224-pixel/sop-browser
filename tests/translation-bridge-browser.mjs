@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import {readFile,stat,mkdtemp,copyFile,rm} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {join,extname,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {createServer} from 'node:http';
 import {webkit,chromium,devices} from 'playwright';
 const [folder,source,profile='webkit',shot]=process.argv.slice(2),root=resolve(folder);
+const isDps=createHash("sha256").update(await readFile(source)).digest("hex")==="4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61";
 const mount=await mkdtemp(join(tmpdir(),'sop-browser-fixture-'));
 await copyFile(source,join(mount,'public-manual.pdf'));
 const assets=new Set(['/sop-browser/index.html','/sop-browser/app.js','/sop-browser/local-reader.js','/sop-browser/style.css','/sop-browser/mobile-pdf.mjs','/sop-browser/pdf.min.mjs','/sop-browser/pdf.worker.min.mjs','/offline-manual-translator/sop-pdf.html','/offline-manual-translator/index.html']);
@@ -18,9 +20,9 @@ const server=createServer(async(req,res)=>{
 let browser;
 try{
  const ios=profile==='webkit';browser=await (ios?webkit:chromium).launch(ios?{}:{executablePath:process.env.CHROME_PATH});
- const c=await browser.newContext(ios?devices['iPhone 13']:{viewport:{width:1250,height:850}});
+ const c=await browser.newContext(ios?devices['iPhone 13']:profile==='android'?devices['Pixel 7']:{viewport:{width:1250,height:850}});
  const outside=[];await c.route(/^https?:/u,r=>r.request().url().startsWith(base+'/')&&r.request().method()==='GET'?r.continue():(outside.push(r.request().method()),r.abort()));
- const p=await c.newPage();const errors=[];p.on('pageerror',e=>errors.push(String(e)));
+ const p=await c.newPage();const errors=[];p.on('pageerror',e=>errors.push(String(e)));p.on('crash',()=>console.error('Browser renderer crashed'));
  await p.goto(base+'/sop-browser/index.html');
  await p.locator('#folder-files').setInputFiles(mount);
  await p.locator('.card button.open').click();
@@ -36,6 +38,18 @@ try{
   return {sourceWidth:a.width,zhWidth:b.naturalWidth,page:el.dataset.renderedPage,translationPage:el.dataset.translatedPage,changedPixels:sample(a)!==sample(b)};
  });
  assert.equal(rendered.page,'2');assert.equal(rendered.translationPage,'2');assert.ok(rendered.sourceWidth>200&&rendered.zhWidth>200);assert.equal(rendered.changedPixels,true);
+ const p2ReadyMs=Math.round(performance.now()-start);
+ function assertDpsP2(text){
+   assert.match(text,/腔體刷洗預防保養流程/u);
+   assert.match(text,/步驟 1：[\s\S]*按照正確程序與安全規範/u);
+   assert.match(text,/步驟 4：[\s\S]*HT4754 UltraSOLV® 海綿/u);
+   assert.doesNotMatch(text,/Using proper procedures|Place HT4754|CHAMBER SCRUB PM PROCEDURE/u);
+ }
+ if(isDps){
+  const bridge=p.frameLocator('iframe[title="離線 PDF 翻譯引擎"]');
+  assertDpsP2(await bridge.locator('#results section').nth(1).locator('[data-side=translation]').innerText());
+  await p.getByText(/檔案庫快捷翻譯不連網查詞/).waitFor();
+ }
  await p.getByRole('button',{name:'看原文',exact:true}).click();
  await p.locator('.pdf-viewer[data-rendered-page="2"] canvas').waitFor();
  await p.getByRole('button',{name:'翻成中文',exact:true}).click();
@@ -44,13 +58,30 @@ try{
  await p.locator('.pdf-viewer[data-translated-page="2"] img').waitFor();
  if(shot)await p.screenshot({path:shot+'-sop.png'});
  await p.getByRole('button',{name:'翻譯翻譯',exact:true}).click();
+ assert.equal(await p.locator('iframe[title="離線 PDF 翻譯引擎"]').count(),0,'switching workspace must release the background engine but not the SOP page');
  const app=p.frameLocator('iframe.translation-app');
  await app.getByRole('heading',{name:'離線翻譯整份設備文件'}).waitFor({timeout:50000});
  await app.locator('#file').waitFor({state:'attached'});
  if(shot)await p.screenshot({path:shot+'-translator.png'});
+ let fullPagesMs=null;
+ if(isDps){
+  const fullStart=performance.now();
+  const supplement=process.env.SOP_TRANSLATION_SMOKE_PDF;
+  await app.locator('#file').setInputFiles({name:'workspace-manual.pdf',mimeType:'application/pdf',buffer:await readFile(supplement||source)});
+  if(supplement){
+   await app.locator('#pdf-compare-stage[data-page="1"][data-ready="true"]').waitFor({state:'visible',timeout:80000});
+   assert.match(await app.locator('#results section').first().locator('[data-side=translation]').innerText(),/安全檢查/u);
+  }else{
+   await app.locator('#pdf-compare-page').locator('option:enabled').nth(7).waitFor({state:'attached',timeout:140000});
+   assertDpsP2(await app.locator('#results section').nth(1).locator('[data-side=translation]').innerText());
+   await app.locator('#pdf-compare-page').selectOption('2');
+   await app.locator('#pdf-compare-stage[data-page="2"][data-ready="true"]').waitFor({state:'visible',timeout:30000});
+  }
+  fullPagesMs=Math.round(performance.now()-fullStart);
+ }
  await p.getByRole('button',{name:'SOP 檔案庫',exact:true}).click();
  await p.locator('.pdf-viewer[data-translated-page="2"] img').waitFor();
  assert.deepEqual(outside,[]);
  assert.deepEqual(errors,[]);
- console.log(JSON.stringify({profile,...rendered,translatedPageMs:Math.round(performance.now()-start),outsideRequests:outside.length}));
+ console.log(JSON.stringify({profile,...rendered,translatedPageMs:p2ReadyMs,fullPagesMs,outsideRequests:outside.length}));
 }finally{await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r));await rm(mount,{recursive:true,force:true});}

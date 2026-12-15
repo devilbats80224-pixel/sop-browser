@@ -136,7 +136,7 @@ try{
  await page.getByRole('button',{name:'SOP 檔案庫',exact:true}).click();
  await page.getByRole('button',{name:'翻成中文',exact:true}).click();
  await page.locator('.pdf-viewer[data-translated-page="3"] img').waitFor();
- await page.getByText('中文草稿：本頁仍有至少 2 段英文。',{exact:true}).waitFor();
+ await page.getByText('中文草稿：本頁仍有至少 2 段英文。 檔案庫快捷翻譯不連網查詞。',{exact:true}).waitFor();
  await page.getByRole('button',{name:'看原文',exact:true}).click();
  await page.locator('.pdf-viewer[data-rendered-page="3"] canvas').waitFor();
  await page.getByRole('button',{name:'翻成中文',exact:true}).click();

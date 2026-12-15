@@ -15,6 +15,7 @@ if(staticPages&&workspace){
   $('workspace-sop').setAttribute('aria-pressed',String(active==='sop'));
   $('workspace-translate').setAttribute('aria-pressed',String(active==='translation'));
   const area=$('translation-workspace');area.hidden=active!=='translation';
+  if(active==='translation')for(const doc of state.open.values())doc.panel.pdfReleaseBridge?.();
   if(active==='translation'&&!translator){
    translator=make('iframe','translation-app');
    translator.title='翻譯翻譯完整工作區';

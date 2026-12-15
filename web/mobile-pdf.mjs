@@ -24,7 +24,7 @@ export async function mountPdf(panel,{file,url,translate}){
    chooser.textContent=activeZh?'看原文':'翻成中文';chooser.setAttribute('aria-pressed',String(activeZh));
    if(activeZh&&shownPage===current){
     const unfinished=translationNote.match(/至少\s*(\d+)\s*段保留英文/u)?.[1];
-    status.textContent=unfinished?'中文草稿：本頁仍有至少 '+unfinished+' 段英文。':'中文預覽：圖中文字與維修步驟仍需核對原文。';
+    status.textContent=(unfinished?'中文草稿：本頁仍有至少 '+unfinished+' 段英文。':'中文預覽：圖中文字與維修步驟仍需核對原文。')+' 檔案庫快捷翻譯不連網查詞。';
     status.hidden=false;
    }else if(activeZh){status.textContent='正在這台裝置翻譯第 '+current+' 頁…';status.hidden=false;}
    else status.hidden=true;
@@ -32,17 +32,16 @@ export async function mountPdf(panel,{file,url,translate}){
  };
  const failure=()=>{reset();activeZh=false;updateSide();status.hidden=false;status.textContent='翻譯工具無法載入。原文仍可瀏覽，也可再試。';};
  function requestPage(page){if(alive)port.postMessage({type:'sop:page:v1',page});}
- if(chooser)chooser.onclick=()=>{
-  activeZh=!activeZh;updateSide();
-  if(!activeZh){status.hidden=true;return;}
-  if(shownPage!==current){status.hidden=false;status.textContent='正在這台裝置翻譯這份 PDF…';}
+ function startBridge(){
+  if(!translate||shownPage===current)return;
   if(port){requestPage(current);return;}
   if(translate.origin!==location.origin){failure();return;}
   frame=document.createElement('iframe');
   frame.hidden=true;frame.title='離線 PDF 翻譯引擎';frame.referrerPolicy='no-referrer';
   const token=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
-  const channel=new MessageChannel();port=channel.port1;
-  port.onmessage=({data})=>{
+  const channel=new MessageChannel(),ownedPort=channel.port1;port=ownedPort;
+  ownedPort.onmessage=({data})=>{
+   if(port!==ownedPort)return;
    if(!alive&&data?.type==='sop:ready:v1'&&data.nonce===token){alive=true;clearTimeout(connectTimer);requestPage(current);return;}
    if(!alive)return;
    if(data?.type==='sop:error:v1'){failure();return;}
@@ -52,11 +51,14 @@ export async function mountPdf(panel,{file,url,translate}){
    root.dataset.translatedPage=String(shownPage);
    updateSide();
   };
-  frame.addEventListener('load',()=>{frame.contentWindow.postMessage({type:'sop:open-pdf:v1',nonce:token,file:file.slice(0,file.size,'application/pdf'),page:current},translate.origin,[channel.port2]);},{once:true});
+  const ownedFrame=frame;
+  frame.addEventListener('load',()=>{if(frame!==ownedFrame)return;ownedFrame.contentWindow.postMessage({type:'sop:open-pdf:v1',nonce:token,file:file.slice(0,file.size,'application/pdf'),page:current},translate.origin,[channel.port2]);},{once:true});
   // Only the fixed same-origin Pages bridge receives bytes. The route uses a
   // separate restrictive CSP, and the file never becomes a URL or form body.
   frame.src=translate.href;panel.append(frame);connectTimer=setTimeout(failure,45000);
- };
+ }
+ if(chooser)chooser.onclick=()=>{activeZh=!activeZh;updateSide();if(activeZh)startBridge();};
+ panel.pdfReleaseBridge=reset;
  let documentTask,rendering,disposed=false,epoch=0,current=1;
  panel.pdfCleanup=()=>{disposed=true;epoch++;reset();if(previewUrl)URL.revokeObjectURL(previewUrl);rendering?.cancel();const quit=documentTask?.destroy();quit?.catch(()=>{});};
  try{
@@ -69,7 +71,7 @@ export async function mountPdf(panel,{file,url,translate}){
   async function go(wanted){
    if(disposed)return;
    const pageNo=Math.max(1,Math.min(doc.numPages,Math.trunc(Number(wanted)||current)));
-   current=pageNo;number.value=String(pageNo);requestPage(pageNo);zh.hidden=true;
+   current=pageNo;number.value=String(pageNo);if(activeZh)startBridge();zh.hidden=true;
    prev.disabled=pageNo===1;next.disabled=pageNo===doc.numPages;
    delete root.dataset.renderedPage;
    const token=++epoch;
