@@ -57,3 +57,131 @@ jobs:
             if [[ -f python.log ]]; then tail -25 python.log; fi
             if [[ -f browser.log ]]; then tail -25 browser.log; fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+  pages-bundle:
+    name: Build code-only Pages artifact
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Generate and verify the exact static file allowlist
+        run: |
+          set -euo pipefail
+          python3 scripts/build-pages.py pages-output --commit "$GITHUB_SHA"
+          python3 scripts/verify-pages.py pages-output --commit "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sop-pages-static
+          path: pages-output/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 2
+
+  pages-browser:
+    name: Verify Pages Chrome folder preview
+    needs: pages-bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/download-artifact@v4
+        with:
+          name: sop-pages-static
+          path: pages-output
+      - name: Verify packaged bytes and boot Chrome
+        id: prepare
+        run: |
+          set -euo pipefail
+          python3 scripts/verify-pages.py pages-output --commit "$GITHUB_SHA"
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Static root, real folder input, previews and no egress
+        id: browser
+        run: |
+          set -o pipefail
+          node tests/pages-browser.mjs 2>&1 | tee pages-browser.log
+      - name: Report first failed Pages step
+        if: failure()
+        env:
+          PREPARE: ${{ steps.prepare.outcome }}
+          BROWSER: ${{ steps.browser.outcome }}
+        run: |
+          {
+            printf 'Expected exact bundle and Chrome folder, preview, no-egress cases pass. Actual package/driver=%s Chrome=%s.\n' "$PREPARE" "$BROWSER"
+            if test -f pages-browser.log; then tail -30 pages-browser.log; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-pages:
+    name: Deploy exact SOP GitHub Pages
+    needs: [check, pages-browser, pages-bundle]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    concurrency:
+      group: sop-pages-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: sop-pages-static
+          path: pages-output
+      - name: Authorize only the exact attested source and static bundle
+        id: gate
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          python3 scripts/verify-pages.py pages-output --commit "$GITHUB_SHA"
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          name: sop-pages-${{ github.run_id }}-${{ github.run_attempt }}
+          path: pages-output
+      - uses: actions/deploy-pages@v4
+        id: publish
+        with:
+          artifact_name: sop-pages-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Re-read the public release and all exact asset bytes
+        id: readback
+        env:
+          PAGES_URL: ${{ steps.publish.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          base="https://devilbats80224-pixel.github.io/sop-browser"
+          test "${PAGES_URL%/}" = "$base"
+          for delay in 0 2 4 8 12; do
+            sleep "$delay"
+            target=$(mktemp -d)
+            if (
+              for file in build.json index.html style.css app.js local-reader.js; do
+                curl -fsSL --max-time 20 "$base/$file?v=$GITHUB_SHA" > "$target/$file" || exit 1
+              done
+              touch "$target/.nojekyll"
+              cmp "$target/build.json" pages-output/build.json &&
+              python3 scripts/verify-pages.py "$target" --commit "$GITHUB_SHA"
+            ); then exit 0; fi
+          done
+          echo "Expected publicly served files from $GITHUB_SHA match the checked manifest; actual differs or URL not ready." >&2
+          exit 1
+      - name: Report first failure boundary
+        if: failure()
+        run: |
+          printf 'Expected exact package gate, publish and online readback success. Actual gate=%s publish=%s readback=%s.\n' '${{ steps.gate.outcome }}' '${{ steps.publish.outcome }}' '${{ steps.readback.outcome }}' >> "$GITHUB_STEP_SUMMARY"
