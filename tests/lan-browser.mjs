@@ -25,6 +25,10 @@ try {
  await writeFile(join(folder,'demo-text.txt'),Buffer.concat([Buffer.from([0xef,0xbb,0xbf]),Buffer.from(literal)]));
  await writeFile(join(folder,'demo-text.md'),Buffer.concat([Buffer.from([0xfe,0xff]),Buffer.from('繁體大端序','utf16le').swap16()]));
  await writeFile(join(folder,'invalid.txt'),Buffer.from([0,1,255]));
+ const cp=spawnSync(python,['-c','import sys;sys.stdout.buffer.write("步驟：確認腔室已冷卻。".encode("cp950"))']);
+ assert.equal(cp.status,0,String(cp.stderr));
+ await writeFile(join(folder,'legacy-win.txt'),cp.stdout);
+ await writeFile(join(folder,'broken-big5.txt'),Buffer.from([0x81]));
  await writeFile(join(folder,'demo-unsupported.rtf'),'{rtf}');
  await writeFile(join(folder,'demo-oversize.txt'),Buffer.alloc(2*1024*1024+1,65));
  run('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-keyout',join(dir,'key'),'-out',join(dir,'cert'),'-days','1','-subj','/CN=127.0.0.1']);
@@ -53,7 +57,7 @@ try {
  const initial=await page.goto(address);
  assert.equal(initial.status(),200);
  await page.locator('.card').first().waitFor();
- assert.equal(await page.locator('.card').count(),9);
+ assert.equal(await page.locator('.card').count(),11);
  await page.getByText('目前瀏覽：電腦已分享的資料夾', {exact:true}).waitFor({timeout:2500});
  await page.getByRole('button',{name:'選這台裝置的資料夾',exact:true}).waitFor({timeout:2500});
  await page.getByText('如何分享其他資料夾？',{exact:true}).click();
@@ -79,7 +83,23 @@ try {
  }
  await page.locator('#query').fill('invalid');
  await open('txt');
- await page.getByText(/無法讀取純文字/).waitFor();await dismiss();
+ await page.getByText(/無法讀取純文字/).waitFor();
+ assert.equal(await page.getByRole('button',{name:'以 Big5／CP950 重新讀取'}).count(),0,'binary control bytes must not expose fallback');
+ await dismiss();
+ phase='authorized Windows CP950 re-read requires an explicit action';
+ for(const [name,valid] of [['legacy-win',true],['broken-big5',false]]){
+  await page.locator('#query').fill(name);
+  await open('txt');
+  const visible=page.locator('.document-panel:not([hidden])');
+  const retry=visible.getByRole('button',{name:'以 Big5／CP950 重新讀取'});
+  await retry.waitFor();
+  assert.equal(await visible.locator('.literal-text').count(),0);
+  await retry.click();
+  if(valid)await visible.getByText('步驟：確認腔室已冷卻。',{exact:true}).waitFor();
+  else{await visible.getByText(/Big5.*無法解碼/).waitFor();assert.equal(await visible.locator('.literal-text').count(),0);}
+  await dismiss();
+ }
+
  await page.locator('#query').fill('腔室 demo');
  phase='metadata-only entries cannot be previewed or fetched';
  for(const [name,msg] of [['unsupported',/目前不能在網頁內預覽/],['oversize',/2 MiB/]]){
@@ -128,7 +148,7 @@ try {
  await page.getByRole('button',{name:'回到電腦分享',exact:true}).click();
  await page.getByText('目前瀏覽：電腦已分享的資料夾',{exact:true}).waitFor();
  await page.locator('.card').nth(3).waitFor();
- assert.equal(await page.locator('.card').count(),4);
+ assert.equal(await page.locator('.card').count(),11);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
  assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
  console.log('Verified '+(useWebkit?'iPhone WebKit':'mobile Chromium')+' on local-only HTTPS: authentication, tree/search, four previews, no external requests.');

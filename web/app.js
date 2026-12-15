@@ -187,9 +187,37 @@ async function makePanel(entry,panel){
   return;
  }
  const body=make('div','office-sheet');panel.append(body);notice(body,'讀取同一份原檔…');
+ if(SopLocal.isText(entry.kind)){
+  async function loadText(legacy=false){
+   try{
+    let x;
+    if(state.picked){if(!file)throw Error('原檔已移除，請重新掃描。');x=await SopLocal.text(file,legacy);}
+    else{
+     let response;
+     try{response=await fetch('/api/preview/'+id+(legacy?'?encoding=big5':''));}
+     catch{throw Error('連不到電腦分享，可能是連線中斷或分享已關閉。');}
+     if(response.status===401||response.status===403)throw Error('電腦分享拒絕存取，請重新登入或確認閱讀權限。');
+     if(response.status===503)throw Error('電腦目前讀不到共享資料夾，請確認分享或掛載仍開著。');
+     try{x=await response.json();}catch{throw Error('電腦回傳的預覽資料不完整。');}
+     if(!response.ok)throw Object.assign(Error(x.error||'無法開啟文件'),{big5:x.big5});
+    }
+    body.replaceChildren();
+    if(x.encoding==='big5')notice(body,'以 Big5／CP950 顯示原文');
+    body.append(make('pre','literal-text',x.text));
+   }catch(e){
+    body.replaceChildren();notice(body,e.message);
+    if(e.big5&&!legacy){
+     const retry=make('button','outline','以 Big5／CP950 重新讀取');retry.type='button';
+     retry.onclick=()=>{retry.disabled=true;loadText(true);};body.append(retry);
+    }
+   }
+  }
+  await loadText();return;
+ }
+
  try{
   let x;
-  if(state.picked){if(!file)throw Error('原檔已移除，請重新掃描。');x=await (SopLocal.isText(entry.kind)?SopLocal.text(file):SopLocal.office(file,entry.kind));}
+  if(state.picked){if(!file)throw Error('原檔已移除，請重新掃描。');x=await SopLocal.office(file,entry.kind);}
   else {
    let resp;
    try{resp=await fetch('/api/preview/'+id);}
@@ -206,9 +234,7 @@ async function makePanel(entry,panel){
    if(!resp.ok)throw Error(x.error||'無法開啟文件');
   }
   body.replaceChildren();
-  if(SopLocal.isText(entry.kind)){
-   body.append(make('pre','literal-text',x.text));
-  }else if(entry.kind==='docx'){
+  if(entry.kind==='docx'){
    notice(body,'Word 閱讀預覽 · 顯示正文與表格，非原樣排版');
    for(const b of x.blocks){if(b.type==='table')renderTable(body,b.rows);else body.append(make('p','paragraph',b.text));}
    if(!x.blocks.length||x.limited)notice(body,'部分圖文、頁面樣式或後續內容可能未顯示。');

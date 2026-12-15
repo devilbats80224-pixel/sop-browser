@@ -54,7 +54,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("WWW-Authenticate",'Basic realm="Private SOP"')
                 self.headers_common("text/plain; charset=utf-8",0)
                 self.end_headers();return
-        route=urlsplit(self.path).path
+        request=urlsplit(self.path)
+        route=request.path
         files={"/":"index.html","/style.css":"style.css","/app.js":"app.js","/local-reader.js":"local-reader.js", **{"/"+n:n for n in ("mobile-pdf.mjs","pdf.min.mjs","pdf.worker.min.mjs","pdfjs-LICENSE.txt")}}
         if route in files:
             path=PUBLIC/files[route]
@@ -83,11 +84,22 @@ class Handler(BaseHTTPRequestHandler):
                         data=stream.read(MAX_TEXT_BYTES+1)
                     if len(data)>MAX_TEXT_BYTES:
                         self.json({"error":"純文字預覽上限為 2 MB"},422);return
+                    unsafe = re.compile(r"[\x00-\x08\x0b\x0e-\x1f\x7f]")
                     try:
                         value=data.decode("utf-16" if data.startswith((b"\xff\xfe",b"\xfe\xff")) else "utf-8-sig")
-                        if "\0" in value: raise ValueError("binary text")
-                    except (UnicodeError,ValueError):
-                        self.json({"error":"無法讀取純文字；請使用 UTF-8 或含 BOM 的 UTF-16。"},422);return
+                    except UnicodeError:
+                        can_retry = not data.startswith((b"\xff\xfe", b"\xfe\xff", b"\xef\xbb\xbf")) and not unsafe.search(data.decode("latin-1"))
+                        if request.query!="encoding=big5" or not can_retry:
+                            self.json({"error":"無法讀取純文字；請使用 UTF-8 或含 BOM 的 UTF-16。","big5":can_retry},422);return
+                        try:
+                            value=data.decode("cp950")
+                        except UnicodeError:
+                            self.json({"error":"Big5／CP950 無法解碼這份文件。"},422);return
+                        if unsafe.search(value):
+                            self.json({"error":"Big5／CP950 無法解碼這份文件。"},422);return
+                        self.json({"text":value,"encoding":"big5"});return
+                    if unsafe.search(value):
+                        self.json({"error":"無法讀取純文字；文件含有不支援的控制字元。"},422);return
                     self.json({"text":value});return
                 if mode=="preview" and entry.path.suffix.lower() in {".docx",".pptx",".xlsx"}:
                     with self.server.catalog.open_file(entry.path,entry.stat) as stream:

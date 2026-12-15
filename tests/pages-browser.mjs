@@ -126,6 +126,21 @@ try{
  await page.locator('#single-files').setInputFiles({name:'settings.yaml',mimeType:'text/yaml',buffer:Buffer.from('enabled: true\n項目: 點檢')});
  await card('yaml').locator('button.open').click();
  assert.equal(await page.locator('.document-panel:not([hidden]) .literal-text').textContent(),'enabled: true\n項目: 點檢');
+ phase='Windows CP950 is opt-in only; truncated Big5 remains unreadable';
+ await page.locator('#minimize').click();
+ for(const [name,valid] of [['legacy-win',true],['broken-big5',false]]){
+   const encoded=spawnSync(process.env.PYTHON||'python3',['-c','import sys;sys.stdout.buffer.write("步驟：確認腔室已冷卻。".encode("cp950"))']).stdout;
+   await page.locator('#single-files').setInputFiles({name:name+'.txt',mimeType:'text/plain',buffer:valid?encoded:Buffer.from([0x81])});
+   await card('txt').locator('button.open').click();
+   const visible=page.locator('.document-panel:not([hidden])');
+   const retry=visible.getByRole('button',{name:'以 Big5／CP950 重新讀取'});
+   await retry.waitFor();
+   assert.equal(await visible.locator('.literal-text').count(),0);
+   await retry.click();
+   if(valid)await visible.getByText('步驟：確認腔室已冷卻。',{exact:true}).waitFor();
+   else{await visible.getByText(/Big5.*無法解碼/).waitFor();assert.equal(await visible.locator('.literal-text').count(),0);}
+   await page.locator('#minimize').click();
+ }
  phase='verify no backend traffic or document requests';
  assert.deepEqual(browserErrors,[]);
  assert.deepEqual(unexpected,[]);
