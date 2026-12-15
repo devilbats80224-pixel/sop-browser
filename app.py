@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 from zipfile import BadZipFile
 from xml.etree.ElementTree import ParseError
 
-from catalog import Catalog, ConfinedCatalog
+from catalog import MAX_TEXT_BYTES, TEXT_SUFFIXES, Catalog, ConfinedCatalog
 from office import preview
 
 PUBLIC=Path(__file__).resolve().parent/"web"
@@ -67,7 +67,7 @@ class Handler(BaseHTTPRequestHandler):
             except OSError:
                 self.json({"error":"指定的文件庫目前無法讀取"},503);return
             self.json({"documents":[d.public() for d in docs.values()],"duplicates":self.server.catalog.duplicates,"folders":self.server.catalog.folders});return
-        match=re.fullmatch(r"/api/(preview|pdf)/([a-z]{3,4}-[a-f0-9]{64})",route)
+        match=re.fullmatch(r"/api/(preview|pdf)/([a-z]{2,4}-[a-f0-9]{64})",route)
         if match:
             mode,key=match.groups()
             try: entry=self.server.catalog.get(key)
@@ -76,6 +76,17 @@ class Handler(BaseHTTPRequestHandler):
             if not entry: self.json({"error":"找不到該文件，可能已刪除或移到資料夾外"},404);return
             try:
                 if mode=="pdf" and entry.path.suffix.lower()==".pdf": self.pdf(entry);return
+                if mode=="preview" and entry.path.suffix.lower() in TEXT_SUFFIXES:
+                    with self.server.catalog.open_file(entry.path,entry.stat) as stream:
+                        data=stream.read(MAX_TEXT_BYTES+1)
+                    if len(data)>MAX_TEXT_BYTES:
+                        self.json({"error":"純文字預覽上限為 2 MB"},422);return
+                    try:
+                        value=data.decode("utf-16" if data.startswith((b"\xff\xfe",b"\xfe\xff")) else "utf-8-sig")
+                        if "\0" in value: raise ValueError("binary text")
+                    except (UnicodeError,ValueError):
+                        self.json({"error":"無法讀取純文字；請使用 UTF-8 或含 BOM 的 UTF-16。"},422);return
+                    self.json({"text":value});return
                 if mode=="preview" and entry.path.suffix.lower() in {".docx",".pptx",".xlsx"}:
                     with self.server.catalog.open_file(entry.path,entry.stat) as stream:
                         self.json(preview(stream,entry.path.suffix.lower()));return

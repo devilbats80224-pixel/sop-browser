@@ -2,7 +2,9 @@
 // Local File handles and ZIP reads never pass through the network.
 window.SopLocal=(()=>{
  const MAX_FILE=128*1024*1024,MAX_XML=24*1024*1024;
- const kinds=new Set(['pdf','docx','pptx','xlsx']);
+ const textKinds=new Set(['txt','md','csv','tsv','log']);
+ const MAX_TEXT=2*1024*1024;
+ const kinds=new Set(['pdf','docx','pptx','xlsx',...textKinds]);
  const end=tag=>tag.split(':').at(-1);
  const matches=(n,tag)=>Array.from(n?.getElementsByTagNameNS('*',tag)||[]);
  const children=(n,tag)=>Array.from(n?.children||[]).filter(x=>!tag||x.localName===tag);
@@ -18,7 +20,7 @@ window.SopLocal=(()=>{
   const sha=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
   return [...new Uint8Array(sha)].map(x=>x.toString(16).padStart(2,'0')).join('');
  }
- function supported(file){const k=file.name.split('.').at(-1).toLowerCase();return !file.name.startsWith('~$')&&kinds.has(k)&&file.size>0&&file.size<=MAX_FILE;}
+ function supported(file){const k=file.name.split('.').at(-1).toLowerCase();return !file.name.startsWith('~$')&&kinds.has(k)&&file.size>0&&file.size<=(textKinds.has(k)?MAX_TEXT:MAX_FILE);}
  async function* walk(dir,parents=[]){
   if(parents.length>22)return;
   for await(const [name,entry] of dir.entries()){
@@ -142,5 +144,15 @@ window.SopLocal=(()=>{
   }
   return {sheets,limited:ordered.length>20||sheets.some(x=>x.limited)};
  }
- return {walk,snapshots,digest,office};
+ async function text(file){
+  if(file.size>MAX_TEXT)throw Error('純文字預覽上限為 2 MB');
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  const encoding=bytes[0]===0xff&&bytes[1]===0xfe?'utf-16le':bytes[0]===0xfe&&bytes[1]===0xff?'utf-16be':'utf-8';
+  try{
+   const value=new TextDecoder(encoding,{fatal:true}).decode(bytes);
+   if(value.includes('\0'))throw Error();
+   return {text:value};
+  }catch{throw Error('無法讀取純文字；請使用 UTF-8 或含 BOM 的 UTF-16。');}
+ }
+ return {walk,snapshots,digest,office,text,isText:k=>textKinds.has(k)};
 })();

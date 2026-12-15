@@ -64,3 +64,5 @@ HTTPS loopback，不會連公司網路、掛載分享或改防火牆。
 ### iPhone PDF 網頁預覽
 
 選取 PDF 後可在頁面內上一頁、下一頁，也可以輸入頁碼；切換分頁再回來會保留頁碼。Android／桌面仍使用瀏覽器預覽。iPhone 按需載入隨站點封裝的 PDF.js 5.4.624（Apache-2.0，官方 `pdfjs-dist` legacy build），不向 CDN 傳送文件或下載模型。
+
+純文字格式 TXT、Markdown（MD）、CSV、TSV、LOG 支援 UTF-8（含／不含 BOM）與有 BOM 的 UTF-16，每檔最多 2 MiB。原文做純文字顯示，不執行 HTML、不解析 Markdown 或表格公式。無法預覽的格式和超出大小的檔案不會被列入清單。私人 LAN 模式仍只讀取設定的資料夾，建議該資料夾只放已獲准共享的文件。

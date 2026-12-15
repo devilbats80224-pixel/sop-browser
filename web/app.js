@@ -63,7 +63,7 @@ function visibleDocs(){
  const folder=state.selectedFolder;
  const tokens=$('query').value.toLowerCase().trim().split(/\s+/u).filter(Boolean);
  const subset=state.mode==='all'?null:read(state.mode);
- let docs=state.docs.filter(r=>(!folder||r.path.startsWith(folder+'/'))&&(!state.kind||r.kind===state.kind)&&(!subset||subset.includes(r.id))&&tokens.every(w=>[r.name,r.path,r.kind].join(' ').toLowerCase().includes(w)));
+ let docs=state.docs.filter(r=>(!folder||r.path.startsWith(folder+'/'))&&(!state.kind||(state.kind==='text'?SopLocal.isText(r.kind):r.kind===state.kind))&&(!subset||subset.includes(r.id))&&tokens.every(w=>[r.name,r.path,r.kind].join(' ').toLowerCase().includes(w)));
  if(subset)docs=docs.sort((a,b)=>subset.indexOf(a.id)-subset.indexOf(b.id));
  return docs;
 }
@@ -120,7 +120,7 @@ async function load(){
    ({docs,folders}=await collectLocal(checked=>{
     if(selectedScan&&n===requestCounter&&(checked===1||checked%10===0))pickerStatus('正在讀取本機文件：已檢查 '+checked+' 份…',true);
    }));
-   if(n===requestCounter&&selectedScan)pickerStatus(docs.length?'已讀取 '+docs.length+' 份本機文件。':'沒有找到支援的 PDF、Word、PowerPoint 或 Excel 文件。');
+   if(n===requestCounter&&selectedScan)pickerStatus(docs.length?'已讀取 '+docs.length+' 份本機文件。':'沒有找到可預覽的檔案。支援 PDF、DOCX、PPTX、XLSX 和純文字（2 MB 以內）。');
    $('folder-state').textContent=(state.root?.name||'選取的文件')+' · 只在瀏覽器本機讀取'+(state.root?'，自動檢查變更。':'；資料夾有變更時可重選。');
   }else if(staticPages){
    docs=[];folders=[];
@@ -182,7 +182,7 @@ async function makePanel(entry,panel){
  const body=make('div','office-sheet');panel.append(body);notice(body,'讀取同一份原檔…');
  try{
   let x;
-  if(state.picked){if(!file)throw Error('原檔已移除，請重新掃描。');x=await SopLocal.office(file,entry.kind);}
+  if(state.picked){if(!file)throw Error('原檔已移除，請重新掃描。');x=await (SopLocal.isText(entry.kind)?SopLocal.text(file):SopLocal.office(file,entry.kind));}
   else {
    let resp;
    try{resp=await fetch('/api/preview/'+id);}
@@ -199,7 +199,9 @@ async function makePanel(entry,panel){
    if(!resp.ok)throw Error(x.error||'無法開啟文件');
   }
   body.replaceChildren();
-  if(entry.kind==='docx'){
+  if(SopLocal.isText(entry.kind)){
+   body.append(make('pre','literal-text',x.text));
+  }else if(entry.kind==='docx'){
    notice(body,'Word 閱讀預覽 · 顯示正文與表格，非原樣排版');
    for(const b of x.blocks){if(b.type==='table')renderTable(body,b.rows);else body.append(make('p','paragraph',b.text));}
    if(!x.blocks.length||x.limited)notice(body,'部分圖文、頁面樣式或後續內容可能未顯示。');
@@ -285,7 +287,7 @@ for(const input of [$('folder-files'),$('single-files')]){
   const snapshots=SopLocal.snapshots(e.target.files);
   e.target.value='';
   if(snapshots.length)switchFolder(null,snapshots);
-  else pickerStatus('沒有選取支援的 PDF、Word、PowerPoint 或 Excel 文件。');
+  else pickerStatus('沒有選取可預覽的檔案。支援 PDF、DOCX、PPTX、XLSX 和純文字（2 MB 以內）。');
  };
 }
 $('refresh').onclick=()=>state.picked&&!state.root?$('pick-folder').click():load();

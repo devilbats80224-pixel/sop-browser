@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
-import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {resolve,join} from 'node:path';
 import {spawnSync} from 'node:child_process';
@@ -12,6 +12,8 @@ const mobile=process.argv.includes('--webkit');
 const output=resolve(process.argv.slice(2).find(x=>!x.startsWith('--'))||'pages-output');
 const tmp=await mkdtemp(join(tmpdir(),'sop-pages-'));
 const folder=join(tmp,'測試資料夾');
+const fixture=join(folder,'設備商','機型','腔室');
+const literal='繁體中文 <img src="https://example.invalid/sop-preview-must-not-fetch.png">';
 const assets=new Map([['','text/html'],['index.html','text/html'],['app.js','text/javascript'],['local-reader.js','text/javascript'],['style.css','text/css']]);
 const pdfAssets=['mobile-pdf.mjs','pdf.min.mjs','pdf.worker.min.mjs'];
 for(const name of pdfAssets)assets.set(name,'text/javascript');
@@ -20,6 +22,10 @@ let server,browser,phase='load built Pages files';
 try{
  const gen=spawnSync(process.env.PYTHON||'python3',['tests/make_demo.py',join(folder,'設備商','機型','腔室')],{encoding:'utf8'});
  assert.equal(gen.status,0,gen.stderr);
+ await writeFile(join(fixture,'utf8-sop.txt'),Buffer.concat([Buffer.from([0xef,0xbb,0xbf]),Buffer.from(literal)]));
+ await writeFile(join(fixture,'utf16-sop.md'),Buffer.concat([Buffer.from([0xff,0xfe]),Buffer.from('繁中維修紀錄','utf16le')]));
+ await writeFile(join(fixture,'oversize.txt'),Buffer.alloc(2*1024*1024+1,65));
+ await writeFile(join(fixture,'unsupported.rtf'),'{not a supported preview}');
  await readFile(join(output,'index.html'));
  server=createServer(async(req,res)=>{
    const path=new URL(req.url,'http://127.0.0.1').pathname;
@@ -61,17 +67,17 @@ try{
    const [picker]=await Promise.all([page.waitForEvent('filechooser'),page.locator('#pick-files').click()]);
    assert.equal(await picker.element().getAttribute('id'),'single-files');
    await page.evaluate(()=>{const status=document.querySelector('#picker-status');window.scanMessages=[];new MutationObserver(()=>window.scanMessages.push(status.textContent)).observe(status,{childList:true});});
-   await picker.setFiles(['pdf','docx','pptx','xlsx'].map(ext=>join(folder,'設備商','機型','腔室','demo-sop.'+ext)));
+   await picker.setFiles(['demo-sop.pdf','demo-sop.docx','demo-sop.pptx','demo-sop.xlsx','utf8-sop.txt','utf16-sop.md','oversize.txt','unsupported.rtf'].map(name=>join(fixture,name)));
  }else{
  const [picker]=await Promise.all([page.waitForEvent('filechooser'),page.locator('#pick-folder').click()]);
  assert.equal(await picker.element().getAttribute('id'),'folder-files');
  await picker.setFiles(folder);
  }
  const card=ext=>page.locator('.card').filter({has:page.locator('.badge.'+ext)});
- for(const kind of ['pdf','docx','pptx','xlsx'])await card(kind).waitFor();
- assert.equal(await page.locator('.card').count(),4);
+ for(const kind of ['pdf','docx','pptx','xlsx','txt','md'])await card(kind).waitFor();
+ assert.equal(await page.locator('.card').count(),6);
  if(mobile){
-   assert.match(await page.locator('#picker-status').textContent(),/已讀取 4 份/);
+   assert.match(await page.locator('#picker-status').textContent(),/已讀取 6 份/);
    assert.ok((await page.evaluate(()=>window.scanMessages)).some(text=>/正在讀取/.test(text)),'Expected visible progress before file reads complete');
  }
  if(!mobile){
@@ -80,10 +86,10 @@ try{
  const leaf=page.locator('#folder-tree').getByRole('button',{name:'腔室',exact:true});
  await leaf.click();
  assert.equal(await leaf.getAttribute('aria-current'),'true');
- assert.equal(await page.locator('.card').count(),4);
+ assert.equal(await page.locator('.card').count(),6);
  }
  phase='preview four local documents and retain all tabs';
- for(const [ext,expected] of Object.entries({pdf:null,docx:'步驟一：確認腔室已冷卻。',pptx:'腔室保養：確認安全狀態',xlsx:'合格數量'})){
+ for(const [ext,expected] of Object.entries({pdf:null,docx:'步驟一：確認腔室已冷卻。',pptx:'腔室保養：確認安全狀態',xlsx:'合格數量',txt:literal,md:'繁中維修紀錄'})){
    await card(ext).locator('button.open').click();
    if(expected)await page.getByText(expected,{exact:true}).waitFor();
    else if(mobile){
@@ -104,7 +110,7 @@ try{
    }
    await page.locator('#minimize').click();
  }
- assert.equal(await page.locator('.dock-tab').count(),4);
+ assert.equal(await page.locator('.dock-tab').count(),6);
  if(mobile){
    await page.locator('.tab-open').filter({hasText:'PDF'}).click();
    await page.locator('.pdf-viewer[data-rendered-page="3"]').waitFor();
@@ -113,7 +119,7 @@ try{
  assert.deepEqual(browserErrors,[]);
  assert.deepEqual(unexpected,[]);
  assert.deepEqual(requests.slice(baseline.length).sort(),mobile?pdfAssets.map(file=>prefix+file).sort():[], 'Only pinned SOP-origin viewer assets may load after selection');
- console.log('PASS: exact Pages artifact under /sop-browser/, '+(mobile?'iPhone WebKit simulation: guidance, cancel, multiple files and scan feedback':'Chrome directory input and folder tree')+', four retained previews, no HTTP file/API traffic.');
+ console.log('PASS: exact Pages artifact under /sop-browser/, '+(mobile?'iPhone WebKit simulation: guidance, cancel, multiple files and scan feedback':'Chrome directory input and folder tree')+', six retained previews, no HTTP file/API traffic.');
 }catch(error){
  console.error('Failed step / case: '+phase+'; expected the behavior in the assertion, actual: '+error.message);
  throw error;

@@ -10,7 +10,9 @@ import stat
 import re
 import time
 
-SUPPORTED = {".pdf", ".docx", ".pptx", ".xlsx"}
+TEXT_SUFFIXES = frozenset({".txt", ".md", ".csv", ".tsv", ".log"})
+MAX_TEXT_BYTES = 2 * 1024 * 1024
+SUPPORTED = {".pdf", ".docx", ".pptx", ".xlsx"} | TEXT_SUFFIXES
 MAX_BYTES = 128 * 1024 * 1024
 
 @dataclass(frozen=True)
@@ -108,7 +110,7 @@ class Catalog:
                     if not path.is_file() or path.suffix.lower() not in SUPPORTED:
                         continue
                     st = path.stat()
-                    if not 0 < st.st_size <= MAX_BYTES or not self.accepted(st):
+                    if not 0 < st.st_size <= (MAX_TEXT_BYTES if path.suffix.lower() in TEXT_SUFFIXES else MAX_BYTES) or not self.accepted(st):
                         continue
                     stamp = (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
                     key = self.seen.get(stamp)

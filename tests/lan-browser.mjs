@@ -21,6 +21,12 @@ try {
  await chmod(join(dir,'secret'),0o600);
  const python=process.env.PYTHON||'python3';
  run(python,['tests/make_demo.py',folder]);
+ const literal='繁體中文 <img src="https://example.invalid/lan-must-not-fetch.png">';
+ await writeFile(join(folder,'demo-text.txt'),Buffer.concat([Buffer.from([0xef,0xbb,0xbf]),Buffer.from(literal)]));
+ await writeFile(join(folder,'demo-text.md'),Buffer.concat([Buffer.from([0xfe,0xff]),Buffer.from('繁體大端序','utf16le').swap16()]));
+ await writeFile(join(folder,'invalid.txt'),Buffer.from([0,1,255]));
+ await writeFile(join(folder,'demo-unsupported.rtf'),'{rtf}');
+ await writeFile(join(folder,'demo-oversize.txt'),Buffer.alloc(2*1024*1024+1,65));
  run('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-keyout',join(dir,'key'),'-out',join(dir,'cert'),'-days','1','-subj','/CN=127.0.0.1']);
  server=spawn(python,['-u','app.py','--private-lan','--library',root,'--bind','127.0.0.1','--lan-name','127.0.0.1','--port','0','--certificate',join(dir,'cert'),'--private-key',join(dir,'key'),'--password-file',join(dir,'secret')],{stdio:['ignore','pipe','inherit']});
  const address=await new Promise((resolve,reject)=>{
@@ -47,7 +53,7 @@ try {
  const initial=await page.goto(address);
  assert.equal(initial.status(),200);
  await page.locator('.card').first().waitFor();
- assert.equal(await page.locator('.card').count(),4);
+ assert.equal(await page.locator('.card').count(),7);
  await page.getByText('目前瀏覽：電腦已分享的資料夾', {exact:true}).waitFor({timeout:2500});
  await page.getByRole('button',{name:'選這台裝置的資料夾',exact:true}).waitFor({timeout:2500});
  await page.getByText('如何分享其他資料夾？',{exact:true}).click();
@@ -57,13 +63,24 @@ try {
  await page.locator('#folder-select').selectOption('設備商/型號/腔室');
  assert.equal(await page.locator('#folder-select').inputValue(),'設備商/型號/腔室');
  await page.locator('#query').fill('腔室 demo');
- assert.equal(await page.locator('.card').count(),4);
+ assert.equal(await page.locator('.card').count(),6);
  const open=kind=>page.locator('.card').filter({has:page.locator('.badge.'+kind)}).locator('button.open').click();
  const dismiss=async()=>{await page.locator('#minimize').click();await page.locator('#preview').waitFor({state:'hidden'});};
  for(const [kind,label] of [['docx','步驟一：確認腔室已冷卻。'],['pptx','腔室保養：確認安全狀態'],['xlsx','合格數量']]){
   phase='phone '+kind+' preview';
   await open(kind);await page.getByText(label,{exact:true}).waitFor();await dismiss();
  }
+ phase='authorized plain-text preview and strict encoder';
+ for(const [kind,content] of [['txt',literal],['md','繁體大端序']]){
+  await open(kind);
+  const text=page.locator('.document-panel:not([hidden]) .literal-text');
+  await text.waitFor();assert.equal(await text.textContent(),content);
+  assert.equal(await text.locator('img').count(),0);await dismiss();
+ }
+ await page.locator('#query').fill('invalid');
+ await open('txt');
+ await page.getByText(/無法讀取純文字/).waitFor();await dismiss();
+ await page.locator('#query').fill('腔室 demo');
  phase='phone same-origin PDF preview sends authenticated request';
  const response=page.waitForResponse(r=>r.url().includes('/api/pdf/')&&[200,206].includes(r.status()));
  await open('pdf');await response;
