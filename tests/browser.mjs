@@ -79,3 +79,7 @@ try {
  if(server&&server.exitCode===null){server.kill();await once(server,'exit');}
  await rm(tmp,{recursive:true,force:true});
 }
+
+// Run the private HTTPS regression in the existing required browser CI gate,
+// after closing the local-prototype browser/server; never bind a real LAN.
+await import('./lan-browser.mjs');

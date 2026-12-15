@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import {chromium, devices, webkit} from 'playwright';
+import {mkdtemp, mkdir, writeFile, chmod, realpath, rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {spawn, spawnSync} from 'node:child_process';
+import {once} from 'node:events';
+
+const dir=await realpath(await mkdtemp(join(tmpdir(),'sop-lan-test-')));
+const root=join(dir,'share');
+const folder=join(root,'設備商','型號','腔室');
+const secret='synthetic-test-password-NOT-a-credential';
+let server,browser,phase='setup local-only fixture';
+const run=(command,args)=>{
+ const p=spawnSync(command,args,{encoding:'utf8'});
+ assert.equal(p.status,0,p.stderr||p.error?.message);
+};
+try {
+ await mkdir(folder,{recursive:true});
+ await writeFile(join(dir,'secret'),secret,{mode:0o600});
+ await chmod(join(dir,'secret'),0o600);
+ const python=process.env.PYTHON||'python3';
+ run(python,['tests/make_demo.py',folder]);
+ run('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-keyout',join(dir,'key'),'-out',join(dir,'cert'),'-days','1','-subj','/CN=127.0.0.1']);
+ server=spawn(python,['-u','app.py','--private-lan','--library',root,'--bind','127.0.0.1','--lan-name','127.0.0.1','--port','0','--certificate',join(dir,'cert'),'--private-key',join(dir,'key'),'--password-file',join(dir,'secret')],{stdio:['ignore','pipe','inherit']});
+ const address=await new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>reject(Error('expected private HTTPS ready, actual timeout')),12000);
+   server.once('error',e=>{clearTimeout(timer);reject(e)});
+   server.once('exit',x=>{clearTimeout(timer);reject(Error('private HTTPS exit '+x))});
+   server.stdout.on('data',data=>{const match=String(data).match(/https:\/\/127\.0\.0\.1:\d+/);if(match){clearTimeout(timer);resolve(match[0]);}});
+ });
+ const useWebkit=process.argv.includes('webkit');
+ browser=await (useWebkit?webkit:chromium).launch(!useWebkit&&process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{});
+ const profile=useWebkit?devices['iPhone 13']:{...devices['Pixel 7']};
+ phase='test no anonymous library or UI';
+ const guest=await browser.newContext({...profile,ignoreHTTPSErrors:true});
+ const guestResponse=await guest.request.get(address+'/api/library');
+ assert.equal(guestResponse.status(),401);
+ await guest.close();
+
+ phase='authorized phone search/tree and same-origin preview';
+ const ctx=await browser.newContext({...profile,ignoreHTTPSErrors:true,httpCredentials:{username:'sop',password:secret,origin:address}});
+ const outside=[],errors=[];
+ await ctx.route(/^https?:/u,route=>route.request().url().startsWith(address+'/')?route.continue():(outside.push(route.request().url()),route.abort()));
+ const page=await ctx.newPage();
+ page.on('pageerror',e=>errors.push(String(e)));
+ const initial=await page.goto(address);
+ assert.equal(initial.status(),200);
+ await page.locator('.card').first().waitFor();
+ assert.equal(await page.locator('.card').count(),4);
+ await page.locator('#folder-select').selectOption('設備商/型號/腔室');
+ assert.equal(await page.locator('#folder-select').inputValue(),'設備商/型號/腔室');
+ await page.locator('#query').fill('腔室 demo');
+ assert.equal(await page.locator('.card').count(),4);
+ const open=kind=>page.locator('.card').filter({has:page.locator('.badge.'+kind)}).locator('button.open').click();
+ const dismiss=async()=>{await page.locator('#minimize').click();await page.locator('#preview').waitFor({state:'hidden'});};
+ for(const [kind,label] of [['docx','步驟一：確認腔室已冷卻。'],['pptx','腔室保養：確認安全狀態'],['xlsx','合格數量']]){
+  phase='phone '+kind+' preview';
+  await open(kind);await page.getByText(label,{exact:true}).waitFor();await dismiss();
+ }
+ phase='phone same-origin PDF preview sends authenticated request';
+ const response=page.waitForResponse(r=>r.url().includes('/api/pdf/')&&[200,206].includes(r.status()));
+ await open('pdf');await response;await page.locator('iframe.pdf-frame').waitFor();
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+ assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
+ console.log('Verified '+(useWebkit?'iPhone WebKit':'mobile Chromium')+' on local-only HTTPS: authentication, tree/search, four previews, no external requests.');
+} catch (e) {
+ console.error('Failed step / case: '+phase+'; expected assertion behavior, actual: '+e.message);
+ throw e;
+} finally {
+ if(browser)await browser.close();
+ if(server&&server.exitCode===null){server.kill();await once(server,'exit');}
+ await rm(dir,{recursive:true,force:true});
+}

@@ -103,6 +103,6 @@ def sheets(z):
         out.append({"name":labels.get(name) or ("工作表 "+str(number(name))),"rows":cells,"limited":trimmed})
     return {"sheets":out,"limited":len(names)>20 or any(t["limited"] for t in out)}
 
-def preview(path):
+def preview(path, suffix=None):
     with ZipFile(path) as z:
-        return {".docx":word,".pptx":slides,".xlsx":sheets}[path.suffix.lower()](z)
+        return {".docx":word,".pptx":slides,".xlsx":sheets}[suffix or path.suffix.lower()](z)

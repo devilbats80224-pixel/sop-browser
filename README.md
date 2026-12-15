@@ -17,3 +17,34 @@ PDF 由瀏覽器原生預覽，可另開。DOCX 顯示正文及表格；PPTX 顯
 空資料夾可用 `python3 tests/make_demo.py sop-library/demo/demo-sop/preview` 建四種純測試樣本。有公開來源的在地文件可另置 `local-corpus.json`（以 SHA-256 連到標題與 HTTPS 公開來源）；原始文件和實際索引預設不納入 Git。部署記錄：本機 Mac 試點使用外接資料碟；GitHub Pages 只發布靜態網頁與程式碼（不包含手冊、索引或伺服器），公司內網部署尚未指定。Pages 從空清單開始，須用 Chrome 選擇本機資料夾。
 
 測試：`python3 -m unittest discover -s tests -p 'test_*.py'`、`npm ci`、`npx playwright install chromium`、`npm run test:browser -- desktop`、`node tests/chrome-folder.mjs`。
+
+## 私有內網模式（選用，不是 GitHub Pages）
+
+內網模式使用相同搜尋、資料夾樹及 PDF／DOCX／PPTX／XLSX 預覽。文件放在
+主機上**專用、唯讀**的目錄；若由 SMB 提供，先由 IT 以唯讀服務帳號掛載已授權的
+分享，再指定掛載後的實際資料夾。程式不登入 SMB、不需要手機知道 SMB 密碼，也
+不把文件或目錄上傳網路。請勿指定整顆磁碟、家目錄、可供其他人寫入的共享目錄，
+或用一個庫混放權限不同的公司文件。
+
+部署前由有權管理該內網的人確認：
+1. 一台可保持運行的 macOS/Linux 主機、指定的內網 IPv4 和可從手機解析的主機名稱。
+2. 專用文件目錄的實際絕對路徑（如經核准的唯讀 SMB 掛載點）及主機服務帳號權限。
+3. 相符主機名稱、已受 iPhone 信任的 HTTPS 服務憑證，以及只允許獲准手機連入的網段或 VPN。
+4. 使用此單一文件庫的授權名單。此簡易模式僅有一組瀏覽認證，不提供個人帳號權限、
+   多人稽核或細粒度 ACL；若公司要求 SSO、個人稽核或禁止 HTML 預覽，先由 IT 配置，
+   不要以共用登入替代公司管制。
+
+範例參數是占位符，不是實際部署。密碼用獲准的安全方式建立並傳遞；密碼檔僅可由
+服務帳號讀取（0600），24–128 個無空白可見 ASCII 字元。金鑰和密碼檔不要放進文件庫或 Git。
+
+```sh
+python3 app.py --private-lan --library /path/to/approved-readonly-sop   --bind 192.168.50.20 --lan-name sop.example.internal --port 8765   --certificate /path/to/server-chain.pem --private-key /path/to/server-key.pem   --password-file /path/to/sop-password
+```
+
+在核准的同一內網或 VPN，手機開啟 `https://sop.example.internal:8765`，帳號 `sop`。
+不提供 HTTP 降級、公網綁定、預設密碼、上傳、刪除、表單寫入或免登入預覽。
+換掛載來源或修改憑證／授權後，停止服務並重新驗證，不應用假憑證繞過 iPhone 驗證。
+若路徑因 SMB 中斷或重新掛載而改變，關閉重啟服務前先確認掛載點和讀取權限。
+
+原本同一台電腦的 `python3 app.py` 仍只監聽 `127.0.0.1`。自動回歸用合成檔與
+HTTPS loopback，不會連公司網路、掛載分享或改防火牆。
