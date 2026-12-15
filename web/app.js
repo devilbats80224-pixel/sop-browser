@@ -178,7 +178,7 @@ function syncPreview(){
  for(const [id,doc] of state.open)doc.panel.hidden=id!==state.active;
  const dock=$('dock');dock.hidden=!state.open.size;$('dock-count').textContent=state.open.size;const tabs=$('tabs');tabs.replaceChildren();
  for(const [id,doc] of state.open){
-  const tab=make('span','dock-tab'+(state.active===id?' current':'')); const open=make('button','tab-open',doc.entry.name);open.type='button';open.setAttribute('aria-label','切換到 '+doc.entry.name);open.onclick=()=>{state.active=id;syncPreview();};
+  const tab=make('span','dock-tab'+(state.active===id?' current':'')); const open=make('button','tab-open');open.append(make('span','tab-kind',suffix[doc.entry.kind]||doc.entry.kind.toUpperCase()),document.createTextNode(doc.entry.name));open.type='button';open.setAttribute('aria-label','切換到 '+doc.entry.name);open.onclick=()=>{state.active=id;syncPreview();};
   const close=make('button','tab-close','×');close.type='button';close.setAttribute('aria-label','關閉 '+doc.entry.name);close.onclick=()=>closeTab(id);
   tab.append(open,close);tabs.append(tab);
  }
