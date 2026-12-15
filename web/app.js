@@ -183,7 +183,21 @@ async function makePanel(entry,panel){
  try{
   let x;
   if(state.picked){if(!file)throw Error('原檔已移除，請重新掃描。');x=await SopLocal.office(file,entry.kind);}
-  else {const resp=await fetch('/api/preview/'+id);x=await resp.json();if(!resp.ok)throw Error(x.error||'無法開啟文件');}
+  else {
+   let resp;
+   try{resp=await fetch('/api/preview/'+id);}
+   catch{
+    body.replaceChildren();
+    notice(body,'連不到電腦分享，可能是連線中斷或分享已關閉。');
+    const retry=make('button','outline','重試這份文件');retry.type='button';
+    retry.onclick=()=>{if(!panel.isConnected)return;closeTab(entry.id);openDoc(entry);};
+    body.append(retry);return;
+   }
+   if(resp.status===401||resp.status===403)throw Error('電腦分享拒絕存取，請重新登入或確認閱讀權限。');
+   if(resp.status===503)throw Error('電腦目前讀不到共享資料夾，請確認分享或掛載仍開著。');
+   try{x=await resp.json();}catch{throw Error('電腦回傳的預覽資料不完整。');}
+   if(!resp.ok)throw Error(x.error||'無法開啟文件');
+  }
   body.replaceChildren();
   if(entry.kind==='docx'){
    notice(body,'Word 閱讀預覽 · 顯示正文與表格，非原樣排版');

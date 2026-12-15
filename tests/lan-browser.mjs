@@ -80,6 +80,19 @@ try {
   await page.locator('.tab-open').filter({hasText:'PDF'}).click();
   await page.locator('.pdf-viewer[data-rendered-page="3"]').waitFor();
  }else await page.locator('iframe.pdf-frame').waitFor();
+ phase='temporary office network failure explains the source and retry loads the same file';
+ await dismiss();
+ await page.locator('.dock-tab').filter({hasText:'XLS'}).getByRole('button',{name:'關閉 demo-sop',exact:true}).click();
+ let failOneXlsx=true;
+ await ctx.route('**/api/preview/xlsx-*',route=>{
+  if(failOneXlsx){failOneXlsx=false;return route.abort();}
+  return route.continue();
+ });
+ await open('xlsx');
+ await page.getByText('連不到電腦分享，可能是連線中斷或分享已關閉。',{exact:true}).waitFor({timeout:2500});
+ await page.getByRole('button',{name:'重試這份文件',exact:true}).click();
+ await page.getByText('合格數量',{exact:true}).waitFor();
+ await dismiss();
  phase='device files are distinct from the host share and can switch back';
  await page.locator('#single-files').setInputFiles(join(folder,'demo-sop.pdf'));
  await page.getByText(/只在瀏覽器本機讀取/).waitFor();
