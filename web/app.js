@@ -1,43 +1,65 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const make=(tag,cn,str)=>{const n=document.createElement(tag);if(cn)n.className=cn;if(str!==undefined)n.textContent=str;return n;};
-const state={docs:[],byId:new Map(),open:new Map(),localFiles:new Map(),localHints:new Map(),stamps:new Map(),root:null,chosen:null,picked:false,active:null,mode:'all',kind:''};
+const state={docs:[],byId:new Map(),open:new Map(),localFiles:new Map(),localHints:new Map(),stamps:new Map(),folders:[],selectedFolder:"",expanded:new Set(),root:null,chosen:null,picked:false,active:null,mode:'all',kind:''};
 const read=k=>{try {const v=JSON.parse(localStorage.getItem('sop-'+k)||'[]');return Array.isArray(v)?v:[];} catch{return [];}};
 const save=(k,rows)=>{try{localStorage.setItem('sop-'+k,JSON.stringify(rows));}catch{}};
-const vendorLabels={'applied-materials':'Applied Materials','lam-research':'Lam Research','tokyo-electron':'TEL','asml':'ASML','kla':'KLA','demo':'功能測試檔'};
-const tag=x=>vendorLabels[x]??({'model-unspecified':'機型未標示','general':'一般', 'demo-sop':'四種檔案預覽'}[x]??x);
-const vendorKeys={'amat':'applied-materials','applied materials':'applied-materials','lam':'lam-research','lam research':'lam-research','tel':'tokyo-electron','tokyo electron':'tokyo-electron','kla-tencor':'kla'};
-const vendorKey=v=>vendorKeys[v.toLowerCase()]||v;
 const suffix={pdf:'PDF',docx:'WORD',pptx:'PPT',xlsx:'XLS'};
 const heading={all:'全部手冊',favorites:'我的收藏',recent:'最近開啟'};
 function signal(s){$('summary').textContent=s}
-function optionise(node,values, first) {
- const prev=node.value;
- node.replaceChildren(new Option(first,''));
- for(const k of [...new Set(values)].sort((a,b)=>tag(a).localeCompare(tag(b),'zh-Hant'))) node.append(new Option(tag(k),k));
- if([...node.options].some(o=>o.value===prev))node.value=prev;
+const byName=(a,b)=>a.localeCompare(b,'zh-Hant',{numeric:true});
+function parentPaths(path){const arr=path.split('/');return arr.slice(0,-1).map((_,i)=>arr.slice(0,i+1).join('/'));}
+function rawFolderSet(docs,folders){
+ return [...new Set([...folders,...docs.flatMap(x=>parentPaths(x.path))])].filter(Boolean).sort(byName);
+}
+function selectFolder(path){
+ state.selectedFolder=path;state.mode='all';
+ if(path){state.expanded.add(path);for(const p of parentPaths(path))state.expanded.add(p);}
+ categories();render();
 }
 function categories(){
- optionise($('vendor'),state.docs.map(r=>r.vendor),'全部設備商');
- const first=state.docs.filter(r=>!$('vendor').value||r.vendor===$('vendor').value);
- optionise($('model'),first.map(r=>r.model),'全部機型');
- const second=first.filter(r=>!$('model').value||r.model===$('model').value);
- optionise($('topic'),second.map(r=>r.topic),'全部類別');
- const seen=new Map();
- for(const row of state.docs)seen.set(row.vendor,(seen.get(row.vendor)||0)+1);
- const nav=$('vendors'); nav.replaceChildren();
- for(const [key,count] of [...seen].sort((a,b)=>tag(a[0]).localeCompare(tag(b[0]),'zh-Hant'))){
-  const b=make('button','side-btn vendor'+($('vendor').value===key?' active':'')); b.type='button';
-  b.append(make('span','vendor-dot'),make('span','vendor-text',tag(key)),make('small','',count));
-  b.onclick=()=>{$('vendor').value=$('vendor').value===key?'':key;$('model').value='';$('topic').value='';state.mode='all';categories();render();};
-  nav.append(b);
+ const all=state.folders;
+ if(state.selectedFolder&&!all.includes(state.selectedFolder))state.selectedFolder='';
+ const parents=new Map();
+ const counts=new Map();
+ for(const d of state.docs)for(const p of parentPaths(d.path))counts.set(p,(counts.get(p)||0)+1);
+ for(const path of all){
+  const parts=path.split('/'),key=parts.slice(0,-1).join('/');
+  if(!parents.has(key))parents.set(key,[]);
+  parents.get(key).push([path,parts.at(-1)]);
  }
+ const order=(parents.get('')||[]).sort((a,b)=>byName(a[1],b[1]));
+ const nav=$('folder-tree');nav.replaceChildren();
+ const root=make('button','side-btn folder-btn'+(!state.selectedFolder?' active':''),'全部資料夾');
+ root.type='button';root.setAttribute('aria-current',!state.selectedFolder?'true':'false');root.onclick=()=>selectFolder('');nav.append(root);
+ const mobile=$('folder-select');mobile.replaceChildren(new Option('全部資料夾',''));
+ function put(items,group,depth){
+  for(const [path,label] of items){
+   const options=parents.get(path)||[];
+   const isOpen=state.expanded.has(path);
+   const item=make('li','folder-node');
+   const row=make('div','folder-row');
+   const toggle=make('button','tree-toggle',options.length?(isOpen?'⌄':'›'):'');
+   toggle.type='button';toggle.disabled=!options.length;
+   toggle.setAttribute('aria-label',(isOpen?'收合 ':'展開 ')+label);toggle.setAttribute('aria-expanded',String(isOpen));
+   if(options.length)toggle.onclick=()=>{if(isOpen)state.expanded.delete(path);else state.expanded.add(path);categories();};
+   const btn=make('button','side-btn folder-btn'+(path===state.selectedFolder?' active':''));
+   btn.type='button';btn.setAttribute('aria-label',label);btn.title=path;btn.dataset.path=path;btn.setAttribute('aria-current',path===state.selectedFolder?'true':'false');
+   btn.append(make('span','folder-name',label),make('small','',counts.get(path)||0));
+   btn.onclick=()=>selectFolder(path);
+   row.append(toggle,btn);item.append(row);group.append(item);
+   if(options.length&&isOpen){const ul=make('ul','folder-branch');item.append(ul);put(options,ul,depth+1);}
+  }
+ }
+ const group=make('ul','folder-root');nav.append(group);put(order,group,0);
+ for(const path of all)mobile.append(new Option(path.replaceAll('/',' › '),path));
+ mobile.value=state.selectedFolder;
 }
 function visibleDocs(){
- const vendor=$('vendor').value,model=$('model').value,topic=$('topic').value;
+ const folder=state.selectedFolder;
  const tokens=$('query').value.toLowerCase().trim().split(/\s+/u).filter(Boolean);
  const subset=state.mode==='all'?null:read(state.mode);
- let docs=state.docs.filter(r=>(!vendor||r.vendor===vendor)&&(!model||r.model===model)&&(!topic||r.topic===topic)&&(!state.kind||r.kind===state.kind)&&(!subset||subset.includes(r.id))&&tokens.every(w=>[r.name,r.path,tag(r.vendor),r.kind].join(' ').toLowerCase().includes(w)));
+ let docs=state.docs.filter(r=>(!folder||r.path.startsWith(folder+'/'))&&(!state.kind||r.kind===state.kind)&&(!subset||subset.includes(r.id))&&tokens.every(w=>[r.name,r.path,r.kind].join(' ').toLowerCase().includes(w)));
  if(subset)docs=docs.sort((a,b)=>subset.indexOf(a.id)-subset.indexOf(b.id));
  return docs;
 }
@@ -53,7 +75,7 @@ function render(){
  for(const row of show){
   const card=make('article','card'+(state.active===row.id?' viewing':''));card.dataset.card=row.id;
   const b=make('button','open'); b.type='button'; b.setAttribute('aria-label','預覽 '+row.name);
-  const txt=make('span','card-text');txt.append(make('strong','',row.name),make('small','',tag(row.vendor)+'  ›  '+tag(row.model)+'  ›  '+tag(row.topic)));
+  const txt=make('span','card-text');txt.append(make('strong','',row.name),make('small','',row.path.split('/').slice(0,-1).join('  ›  ')||'根資料夾'));
   b.append(make('span','badge '+row.kind,suffix[row.kind]||row.kind.toUpperCase()),txt,make('span','arrow','›'));
   b.onclick=()=>openDoc(row);
   const star=make('button','star',favs.has(row.id)?'★':'☆');star.type='button';star.setAttribute('aria-label',(favs.has(row.id)?'取消收藏 ':'收藏 ')+row.name);star.setAttribute('aria-pressed',favs.has(row.id));star.onclick=()=>toggle(row.id);
@@ -63,48 +85,47 @@ function render(){
 let requestCounter=0, scanning=false, needsLoad=false;
 async function collectLocal(){
  const entries=state.root?SopLocal.walk(state.root):state.chosen||[];
- const docs=new Map(),files=new Map(),stamps=new Map();
- for await(const {path,file} of entries){
+ const docs=new Map(),files=new Map(),stamps=new Map(),folders=new Set();
+ for await(const {path,file,directory} of entries){
+  if(directory){folders.add(path);continue;}
   const kind=file.name.split('.').at(-1).toLowerCase();
   const stamp=path+'|'+file.size+'|'+file.lastModified;
   const id=state.stamps.get(stamp)||kind+'-'+await SopLocal.digest(file);
   stamps.set(stamp,id);
   if(docs.has(id))continue;
   const before=state.localHints.get(id), parts=path.split('/').slice(0,-1);
-  const dirname=state.root?.name||'';
-  if(dirname&&(vendorLabels[vendorKey(dirname)]||vendorKey(dirname)==='kla'))parts.unshift(dirname);
   const [v='未分類',model='未指定機型',topic='其他']=parts;
   docs.set(id,{id,kind,path,name:before?.name||file.name.replace(/\.[^.]+$/,''),filename:file.name,
-    vendor:vendorKey(v),model,topic,sources:before?.sources||[],size:file.size,modified:file.lastModified});
+    vendor:v,model,topic,sources:before?.sources||[],size:file.size,modified:file.lastModified});
   files.set(id,file);
  }
  state.localFiles=files;state.stamps=stamps;
- return [...docs.values()].sort((a,b)=>a.path.localeCompare(b.path,'zh-Hant'));
+ return {docs:[...docs.values()].sort((a,b)=>byName(a.path,b.path)),folders:[...folders]};
 }
 async function load(){
  if(scanning)return;
  const n=++requestCounter;scanning=true;
  try{
-  let docs;
+  let docs,folders;
   if(state.picked){
-   docs=await collectLocal();
+   ({docs,folders}=await collectLocal());
    $('folder-state').textContent=(state.root?.name||'選取的資料夾')+' · 只在 Chrome 本機讀取'+(state.root?'，自動檢查變更。':'；資料夾有變更時可重選。');
   }else{
    const resp=await fetch('/api/library',{cache:'no-store'});
    if(!resp.ok)throw Error('無法讀取資料夾');
-   docs=(await resp.json()).documents;
+   ({documents:docs,folders=[]}=await resp.json());
    state.localHints=new Map(docs.map(d=>[d.id,d]));
   }
   if(n!==requestCounter)return;
-  const prior=JSON.stringify(state.docs);
-  state.docs=docs;state.byId=new Map(state.docs.map(d=>[d.id,d]));
-  if(prior!==JSON.stringify(state.docs)||!$('items').childElementCount){categories();render();}
+  const prior=JSON.stringify([state.docs,state.folders]);
+  state.docs=docs;state.folders=rawFolderSet(docs,folders);state.byId=new Map(state.docs.map(d=>[d.id,d]));
+  if(prior!==JSON.stringify([state.docs,state.folders])||!$('items').childElementCount){categories();render();}
  }catch(err){if(n===requestCounter)signal(err.name==='NotAllowedError'?'需重新授權這個資料夾。':err.message);}
  finally{scanning=false;if(needsLoad){needsLoad=false;load();}}
 }
 function switchFolder(dir,files){
  state.root=dir;state.chosen=files;state.picked=true;state.stamps=new Map();requestCounter++;needsLoad=scanning;
- state.mode='all';state.kind='';$('query').value='';$('vendor').value='';$('model').value='';$('topic').value='';
+ state.mode='all';state.kind='';state.selectedFolder='';state.expanded.clear();$('query').value='';
  for(const b of $('formats').children)b.classList.toggle('selected',b.dataset.kind==='');
  for(const id of [...state.open.keys()])closeTab(id);
  signal('正在掃描選取資料夾…');load();
@@ -197,10 +218,8 @@ $('pick-folder').onclick=async()=>{
 $('folder-files').onchange=e=>{if(e.target.files.length)switchFolder(null,SopLocal.snapshots(e.target.files));e.target.value='';};
 $('refresh').onclick=()=>state.picked&&!state.root?$('folder-files').click():load();
 $('query').oninput=render;
-$('vendor').onchange=()=>{$('model').value='';$('topic').value='';categories();render()};
-$('model').onchange=()=>{$('topic').value='';categories();render()};
-$('topic').onchange=render;
-$('quick').onclick=e=>{const b=e.target.closest('button');if(!b)return;state.mode=b.dataset.mode;$('vendor').value='';$('model').value='';$('topic').value='';categories();render();};
+$('folder-select').onchange=()=>selectFolder($('folder-select').value);
+$('quick').onclick=e=>{const b=e.target.closest('button');if(!b)return;state.mode=b.dataset.mode;state.selectedFolder='';categories();render();};
 $('formats').onclick=e=>{const b=e.target.closest('button');if(!b)return;state.kind=b.dataset.kind;for(const tab of $('formats').children)tab.classList.toggle('selected',tab===b);render();};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.active)$('minimize').click();if(e.key==='/'&&!e.target.matches('input,textarea,select')){e.preventDefault();$('query').focus();}});
 load();

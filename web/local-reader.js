@@ -23,7 +23,11 @@ window.SopLocal=(()=>{
   if(parents.length>22)return;
   for await(const [name,entry] of dir.entries()){
    if(name.startsWith('.')||name.startsWith('~$'))continue;
-   if(entry.kind==='directory')yield* walk(entry,[...parents,name]);
+   if(entry.kind==='directory'){
+    const pieces=[...parents,name];
+    yield {path:pieces.join('/'),directory:true};
+    yield* walk(entry,pieces);
+   }
    else if(entry.kind==='file'&&kinds.has(name.split('.').at(-1).toLowerCase())){
     try{const file=await entry.getFile();if(supported(file))yield {path:[...parents,name].join('/'),file};}
     catch(e){if(e.name!=='NotFoundError')throw e;}
@@ -31,7 +35,14 @@ window.SopLocal=(()=>{
   }
  }
  function snapshots(files){
-  return [...files].filter(supported).map(file=>({path:(file.webkitRelativePath||file.name).split('/').slice(file.webkitRelativePath?1:0).join('/'),file}));
+  const folders=new Set(),documents=[];
+  for(const file of files){
+   const parts=(file.webkitRelativePath||file.name).split('/').slice(file.webkitRelativePath?1:0);
+   if(parts.some(x=>x.startsWith('.')||x.startsWith('~$')))continue;
+   for(let n=1;n<parts.length;n++)folders.add(parts.slice(0,n).join('/'));
+   if(supported(file))documents.push({path:parts.join('/'),file});
+  }
+  return [...[...folders].map(path=>({path,directory:true})),...documents];
  }
  async function zip(file){
   const raw=await file.arrayBuffer(),view=new DataView(raw),bytes=new Uint8Array(raw);

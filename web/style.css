@@ -16,3 +16,8 @@
 @media(max-width:650px){.folder-actions{gap:4px;flex-direction:column}.primary{font-size:12px;min-height:35px}.folder-state{margin-bottom:9px}}
 
 .tab-kind{font-size:9px;font-weight:780;color:#456480;background:#e7eef7;padding:3px 4px;margin-right:5px;border-radius:4px}
+.folder-root,.folder-branch{list-style:none;padding:0;margin:0;min-width:0}
+.folder-branch{padding-inline-start:10px;margin-inline-start:6px;border-inline-start:1px solid #3b526b}
+.folder-row{display:flex;align-items:center;gap:1px}.tree-toggle{flex:none;width:20px;height:30px;border:0;border-radius:5px;background:transparent;color:#cae2ea;padding:0;font-size:18px}.tree-toggle:hover:not(:disabled){background:#2b4962}.tree-toggle:disabled{cursor:default}
+.folder-btn{min-width:0;gap:6px;font-size:13px}.folder-name{flex:1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.folder-btn small{color:#b7cbd8}
+.filters{grid-template-columns:minmax(0,1fr)}.filters label{max-width:410px}

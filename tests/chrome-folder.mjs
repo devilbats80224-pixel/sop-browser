@@ -8,7 +8,7 @@ import {once} from 'node:events';
 
 const tmp=await mkdtemp(join(tmpdir(),'sop-picker-'));
 const folder=join(tmp,'選取資料夾');
-const legacy=join(folder,'設備商','機型','腔室');
+const legacy=join(folder,'amat','測試設備','腔室');
 const types={docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
  pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',
  xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',pdf:'application/pdf'};
@@ -50,7 +50,7 @@ try {
              return new File([new Uint8Array(bytes)],filename,{type,lastModified:1730000000000});
            }};
          });
-         return dir('選取資料夾',[dir('設備商',[dir('機型',[dir('腔室',handles.filter(x=>!x.name.startsWith('移動後')))])]),
+         return dir('選取資料夾',[dir('amat',[dir('測試設備',[dir('腔室',handles.filter(x=>!x.name.startsWith('移動後')))])]),dir('空白資料夾',[]),
            ...(getters.moved?[dir('另一設備商',[dir('型號 Y',[dir('移動',handles.filter(x=>x.name.startsWith('移動後')))])])]:[])]);
        }});
      },{files});
@@ -76,6 +76,14 @@ try {
    await select();
    for(const ext of Object.keys(types))await card(ext).waitFor();
    assert.equal(await page.locator('.card').count(),4);
+   phase+='、保留原資料夾名稱並依層級篩選';
+   const side=page.getByRole('navigation',{name:'資料夾瀏覽'});
+   await side.getByRole('button',{name:'amat',exact:true}).click();
+   await side.getByRole('button',{name:'測試設備',exact:true}).click();
+   await side.getByRole('button',{name:'腔室',exact:true}).click();
+   assert.equal(await page.locator('.card').count(),4);
+   if(useNative)await side.getByRole('button',{name:'空白資料夾',exact:true}).waitFor();
+   await side.getByRole('button',{name:'全部資料夾',exact:true}).click();
    phase+='、單次開啟及最小化';
    for(const [ext,expected] of Object.entries({pdf:null,docx:'步驟一：確認腔室已冷卻。',pptx:'腔室保養：確認安全狀態',xlsx:'合格數量'})){
      await view(ext);
@@ -94,6 +102,10 @@ try {
    }
    await select();
    await card('pdf').getByText('移動後 保養檔',{exact:true}).waitFor();
+   await side.getByRole('button',{name:'另一設備商',exact:true}).click();
+   await side.getByRole('button',{name:'型號 Y',exact:true}).click();
+   await side.getByRole('button',{name:'移動',exact:true}).click();
+   assert.equal(await page.locator('.card').count(),1,'selecting nested folder must exclude other branches');
    assert.equal(await card('pdf').getAttribute('data-card'),id,'搬移與更名後必須沿用原始 ID');
    assert.equal(await card('pdf').locator('button.star').getAttribute('aria-pressed'),'true','搬移後收藏應仍保留');
    if(useNative)assert.deepEqual(await page.evaluate(()=>window.sopPickerTest.calls),['read','read']);

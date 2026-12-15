@@ -67,6 +67,12 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(len(self.server.catalog.scan()),start+1)
         (self.root/"複製同檔.docx").write_bytes(new.read_bytes())
         self.assertEqual(len(self.server.catalog.scan()),start+1)
+    def test_index_returns_real_folder_paths_including_empty_folders(self):
+        (self.root/"自訂分類"/"沒有檔案").mkdir(parents=True)
+        result=json.loads(self.get("/api/library")[2])
+        self.assertEqual(len(result["documents"]),4)
+        self.assertIn("自訂分類/沒有檔案",result["folders"])
+        self.assertIn("設備商/機型 X/除氣腔室",result["folders"])
     def test_untrusted_host_and_inactive_source(self):
         self.assertEqual(self.get("/api/library",{"Host":"attacker.example"})[0],403)
         (self.root/"embedded.html").write_text("<script>alert(1)</script>")
