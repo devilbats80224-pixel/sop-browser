@@ -28,7 +28,7 @@ const childFixtures=new Map([
    const port=e.ports[0];
    const render=page=>{const canvas=document.createElement('canvas');canvas.width=24;canvas.height=32;
     const ctx=canvas.getContext('2d');ctx.fillStyle='#047656';ctx.fillRect(0,0,24,32);
-    canvas.toBlob(blob=>port.postMessage({type:'sop:preview:v1',page,blob,note:'測試譯頁'}));};
+    canvas.toBlob(blob=>port.postMessage({type:'sop:preview:v1',page,blob,note:'第 3 頁至少 2 段保留英文'}));};
    port.onmessage=({data})=>{if(data.type==='sop:page:v1')render(data.page);};
    port.postMessage({type:'sop:ready:v1',nonce:e.data.nonce});render(e.data.page);
   });
@@ -136,6 +136,7 @@ try{
  await page.getByRole('button',{name:'SOP 檔案庫',exact:true}).click();
  await page.getByRole('button',{name:'翻成中文',exact:true}).click();
  await page.locator('.pdf-viewer[data-translated-page="3"] img').waitFor();
+ await page.getByText('中文草稿：本頁仍有至少 2 段英文。',{exact:true}).waitFor();
  await page.getByRole('button',{name:'看原文',exact:true}).click();
  await page.locator('.pdf-viewer[data-rendered-page="3"] canvas').waitFor();
  await page.getByRole('button',{name:'翻成中文',exact:true}).click();
