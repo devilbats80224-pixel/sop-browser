@@ -14,6 +14,6 @@
 
 PDF 由瀏覽器原生預覽，可另開。DOCX 顯示正文及表格；PPTX 顯示逐頁文字；XLSX 顯示工作表的已儲存資料，非完整 Office 版面，不執行公式或巨集。舊式 DOC、PPT、XLS 及原始 HTML 不直接預覽。瀏覽器不支援內嵌 PDF 時，使用「另開 PDF」。目前僅作本機試點，未接企業登入、分權、共享碟或公司正式主機。
 
-空資料夾可用 `python3 tests/make_demo.py sop-library/demo/demo-sop/preview` 建四種純測試樣本。有公開來源的在地文件可另置 `local-corpus.json`（以 SHA-256 連到標題與 HTTPS 公開來源）；原始文件和實際索引預設不納入 Git。部署記錄：本機 Mac 試點，外接資料碟；無公開 CD，Windows／公司內網部署尚未指定。
+空資料夾可用 `python3 tests/make_demo.py sop-library/demo/demo-sop/preview` 建四種純測試樣本。有公開來源的在地文件可另置 `local-corpus.json`（以 SHA-256 連到標題與 HTTPS 公開來源）；原始文件和實際索引預設不納入 Git。部署記錄：本機 Mac 試點使用外接資料碟；GitHub Pages 只發布靜態網頁與程式碼（不包含手冊、索引或伺服器），公司內網部署尚未指定。Pages 從空清單開始，須用 Chrome 選擇本機資料夾。
 
 測試：`python3 -m unittest discover -s tests -p 'test_*.py'`、`npm ci`、`npx playwright install chromium`、`npm run test:browser -- desktop`、`node tests/chrome-folder.mjs`。

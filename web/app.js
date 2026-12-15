@@ -1,6 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const make=(tag,cn,str)=>{const n=document.createElement(tag);if(cn)n.className=cn;if(str!==undefined)n.textContent=str;return n;};
+const staticPages=document.documentElement.dataset.staticPages==='true';
 const state={docs:[],byId:new Map(),open:new Map(),localFiles:new Map(),localHints:new Map(),stamps:new Map(),folders:[],selectedFolder:"",expanded:new Set(),root:null,chosen:null,picked:false,active:null,mode:'all',kind:''};
 const read=k=>{try {const v=JSON.parse(localStorage.getItem('sop-'+k)||'[]');return Array.isArray(v)?v:[];} catch{return [];}};
 const save=(k,rows)=>{try{localStorage.setItem('sop-'+k,JSON.stringify(rows));}catch{}};
@@ -70,7 +71,10 @@ function render(){
  $('list-title').textContent=heading[state.mode];$('quick').querySelectorAll('button').forEach(n=>n.classList.toggle('active',n.dataset.mode===state.mode));
  const out=$('items'),show=visibleDocs(),favs=new Set(read('favorites'));out.replaceChildren();signal(show.length+' / '+state.docs.length+' 份');
  if(!show.length){
-  const empty=make('div','empty'); empty.append(make('strong','',state.mode==='favorites'?'還沒有符合的收藏':'找不到符合的手冊'),make('p','','試試較短的關鍵字，或清除篩選。'));out.append(empty);return;
+  const empty=make('div','empty');
+  if(staticPages&&!state.picked)empty.append(make('strong','','尚未選擇資料夾'),make('p','','點「選擇本機資料夾」，文件只在此瀏覽器讀取，不會上傳。'));
+  else empty.append(make('strong','',state.mode==='favorites'?'還沒有符合的收藏':'找不到符合的手冊'),make('p','','試試較短的關鍵字，或清除篩選。'));
+  out.append(empty);return;
  }
  for(const row of show){
   const card=make('article','card'+(state.active===row.id?' viewing':''));card.dataset.card=row.id;
@@ -110,6 +114,8 @@ async function load(){
   if(state.picked){
    ({docs,folders}=await collectLocal());
    $('folder-state').textContent=(state.root?.name||'選取的資料夾')+' · 只在 Chrome 本機讀取'+(state.root?'，自動檢查變更。':'；資料夾有變更時可重選。');
+  }else if(staticPages){
+   docs=[];folders=[];
   }else{
    const resp=await fetch('/api/library',{cache:'no-store'});
    if(!resp.ok)throw Error('無法讀取資料夾');

@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {resolve,join} from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {once} from 'node:events';
+import {chromium} from 'playwright';
+
+const prefix='/sop-browser/';
+const output=resolve(process.argv[2]||'pages-output');
+const tmp=await mkdtemp(join(tmpdir(),'sop-pages-'));
+const folder=join(tmp,'測試資料夾');
+const assets=new Map([['','text/html'],['index.html','text/html'],['app.js','text/javascript'],['local-reader.js','text/javascript'],['style.css','text/css']]);
+const unexpected=[],browserErrors=[],requests=[];
+let server,browser,phase='load built Pages files';
+try{
+ const gen=spawnSync(process.env.PYTHON||'python3',['tests/make_demo.py',join(folder,'設備商','機型','腔室')],{encoding:'utf8'});
+ assert.equal(gen.status,0,gen.stderr);
+ await readFile(join(output,'index.html'));
+ server=createServer(async(req,res)=>{
+   const path=new URL(req.url,'http://127.0.0.1').pathname;
+   const file=path.startsWith(prefix)?path.slice(prefix.length):null;
+   if(req.method!=='GET'||!assets.has(file)){
+     unexpected.push(req.method+' '+path);res.writeHead(404).end();return;
+   }
+   try{
+     const bytes=await readFile(join(output,file||'index.html'));
+     requests.push(path);
+     res.writeHead(200,{'content-type':assets.get(file)+'; charset=utf-8'}).end(bytes);
+   }catch{unexpected.push('Missing built asset: '+path);res.writeHead(404).end();}
+ });
+ server.listen(0,'127.0.0.1');await once(server,'listening');
+ const address='http://127.0.0.1:'+server.address().port;
+ browser=await chromium.launch(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{});
+ const context=await browser.newContext({viewport:{width:1440,height:900}});
+ await context.addInitScript(()=>Object.defineProperty(window,'showDirectoryPicker',{value:undefined,configurable:true}));
+ await context.route(/^https?:/,route=>{
+   const req=route.request();const url=new URL(req.url());
+   if(url.origin===address&&url.pathname.startsWith(prefix)&&assets.has(url.pathname.slice(prefix.length))&&req.method()==='GET')return route.continue();
+   unexpected.push(req.method()+' '+req.url());return route.abort();
+ });
+ const page=await context.newPage();
+ page.on('pageerror',error=>browserErrors.push(String(error)));
+ page.setDefaultTimeout(8000);
+ phase='initial empty Pages site with no API';
+ await page.goto(address+prefix);
+ await page.locator('#pick-folder').waitFor();
+ assert.equal(await page.locator('.card').count(),0);
+ assert.deepEqual(unexpected,[]);
+ const baseline=requests.slice();
+ phase='choose a real directory through Chrome file input';
+ const [picker]=await Promise.all([page.waitForEvent('filechooser'),page.locator('#pick-folder').click()]);
+ assert.equal(await picker.element().getAttribute('id'),'folder-files');
+ await picker.setFiles(folder);
+ const card=ext=>page.locator('.card').filter({has:page.locator('.badge.'+ext)});
+ for(const kind of ['pdf','docx','pptx','xlsx'])await card(kind).waitFor();
+ assert.equal(await page.locator('.card').count(),4);
+ phase='expand nested folder tree and select leaf';
+ for(const label of ['設備商','機型'])await page.getByRole('button',{name:'展開 '+label,exact:true}).click();
+ const leaf=page.locator('#folder-tree').getByRole('button',{name:'腔室',exact:true});
+ await leaf.click();
+ assert.equal(await leaf.getAttribute('aria-current'),'true');
+ assert.equal(await page.locator('.card').count(),4);
+ phase='preview four local documents and retain all tabs';
+ for(const [ext,expected] of Object.entries({pdf:null,docx:'步驟一：確認腔室已冷卻。',pptx:'腔室保養：確認安全狀態',xlsx:'合格數量'})){
+   await card(ext).locator('button.open').click();
+   if(expected)await page.getByText(expected,{exact:true}).waitFor();
+   else{
+     const frame=page.locator('iframe.pdf-frame');await frame.waitFor();
+     assert.match(await frame.getAttribute('src'),/^blob:/,'PDF must use local bytes, not a URL on GitHub Pages');
+   }
+   await page.locator('#minimize').click();
+ }
+ assert.equal(await page.locator('.dock-tab').count(),4);
+ phase='verify no backend traffic or document requests';
+ assert.deepEqual(browserErrors,[]);
+ assert.deepEqual(unexpected,[]);
+ assert.deepEqual(requests,baseline,'Document selection and preview must require zero new HTTP requests');
+ console.log('PASS: actual Pages artifact under /sop-browser/; initial empty, native Chrome directory input, folder tree, four retained previews, no HTTP file/API traffic.');
+}catch(error){
+ console.error('Failed step / case: '+phase+'; expected the behavior in the assertion, actual: '+error.message);
+ throw error;
+}finally{
+ if(browser)await browser.close();
+ if(server?.listening)await new Promise(resolve=>server.close(resolve));
+ await rm(tmp,{recursive:true,force:true});
+}
