@@ -127,7 +127,7 @@ try {
   await page.getByText('步驟一：確認腔室已冷卻。',{exact:true}).waitFor();
   await page.locator('.tab-open').filter({hasText:'PDF'}).click();
   await page.locator('.pdf-viewer[data-rendered-page="3"]').waitFor();
- }else await page.locator('iframe.pdf-frame').waitFor();
+ }else await page.locator('.pdf-viewer[data-rendered-page="1"]').waitFor();
  phase='temporary office network failure explains the source and retry loads the same file';
  await dismiss();
  await page.locator('.dock-tab').filter({hasText:'XLS'}).getByRole('button',{name:'關閉 demo-sop',exact:true}).click();

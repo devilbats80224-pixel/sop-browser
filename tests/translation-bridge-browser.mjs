@@ -30,20 +30,25 @@ try{
  await p.locator('.pdf-viewer[data-rendered-page="1"]').waitFor();
  await p.getByRole('button',{name:'下一頁',exact:true}).click();
  await p.locator('.pdf-viewer[data-rendered-page="2"]').waitFor();
+ await p.getByRole('button',{name:'適合整頁',exact:true}).click();
+ const orig=await p.locator('.pdf-paper[data-page="2"] canvas').evaluate(a=>{
+  const r=a.getBoundingClientRect(), stage=a.closest('.pdf-stage').getBoundingClientRect();
+  return r.height>100&&r.top>=stage.top-1&&r.bottom<=stage.bottom+1&&r.right<=stage.right+1;
+ });
  const start=performance.now();
  await p.getByRole('button',{name:'翻成中文',exact:true}).click({timeout:10000});
  await p.locator('.pdf-viewer[data-translated-page="2"] img').waitFor({timeout:140000});
  const rendered=await p.locator('.pdf-viewer').evaluate(async el=>{
-  const a=el.querySelector('canvas'),b=el.querySelector('img');
+  const a=el.querySelector('.pdf-paper[data-page="2"] canvas'),b=el.querySelector('img');
   await b.decode();
   const panel=el.closest('#preview').getBoundingClientRect(), stage=el.querySelector('.pdf-stage').getBoundingClientRect();
   const fits=src=>{const r=src.getBoundingClientRect();return r.height>100&&r.bottom<=Math.min(panel.bottom,stage.bottom)+1&&r.right<=stage.right+1;};
   const translatedFits=fits(b);
-  b.hidden=true;a.hidden=false;const originalFits=fits(a);a.hidden=true;b.hidden=false;
   const w=120,h=150, sample=src=>{const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(src,0,0,w,h);return cv.toDataURL();};
-  return {sourceWidth:a.width,zhWidth:b.naturalWidth,page:el.dataset.renderedPage,translationPage:el.dataset.translatedPage,originalFits,translatedFits,changedPixels:sample(a)!==sample(b)};
+  return {sourceWidth:a.width,zhWidth:b.naturalWidth,page:el.dataset.renderedPage,translationPage:el.dataset.translatedPage,translatedFits,changedPixels:sample(a)!==sample(b)};
  });
  assert.equal(rendered.page,'2');assert.equal(rendered.translationPage,'2');assert.ok(rendered.sourceWidth>200&&rendered.zhWidth>200);assert.equal(rendered.changedPixels,true);
+ rendered.originalFits=orig;
  assert.equal(rendered.originalFits,true,'original PDF page must fit the visible panel');
  assert.equal(rendered.translatedFits,true,'Chinese preview must fit the visible panel');
  const p2ReadyMs=Math.round(performance.now()-start);
@@ -66,7 +71,7 @@ try{
   await p.getByText(/檔案庫快捷翻譯不連網查詞/).waitFor();
  }
  await p.getByRole('button',{name:'看原文',exact:true}).click();
- await p.locator('.pdf-viewer[data-rendered-page="2"] canvas').waitFor();
+ await p.locator('.pdf-viewer[data-rendered-page="2"] .pdf-paper[data-page="2"] canvas').waitFor();
  await p.getByRole('button',{name:'翻成中文',exact:true}).click();
  await p.locator('#minimize').click();
  await p.locator('.dock-tab .tab-open').click();

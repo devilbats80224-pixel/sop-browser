@@ -88,7 +88,7 @@ try {
    for(const [ext,expected] of Object.entries({pdf:null,docx:'步驟一：確認腔室已冷卻。',pptx:'腔室保養：確認安全狀態',xlsx:'合格數量'})){
      await view(ext);
      if(expected)await page.getByText(expected,{exact:true}).waitFor();
-     else await page.locator('iframe.pdf-frame').waitFor();
+     else await page.locator('.pdf-viewer[data-rendered-page="1"]').waitFor();
      await page.locator('#minimize').click();
    }
    assert.equal(await page.locator('.dock-tab').count(),4);
