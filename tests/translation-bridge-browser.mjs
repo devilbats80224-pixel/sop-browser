@@ -105,3 +105,19 @@ try{
  assert.deepEqual(errors,[]);
  console.log(JSON.stringify({profile,...rendered,translatedPageMs:p2ReadyMs,fullPagesMs,outsideRequests:outside.length}));
 }finally{await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r));await rm(mount,{recursive:true,force:true});}
+
+// The checked-out sender may ship the ROI button only when the deployed peer
+// exposes the exact offline-only receiver and a real crop round-trip passes.
+if(process.env.SOP_REAL_RECEIVER_SMOKE==='1'){
+ const peer=JSON.parse(await readFile(join(root,'peer-build.json'),'utf8'));
+ const pinned=peer.sop_full_sha256;
+ assert.match(pinned??'',/^[a-f0-9]{64}$/u,'Published translator manifest lacks the exact ROI receiver; do not release the SOP button');
+ const reply=await fetch('https://devilbats80224-pixel.github.io/offline-manual-translator/sop-full.html?v='+peer.commit,{redirect:'error',signal:AbortSignal.timeout(110_000)});
+ assert.ok(reply.ok,'Published ROI receiver failed to load: '+reply.status);
+ const bytes=Buffer.from(await reply.arrayBuffer());
+ assert.equal(createHash('sha256').update(bytes).digest('hex'),pinned,'Unexpected exact published ROI receiver bytes');
+ const {writeFile}=await import('node:fs/promises');
+ await writeFile(join(root,'offline-manual-translator','sop-full.html'),bytes,{flag:'wx'});
+ const {execFileSync}=await import('node:child_process');
+ for(const phone of ['0','1'])execFileSync(process.execPath,['tests/region-bridge-browser.mjs',root],{stdio:'inherit',env:{...process.env,ROI_MOBILE:phone}});
+}
