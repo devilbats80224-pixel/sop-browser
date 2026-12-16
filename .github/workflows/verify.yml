@@ -173,9 +173,56 @@ jobs:
             if test -f android.log; then tail -30 android.log; else echo 'No AVD_READY: the packaged browser test did not start.'; fi
           } >> "$GITHUB_STEP_SUMMARY"
 
+  real-translator-pair:
+    name: Verify SOP with the real deployed translation receiver
+    needs: [pages-bundle]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/download-artifact@v4
+        with:
+          name: sop-pages-static
+          path: pair-proof/sop-browser
+      - name: Pin and verify the published translator and its PDF receiver
+        id: pair
+        run: |
+          set -euo pipefail
+          python3 scripts/verify-pages.py pair-proof/sop-browser --commit "$GITHUB_SHA"
+          base=https://devilbats80224-pixel.github.io/offline-manual-translator
+          mkdir pair-proof/offline-manual-translator
+          curl --fail --silent --show-error --retry 2 --max-time 25 "$base/build.json" -o pair-proof/peer-build.json
+          commit="$(jq -er '.commit | select(test("^[a-f0-9]{40}$"))' pair-proof/peer-build.json)"
+          for record in "index.html:index_sha256" "sop-pdf.html:sop_pdf_sha256"; do
+            asset="${record%%:*}"; field="${record#*:}"
+            expected="$(jq -er --arg field "$field" '.[$field] | select(test("^[a-f0-9]{64}$"))' pair-proof/peer-build.json)"
+            path="pair-proof/offline-manual-translator/$asset"
+            curl --fail --silent --show-error --retry 2 --max-time 110 "$base/$asset?v=$commit" -o "$path"
+            echo "$expected  $path" | sha256sum --check --strict
+          done
+      - name: Actual receiver translates a synthetic PDF without egress
+        id: receiver
+        env:
+          SOP_REAL_RECEIVER_SMOKE: '1'
+        run: |
+          set -euo pipefail
+          npm ci
+          npx playwright install --with-deps chromium
+          python3 tests/make_demo.py --bridge-smoke pair-proof/input
+          node tests/translation-bridge-browser.mjs pair-proof pair-proof/input/demo-sop.pdf desktop 2>&1 | tee real-translator.log
+      - name: Report production-peer failure boundary
+        if: failure()
+        run: |
+          echo "Expected real PDF receiver of the same published translation release. Actual: package fingerprint=${{ steps.pair.outcome }}, original/Chinese page flow=${{ steps.receiver.outcome }}. If the fingerprint step failed, the browser case did not run." >> "$GITHUB_STEP_SUMMARY"
+          if test -f real-translator.log; then tail -15 real-translator.log >> "$GITHUB_STEP_SUMMARY"; fi
+
   deploy-pages:
     name: Deploy exact SOP GitHub Pages
-    needs: [check, pages-browser, pages-bundle, android-avd]
+    needs: [check, pages-browser, pages-bundle, android-avd, real-translator-pair]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 8

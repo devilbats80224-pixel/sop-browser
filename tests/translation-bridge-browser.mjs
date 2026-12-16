@@ -19,6 +19,7 @@ const server=createServer(async(req,res)=>{
 });await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
 let browser;
 try{
+ const verifySynthetic=process.env.SOP_REAL_RECEIVER_SMOKE==='1';
  const ios=profile==='webkit';browser=await (ios?webkit:chromium).launch(ios?{}:{executablePath:process.env.CHROME_PATH});
  const c=await browser.newContext(ios?devices['iPhone 13']:profile==='android'?devices['Pixel 7']:{viewport:{width:1250,height:850}});
  const outside=[];await c.route(/^https?:/u,r=>r.request().url().startsWith(base+'/')&&r.request().method()==='GET'?r.continue():(outside.push(r.request().method()),r.abort()));
@@ -39,6 +40,13 @@ try{
  });
  assert.equal(rendered.page,'2');assert.equal(rendered.translationPage,'2');assert.ok(rendered.sourceWidth>200&&rendered.zhWidth>200);assert.equal(rendered.changedPixels,true);
  const p2ReadyMs=Math.round(performance.now()-start);
+ if(verifySynthetic){
+  const bridge=p.frameLocator('iframe[title="離線 PDF 翻譯引擎"]');
+  const reading=await bridge.locator('#results section').nth(1).locator('[data-side=translation]').innerText();
+  assert.match(reading,/(?:關閉|關上|關緊)\s*閥(?:門)?/u,'real translation engine must retain the requested action');
+  assert.doesNotMatch(reading,/Close the valve/iu,'original English must not be the result');
+ }
+
  function assertDpsP2(text){
    assert.match(text,/腔體刷洗預防保養流程/u);
    assert.match(text,/步驟 1：[\s\S]*按照正確程序與安全規範/u);
