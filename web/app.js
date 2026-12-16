@@ -286,7 +286,14 @@ function openDoc(entry){
  state.active=id;save('recent',[id,...read('recent').filter(x=>x!==id)].slice(0,50));syncPreview();
 }
 function syncPreview(){
- const item=state.open.get(state.active);$('shell').classList.toggle('has-preview',!!item);$('preview').hidden=!item;
+ const item=state.open.get(state.active);
+ const preview=$('preview'),previous=preview.dataset.activeDocument;
+ $('shell').classList.toggle('has-preview',!!item);preview.hidden=!item;
+ $('preview-backdrop').hidden=!item;
+ $('library').inert=!!item;
+ const sidebar=document.querySelector('.sidebar');if(sidebar)sidebar.inert=!!item;
+ preview.dataset.activeDocument=item?state.active:'';
+
  if(item)$('preview-title').textContent=item.entry.name;
  $('items').querySelectorAll('.card').forEach(n=>n.classList.toggle('viewing',n.dataset.card===state.active));
  for(const [id,doc] of state.open)doc.panel.hidden=id!==state.active;
@@ -297,9 +304,10 @@ function syncPreview(){
   tab.append(open,close);tabs.append(tab);
  }
  document.body.classList.toggle('has-dock',!!state.open.size);
+ if(item&&state.active!==previous)$('minimize').focus({preventScroll:true});
 }
 function closeTab(id){const p=state.open.get(id)?.panel;p?.pdfCleanup?.();if(p?.dataset.blob)URL.revokeObjectURL(p.dataset.blob);p?.remove();state.open.delete(id);if(state.active===id)state.active=[...state.open.keys()].at(-1)||null;syncPreview();}
-$('minimize').onclick=()=>{
+function minimizePreview(){
  const prior=state.active;
  state.active=null;
  syncPreview();
@@ -307,7 +315,9 @@ $('minimize').onclick=()=>{
  // Android and moves the list hit area while a user resumes browsing.
  const origin=Array.from($('items').querySelectorAll('.card')).find(el=>el.dataset.card===prior);
  (origin?.querySelector('button.open')??$('list-title')).focus({preventScroll:true});
-};
+}
+$('minimize').onclick=minimizePreview;
+$('preview-backdrop').onclick=minimizePreview;
 $('close').onclick=()=>closeTab(state.active);
 function pickerStatus(message,scanning=false){
  const status=$('picker-status');status.hidden=false;status.dataset.scanning=String(scanning);status.textContent=message;

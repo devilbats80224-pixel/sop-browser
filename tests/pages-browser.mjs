@@ -157,6 +157,11 @@ try{
    phase='open '+ext+' after prior documents were minimized';
    const open=card(ext).locator('button.open');
    await open.click();
+   const panelWidth=await page.locator('#preview').evaluate(panel=>({
+     viewport:document.querySelector('#shell').getBoundingClientRect().width,
+     preview:panel.getBoundingClientRect().width
+   }));
+   assert.ok(panelWidth.preview>=panelWidth.viewport*.88,'Opening any format should use the large workspace preview: '+JSON.stringify(panelWidth));
    if(mobile){
      const layout=await page.evaluate(()=>{
        const library=document.querySelector('#library').getBoundingClientRect();
@@ -181,7 +186,14 @@ try{
      assert.equal(await page.getByRole('button',{name:'下一頁',exact:true}).isDisabled(),true);
      assert.match(await page.getByRole('link',{name:'另開 PDF ↗'}).getAttribute('href'),/^blob:/,'the actual original PDF remains a local Blob');
    }
+   const backdrop=page.locator('#preview-backdrop');
+   await backdrop.click({position:{x:3,y:50}});
+   await page.locator('#preview').waitFor({state:'hidden'});
+   await page.locator('.dock-tab .tab-open').last().click();
+   if(expected)await page.getByText(expected,{exact:true}).waitFor();
+   else await page.locator('.pdf-viewer[data-rendered-page="3"] canvas').waitFor();
    await page.locator('#minimize').click();
+   await page.locator('#preview').waitFor({state:'hidden'});
  }
  assert.equal(await page.locator('.dock-tab').count(),6);
  await page.locator('.tab-open').filter({hasText:'PDF'}).click();

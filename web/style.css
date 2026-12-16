@@ -63,3 +63,15 @@
 .pdf-stage canvas,.pdf-stage img{display:block;width:auto;height:auto;max-width:100%;max-height:100%;background:#fff;object-fit:contain}
 .pdf-viewer[data-fit="width"] .pdf-stage{display:block}
 .pdf-viewer[data-fit="width"] .pdf-stage canvas,.pdf-viewer[data-fit="width"] .pdf-stage img{width:100%;max-height:none}
+
+/* All supported formats share the same roomy overlay, while the workspace
+   switcher and open-document dock stay reachable outside the preview. */
+.shell,.shell.has-preview{position:relative}
+.shell.has-preview{grid-template-columns:235px minmax(0,1fr)}
+.preview-backdrop{position:absolute;inset:0;z-index:2;background:#14223880;cursor:zoom-out}
+.shell.has-preview .preview,.with-workspace .shell.has-preview .preview{
+ position:absolute;inset:clamp(10px,1.5vmin,22px);z-index:3;width:auto;min-height:0;
+ border:1px solid #cdd8e4;border-radius:12px;box-shadow:0 14px 48px #0d19245c;
+}
+@media(max-width:1050px){.shell.has-preview{grid-template-columns:176px minmax(0,1fr)}}
+@media(max-width:650px){.shell.has-preview{grid-template-columns:minmax(0,1fr)}}
