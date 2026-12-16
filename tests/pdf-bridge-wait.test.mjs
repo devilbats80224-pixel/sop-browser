@@ -61,11 +61,13 @@ test('explicit retry replaces only that bridge and ignores stale old page or old
  assert.equal(old.closed,true);
  assert.notEqual(fresh,old);
  old.onmessage(h.png(1));fresh.onmessage(h.png(2));
- assert.equal(h.find('img').hidden,true);
+ assert.equal(h.find('img'),undefined);
  await h.find('button','下一頁').onclick();
+ assert.equal(fresh.lastRequest.page,1,'page jumps do not interrupt the pending request');
  fresh.onmessage(h.png(1));
- assert.equal(h.find('img').hidden,true);
+ assert.equal(fresh.lastRequest.page,2);
  fresh.onmessage(h.png(2));
+ assert.equal(fresh.lastRequest.page,3);
  assert.equal(h.find('img').hidden,false);
 });
 
@@ -76,5 +78,5 @@ test('closing a queued translation leaves no retry work or stale output',async()
  assert.equal(port.closed,true);
  assert.equal(h.observations[0].target.className,'pdf-stage');
  assert.equal(h.observations[0].disconnected,true);
- assert.equal(h.find('img').hidden,true);
+ assert.equal(h.find('img'),undefined);
 });

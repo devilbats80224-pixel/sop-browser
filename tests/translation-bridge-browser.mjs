@@ -38,9 +38,9 @@ try{
  });
  const start=performance.now();
  await (await pdfTool(p,'button','翻成中文')).click({timeout:10000});
- await p.locator('.pdf-viewer[data-translated-page="2"] img').waitFor({timeout:140000});
+ await p.locator('.pdf-viewer[data-translated-page="2"] .pdf-paper[data-page="2"] img').waitFor({timeout:140000});
  const rendered=await p.locator('.pdf-viewer').evaluate(async el=>{
-  const a=el.querySelector('.pdf-paper[data-page="2"] canvas'),b=el.querySelector('img');
+  const a=el.querySelector('.pdf-paper[data-page="2"] canvas'),b=el.querySelector('.pdf-paper[data-page="2"] img');
   await b.decode();
   const panel=el.closest('#preview').getBoundingClientRect(), stage=el.querySelector('.pdf-stage').getBoundingClientRect();
   const fits=src=>{const r=src.getBoundingClientRect();return r.height>100&&r.bottom<=Math.min(panel.bottom,stage.bottom)+1&&r.right<=stage.right+1;};
@@ -76,7 +76,7 @@ try{
  await (await pdfTool(p,'button','翻成中文')).click();
  await p.locator('#minimize').click();
  await p.locator('.dock-tab .tab-open').click();
- await p.locator('.pdf-viewer[data-translated-page="2"] img').waitFor();
+ await p.locator('.pdf-viewer[data-translated-page="2"] .pdf-paper[data-page="2"] img').waitFor();
  if(shot)await p.screenshot({path:shot+'-sop.png'});
  await (await pdfTool(p,'button','翻譯翻譯')).click();
  assert.equal(await p.locator('iframe[title="離線 PDF 翻譯引擎"]').count(),0,'switching workspace must release the background engine but not the SOP page');
@@ -101,7 +101,7 @@ try{
   fullPagesMs=Math.round(performance.now()-fullStart);
  }
  await p.getByRole('button',{name:'SOP 檔案庫',exact:true}).click();
- await p.locator('.pdf-viewer[data-translated-page="2"] img').waitFor();
+ await p.locator('.pdf-viewer[data-translated-page="2"] .pdf-paper[data-page="2"] img').waitFor();
  assert.deepEqual(outside,[]);
  assert.deepEqual(errors,[]);
  console.log(JSON.stringify({profile,...rendered,translatedPageMs:p2ReadyMs,fullPagesMs,outsideRequests:outside.length}));

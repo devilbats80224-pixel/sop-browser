@@ -32,15 +32,15 @@ const childFixtures=new Map([
       await e.data.file.slice(0,5).text()!=='%PDF-')throw Error('Expected anonymous, browser-only PDF bytes');
    const port=e.ports[0];
    const render=page=>{const canvas=document.createElement('canvas');canvas.width=600;canvas.height=800;
-    const ctx=canvas.getContext('2d');ctx.fillStyle='#047656';ctx.fillRect(0,0,600,800);
+    const ctx=canvas.getContext('2d');ctx.fillStyle='#04765'+page;ctx.fillRect(0,0,600,800);
     canvas.toBlob(blob=>port.postMessage({type:'sop:preview:v1',page,blob,note:'第 3 頁至少 2 段保留英文'}));};
    const reply=page=>{
     document.documentElement.dataset.bridgeRequest=String(page);
     if(!globalThis.__holdReply)render(page);
    };
    globalThis.sendFixturePreview=render;
-   port.onmessage=({data})=>{if(data.type==='sop:page:v1')reply(data.page);};
-   port.postMessage({type:'sop:ready:v1',nonce:e.data.nonce});reply(e.data.page);
+   port.onmessage=({data})=>{if(data.type==='sop:page:v1'){const root=document.documentElement;root.dataset.requests=(root.dataset.requests??'')+data.page;reply(data.page);}};
+   port.postMessage({type:'sop:ready:v1',nonce:e.data.nonce});
   });
  </script>`]
 ]);
@@ -284,7 +284,11 @@ try{
      });
      assert.ok(toolbar.height<=45&&toolbar.start===0&&toolbar.stageTop>=toolbar.height&&Math.abs(toolbar.stageWidth-toolbar.toolbarWidth)<0.01&&Math.abs(toolbar.stageLeft-toolbar.toolbarLeft)<0.01&&toolbar.scrollWidth===toolbar.viewport&&toolbar.allInside&&toolbar.centerRange<=5,
        'Original PDF page and direct tools must fit under a single toolbar row: '+JSON.stringify(toolbar));
-     assert.ok(await page.getByRole('button',{name:'框選翻譯',exact:true}).isVisible(),'The selected PDF has a visible region action, not only a menu entry');
+     const compact=await page.evaluate(()=>matchMedia('(max-width: 720px)').matches);
+     const directRegion=page.locator('.reader-region-action');
+     assert.equal(await directRegion.isVisible(),!compact,'Only desktop should have direct rectangle translation in the toolbar');
+     assert.ok(await (await pdfTool(page,'button','框選翻譯')).isVisible(),'Rectangle translation must be discoverable in the mobile PDF drawer');
+     await closePdfTools(page);
      const rendered=await first.evaluate(canvas=>canvas.toDataURL());
      assert.equal(await (await pdfTool(page,'button','上一頁')).isDisabled(),true);
      await closePdfTools(page);
@@ -336,7 +340,7 @@ try{
  await page.frameLocator('iframe.translation-app').getByRole('heading',{name:'翻譯工具測試'}).waitFor();
  await page.getByRole('button',{name:'SOP 檔案庫',exact:true}).click();
  await (await pdfTool(page,'button','翻成中文')).click();
- const translatedPage=page.locator('.pdf-viewer[data-translated-page="3"] img');
+ const translatedPage=page.locator('.pdf-viewer[data-translated-page="3"] :is(.pdf-paper[data-page="3"] img,.pdf-stage > img)');
  await translatedPage.waitFor();await translatedPage.evaluate(img=>img.decode());await requireFullPage(translatedPage);
  const scale=page.getByRole('spinbutton',{name:'縮放比例'});
  await scale.fill('200');await scale.press('Enter');
@@ -349,18 +353,36 @@ try{
  });
  assert.ok(zoom.top>0&&zoom.scrollHeight-zoom.height-zoom.top<=2,'Magnified page bottom must remain reachable: '+JSON.stringify(zoom));
  await (await pdfTool(page,'button','適合整頁')).click();assert.equal(await scale.inputValue(),'100');await requireFullPage(translatedPage);
- await page.getByText('中文草稿：本頁仍有至少 2 段英文。 檔案庫快捷翻譯不連網查詞。',{exact:true}).waitFor();
+ const drafts=page.locator('.pdf-rail .pdf-page-translation-image');
+ await page.getByText(/已取得全冊 3 頁.*仍須核對/).waitFor({timeout:2500});
+ assert.equal(await drafts.count(),3,'All translated sheets share the original continuous scroll rail');
+ const wholeBridge=page.frameLocator('iframe[title="離線 PDF 翻譯引擎"]');
+ assert.equal(await wholeBridge.locator('html').getAttribute('data-requests'),'312','Only one preview request per page, beginning at the current page');
+ for(const i of [1,2,3]){
+   const draft=drafts.nth(i-1);assert.equal(await draft.locator('..').getAttribute('data-page'),String(i));
+   assert.ok(await draft.evaluate(el=>el.src.startsWith('blob:')));
+ }
+ const first=page.locator('.pdf-paper[data-page="1"] img');
+ await page.locator('.pdf-stage').evaluate(el=>{el.scrollTop=0;});
+ await page.locator('.pdf-viewer[data-translated-page="1"]').waitFor();
+ const firstUrl=await first.getAttribute('src');
+ await page.locator('.pdf-stage').evaluate(el=>{el.scrollTop=el.scrollHeight;});
+ await page.locator('.pdf-viewer[data-translated-page="3"]').waitFor();
+ const beforeSwitch=await page.locator('.pdf-stage').evaluate(el=>el.scrollTop);
+ assert.equal(await wholeBridge.locator('html').getAttribute('data-requests'),'312','Scrolling never asks the worker to translate again');
  await (await pdfTool(page,'button','看原文')).click();
  await page.locator('.pdf-viewer[data-rendered-page="3"] .pdf-paper[data-page="3"] canvas').waitFor();
+ assert.equal(await page.locator('.pdf-stage').evaluate(el=>el.scrollTop),beforeSwitch);
  await (await pdfTool(page,'button','翻成中文')).click();
  await (await pdfTool(page,'button','上一頁')).click();
- await page.locator('.pdf-viewer[data-translated-page="2"] img').waitFor();
+ await page.locator('.pdf-viewer[data-translated-page="2"] .pdf-paper[data-page="2"] img').waitFor();
+ assert.equal(await first.getAttribute('src'),firstUrl);
+ console.log('CONTINUOUS_TRANSLATION '+JSON.stringify({pages:await drafts.count(),requests:await wholeBridge.locator('html').getAttribute('data-requests'),beforeSwitch,reused:true}));
  assert.deepEqual(requests.filter(path=>path.startsWith(translator)).sort(),[translator,translator+'sop-pdf.html'].sort());
- phase='ACK without page result: original remains readable and late right-page result still arrives';
- await (await pdfTool(page,'button','翻譯翻譯')).click();
- await page.getByRole('button',{name:'SOP 檔案庫',exact:true}).click();
- await (await pdfTool(page,'button','看原文')).click();
- await (await pdfTool(page,'button','上一頁')).click();
+ phase='fresh job ACK without page result: original remains readable and late right-page result still arrives';
+ await (await pdfTool(page,'button','關閉這份預覽')).click();
+ if(await page.locator('#preview').isVisible())await page.locator('#minimize').click();
+ await card('pdf').locator('button.open').click();
  await page.locator('.pdf-viewer[data-rendered-page="1"] .pdf-paper[data-page="1"] canvas').waitFor();
  holdTranslationResponse=true;
  await page.clock.install();
@@ -375,7 +397,7 @@ try{
  await previewBridge.locator('html').evaluate(()=>globalThis.sendFixturePreview(3));
  await page.locator('.pdf-viewer[data-rendered-page="1"] .pdf-paper[data-page="1"] canvas').waitFor();
  await previewBridge.locator('html').evaluate(()=>globalThis.sendFixturePreview(1));
- await page.locator('.pdf-viewer[data-translated-page="1"] img').waitFor();
+ await page.locator('.pdf-viewer[data-translated-page="1"] .pdf-paper[data-page="1"] img').waitFor();
  assert.equal(await page.getByRole('button',{name:'重試翻譯'}).isVisible(),false);
  await page.locator('#minimize').click();
  assert.equal(await page.locator('#query').evaluate(el=>el===document.activeElement),false,

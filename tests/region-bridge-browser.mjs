@@ -1,4 +1,5 @@
 import {chromium,devices} from 'playwright';
+import {pdfTool} from './pdf-toolbar-control.mjs';
 
 import assert from 'node:assert/strict';
 import {createReadStream} from 'node:fs';
@@ -76,7 +77,14 @@ try{
  await page.locator('.pdf-viewer[data-rendered-page="1"]').waitFor({timeout:15000});
  await page.getByRole('button',{name:'下一頁',exact:true}).click();
  await page.locator('.pdf-viewer[data-rendered-page="2"]').waitFor({timeout:15000});
- await page.getByRole('button',{name:'框選翻譯',exact:true}).click();
+ const directRegion=page.locator('.reader-region-action');
+ if(mobile){
+  assert.equal(await directRegion.isVisible(),false,'Mobile: turn-page controls must not share a direct row with rectangle translation');
+  assert.equal(await page.locator('iframe[title="離線框選翻譯"]').count(),0,'Turning the page must not start rectangle translation');
+ }else assert.equal(await directRegion.isVisible(),true,'Desktop: preserve direct access to rectangle translation');
+ const regionButton=await pdfTool(page,'button','框選翻譯');
+ if(mobile)assert.equal(await regionButton.evaluate(el=>el.closest('#reader-overflow')!==null),true,'Mobile: intentional action is in the PDF menu');
+ await regionButton.click();
  const frame=page.frameLocator('iframe[title="離線框選翻譯"]'),area=frame.locator('#pdf-compare-stage[data-ready="true"][data-page="2"][data-region="true"]');
  await area.waitFor({timeout:45000});await area.scrollIntoViewIfNeeded();
  assert.equal(await frame.locator('html').evaluate(()=>priorMemoryWasOn),true);
@@ -110,6 +118,7 @@ try{
  await page.locator('.pdf-viewer[data-rendered-page="2"]').waitFor();
  assert.equal(await page.getByRole('spinbutton',{name:'PDF 頁碼'}).inputValue(),'2');
  assert.equal(await page.locator('iframe[title="離線框選翻譯"]').count(),0);
+ assert.equal(await page.evaluate(()=>document.activeElement?.matches(innerWidth<=720?'#reader-overflow summary':'.reader-region-action')),true,'Return focus to the actual visible launcher');
  assert.deepEqual(network,[]);assert.deepEqual(errors,[]);
  console.log(JSON.stringify({profile:mobile?'mobile Chromium touch':'Chrome desktop',page:2,source,translation:zh,oneFileSelection:true,returnedPage:2,fullDocumentTranslationStarted:false,outsideRequests:network.length,persistentWrites:0}));
 }finally{await browser?.close();server.close();}

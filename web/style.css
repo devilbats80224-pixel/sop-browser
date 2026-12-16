@@ -99,8 +99,13 @@
 .pdf-paper{width:var(--paper-width,320px);background:white;box-shadow:0 2px 8px #0009;cursor:default;overflow:hidden;flex:none}
 .pdf-fit-sheets .pdf-paper{width:min(var(--paper-width),calc(var(--fit-height) * var(--sheet-ratio,0.707)))}
 .pdf-stage .pdf-paper canvas{display:block;width:100%;height:100%;max-width:none;max-height:none;margin:0}
-.pdf-stage[data-translation=true]{text-align:center;cursor:zoom-out}
-.pdf-stage[data-translation=true] img{margin:0 auto;cursor:default}
+/* The live draft status must not resize the original page/scroller on a toggle. */
+.pdf-translated-reader{position:relative}
+.pdf-translated-reader>p{position:absolute;z-index:1;inset:auto .5rem .5rem auto;margin:0;max-width:min(27rem,calc(100% - 1rem));padding:.25rem .5rem;background:#303134f2;color:#fff;border-radius:5px;font-size:.75rem;pointer-events:none}
+/* Original and draft share the same page slots and scroll geometry. */
+.pdf-paper{position:relative}
+.pdf-paper .pdf-page-translation-image{display:none}
+.pdf-stage[data-translation=true] .pdf-paper[data-translation-available=true] .pdf-page-translation-image{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;max-width:none;max-height:none;margin:0}
 .document-reader.office-sheet{background:#242424;padding:14px 16px;margin:0;border:0;border-radius:0;cursor:zoom-out;scrollbar-gutter:stable}
 .document-reader .office-content{margin-inline:auto;max-width:920px;min-height:100%;background:white;padding:18px 22px;cursor:auto;overflow-wrap:anywhere}
 .document-reader .grid-box{max-width:100%}
@@ -173,11 +178,10 @@ body[data-reading=true].with-workspace .shell.has-preview .preview{inset:0;borde
 .preview[data-document-kind=pdf] .preview-head{position:relative;z-index:1;flex-wrap:nowrap}
 @media(max-width:720px){
  .preview[data-document-kind=pdf] .preview-head{gap:4px;padding:4px;justify-content:space-between}
- .preview[data-document-kind=pdf] :is(.reader-title,.reader-tools-content .source,.reader-page-translation,#zoom-fit,#reader-workspace-translate,#close){display:none}
+ .preview[data-document-kind=pdf] :is(.reader-title,.reader-tools-content .source,.reader-page-translation,.reader-region-action,#zoom-fit,#reader-workspace-translate,#close){display:none}
  .preview[data-document-kind=pdf] .preview-head :is(.reader-doc-tools,.preview-zoom,#minimize,.reader-overflow){order:0;flex:none}
  .preview[data-document-kind=pdf] .preview-head :is(.reader-tools-content,.pdf-page-bar,.preview-zoom){gap:3px;flex-wrap:nowrap}
  .preview[data-document-kind=pdf] .preview-head :is(button,input,.reader-overflow>summary){min-height:34px;padding:2px 4px}
- .preview[data-document-kind=pdf] .preview-head .reader-region-action{font-size:12px;white-space:nowrap}
  .preview[data-document-kind=pdf] .preview-head .pdf-page-bar input{width:2.7em}
  .preview[data-document-kind=pdf] .preview-head .zoom-value{gap:2px}
  .preview[data-document-kind=pdf] .preview-head .zoom-value input{width:3.1em}
