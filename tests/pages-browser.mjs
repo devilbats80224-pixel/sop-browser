@@ -199,14 +199,19 @@ try{
      preview:panel.getBoundingClientRect().width
    }));
    assert.ok(panelWidth.preview>=panelWidth.viewport*.88,'Opening any format should use the large workspace preview: '+JSON.stringify(panelWidth));
+   if(!expected){
+     await page.locator('.pdf-viewer[data-rendered-page="1"]').waitFor();
+     const reading=await page.locator('.pdf-stage').evaluate(el=>({pane:el.clientHeight,screen:innerHeight}));
+     assert.ok(reading.pane>=reading.screen*.79,'PDF view should fill almost the whole screen: '+JSON.stringify(reading));
+     console.log('COMPACT_READER_GEOMETRY '+JSON.stringify(reading));
+   }
    if(mobile){
      const layout=await page.evaluate(()=>{
        const library=document.querySelector('#library').getBoundingClientRect();
        const dock=document.querySelector('#dock').getBoundingClientRect();
        return {libraryBottom:library.bottom,dockTop:dock.top,dockHeight:dock.height};
      });
-     assert.ok(layout.dockHeight>0 && layout.libraryBottom<=layout.dockTop+1,
-       'Expected the dock below the mobile library, not covering document hit targets: '+JSON.stringify(layout));
+     assert.equal(layout.dockHeight,0,'The dock should not steal vertical space while reading');
    }
    if(expected){
      const content=page.getByText(expected,{exact:ext!=='txt'});

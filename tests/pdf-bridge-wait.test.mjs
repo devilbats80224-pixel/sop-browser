@@ -11,7 +11,7 @@ const program=readFileSync(new URL('../web/mobile-pdf.mjs',import.meta.url),'utf
 async function harness(){
  const widgets=[],channels=[],cbs=new Map();let clock=0,id=0;
  function element(tag){
-  const o={tag,dataset:{},events:{},hidden:false,clientWidth:360,clientHeight:640,style:{setProperty(){}},offsetTop:0,classList:{toggle(){}},append(){},setAttribute(){},
+  const o={tag,dataset:{},events:{},hidden:false,clientWidth:360,clientHeight:640,style:{setProperty(){}},offsetTop:0,classList:{toggle(){}},append(){},prepend(){},setAttribute(k,v){this[k]=v;},
    addEventListener(type,cb){this.events[type]=cb;},remove(){this.removed=true;},
    contentWindow:{postMessage(packet){o.open=packet;}}};widgets.push(o);return o;
  }
@@ -34,7 +34,7 @@ async function harness(){
  const panel=element('panel');
  const mount=vm.runInNewContext(program,context);
  await mount(panel,{file:new Blob(['%PDF-']),translate:{href:'https://test.invalid/sop-pdf.html',origin:'https://test.invalid'}});
- const find=(tag,label)=>widgets.find(w=>w.tag===tag&&(!label||w.textContent===label));
+ const find=(tag,label)=>widgets.find(w=>w.tag===tag&&(!label||(w.textContent===label||w['aria-label']===label)));
  const png=page=>({data:{type:'sop:preview:v1',page,blob:new Blob(['mock'],{type:'image/png'})}});
  const handshake=()=>{const frame=widgets.filter(w=>w.tag==='iframe').at(-1);const port=channels.at(-1);frame.events.load();
   port.onmessage({data:{type:'sop:ready:v1',nonce:frame.open.nonce}});return {frame,port};};

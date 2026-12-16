@@ -2,15 +2,16 @@ import {getDocument, GlobalWorkerOptions} from './pdf.min.mjs';
 
 GlobalWorkerOptions.workerSrc=new URL('./pdf.worker.min.mjs',import.meta.url).href;
 
-export async function mountPdf(panel,{file,url,translate,minimize}){
+export async function mountPdf(panel,{file,url,translate,minimize,tools}){
  const root=document.createElement('section');root.className='pdf-viewer';panel.append(root);
- const bar=document.createElement('div');bar.className='pdf-page-bar';root.append(bar);
+ const bar=document.createElement('div');bar.className='pdf-page-bar';(tools||root).prepend(bar);
  const button=(label)=>{const el=document.createElement('button');el.type='button';el.textContent=label;el.disabled=true;bar.append(el);return el;};
- const prev=button('上一頁');
+ const navButton=(label,icon)=>{const b=button(label);b.setAttribute('aria-label',label);b.title=label;b.textContent=icon;return b;};
+ const prev=navButton('上一頁','‹');
  const number=document.createElement('input');number.type='number';number.min='1';number.step='1';
  number.setAttribute('aria-label','PDF 頁碼');number.disabled=true;bar.append(number);
  const total=document.createElement('span');bar.append(total);
- const next=button('下一頁');
+ const next=navButton('下一頁','›');
  const status=document.createElement('p');status.role='status';status.textContent='正在讀取 PDF…';root.append(status);
  const stage=document.createElement('div');stage.className='pdf-stage';stage.tabIndex=0;stage.setAttribute('role','region');stage.setAttribute('aria-label','PDF 頁面');root.append(stage);
  const rail=document.createElement('div');rail.className='pdf-rail';stage.append(rail);
@@ -239,7 +240,7 @@ export async function mountPdf(panel,{file,url,translate,minimize}){
    const paper=slots[current-1],oldWidth=paper.clientWidth;
    const offset=stage.scrollTop-paper.offsetTop;
    const max=Math.max(100,stage.clientWidth-32);
-   const width=Math.floor((fit?max:Math.min(max,820))*zoom/100);
+   const width=Math.floor((fit?max:Math.min(max,960))*zoom/100);
    rail.style.setProperty('--paper-width',width+'px');
    rail.style.setProperty('--fit-height',Math.floor(Math.max(30,stage.clientHeight-28)*zoom/100)+'px');
    rail.classList.toggle('pdf-fit-sheets',fit);

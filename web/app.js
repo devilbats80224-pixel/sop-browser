@@ -26,6 +26,8 @@ if(staticPages&&workspace){
  };
  $('workspace-sop').onclick=()=>setWorkspace('sop');
  $('workspace-translate').onclick=()=>setWorkspace('translation');
+ $('reader-workspace-translate').hidden=false;
+ $('reader-workspace-translate').onclick=()=>setWorkspace('translation');
 }
 
 const state={docs:[],byId:new Map(),open:new Map(),localFiles:new Map(),localHints:new Map(),stamps:new Map(),folders:[],selectedFolder:"",expanded:new Set(),collapsedGroups:new Set(),root:null,chosen:null,picked:false,active:null,mode:'all',kind:''};
@@ -271,11 +273,10 @@ function notice(block,label){block.append(make('p','notice',label));}
 function safeHttps(u){try{const x=new URL(u);return x.protocol==='https:'&&!x.username&&!x.password;}catch{return false;}}
 async function makePanel(entry,panel){
  const id=encodeURIComponent(entry.id);
- const actions=make('div','preview-meta');actions.append(make('span','folder',entry.path));
+ const actions=panel.previewTools;
  for(const u of (entry.sources||[]).slice(0,1).filter(safeHttps)){
   const a=make('a','source','公開來源 ↗');a.href=u;a.target='_blank';a.rel='noreferrer noopener';actions.append(a);
  }
- panel.append(actions);
  if(entry.preview&&entry.preview!=='ready'){
   const reason={'text-limit':'純文字預覽上限為 2 MiB。請在原電腦開啟。','size-limit':'超過網頁預覽大小上限（128 MiB）。請在原電腦開啟。',empty:'檔案是空的，沒有內容可預覽。'}[entry.preview];
   notice(panel,reason||'此格式目前不能在網頁內預覽，須在原電腦開啟。');
@@ -294,7 +295,7 @@ async function makePanel(entry,panel){
   const canTranslate=staticPages&&!!file;
   try{
    const {mountPdf}=await import(new URL('./mobile-pdf.mjs',scriptBase));
-   if(panel.isConnected)await mountPdf(panel,{file,url,minimize:minimizePreview,translate:canTranslate?new URL('../offline-manual-translator/sop-pdf.html',scriptBase):null});
+   if(panel.isConnected)await mountPdf(panel,{file,url,tools:actions,minimize:minimizePreview,translate:canTranslate?new URL('../offline-manual-translator/sop-pdf.html',scriptBase):null});
   }catch{if(panel.isConnected)notice(panel,'PDF 預覽元件無法載入。請重新整理後再試。');}
   return;
  }
@@ -369,7 +370,7 @@ async function makePanel(entry,panel){
 function openDoc(entry){
  const id=entry.id;
  if(!state.open.has(id)){
-  const panel=make('section','document-panel');panel.dataset.doc=id;panel.hidden=true;$('frames').append(panel);
+  const panel=make('section','document-panel');panel.dataset.doc=id;panel.hidden=true;panel.previewTools=make('div','reader-tools-content');$('frames').append(panel);
   state.open.set(id,{entry,panel,zoom:100});makePanel(entry,panel).catch(e=>notice(panel,e.message));
  }
  state.active=id;save('recent',[id,...read('recent').filter(x=>x!==id)].slice(0,50));syncPreview();
@@ -382,8 +383,10 @@ function syncPreview(){
  $('library').inert=!!item;
  const sidebar=document.querySelector('.sidebar');if(sidebar)sidebar.inert=!!item;
  preview.dataset.activeDocument=item?state.active:'';
-
- if(item){$('preview-title').textContent=item.entry.name;paintPreviewZoom(item);}
+ document.body.dataset.reading=String(!!item);
+ const tools=$('preview-doc-tools'),docTools=item?.panel.previewTools;
+ if(tools.firstChild!==docTools)tools.replaceChildren(...(docTools?[docTools]:[]));
+ if(item){$('preview-title').textContent=item.entry.name;$('preview-title').title=item.entry.path;paintPreviewZoom(item);}
  $('items').querySelectorAll('.card').forEach(n=>n.classList.toggle('viewing',n.dataset.card===state.active));
  for(const [id,doc] of state.open)doc.panel.hidden=id!==state.active;
  const dock=$('dock');dock.hidden=!state.open.size;$('dock-count').textContent=state.open.size;const tabs=$('tabs');tabs.replaceChildren();
