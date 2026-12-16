@@ -5,10 +5,13 @@ import {tmpdir} from 'node:os';
 import {resolve,join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {once} from 'node:events';
-import {chromium,webkit,devices} from 'playwright';
+import {chromium,webkit,devices,_android} from 'playwright';
 
 const prefix='/sop-browser/';
-const mobile=process.argv.includes('--webkit');
+const ios=process.argv.includes('--webkit');
+const avd=process.argv.includes('--android-avd');
+const android=avd||process.argv.includes('--android-profile');
+const mobile=ios||android;
 const output=resolve(process.argv.slice(2).find(x=>!x.startsWith('--'))||'pages-output');
 const tmp=await mkdtemp(join(tmpdir(),'sop-pages-'));
 const folder=join(tmp,'測試資料夾');
@@ -34,7 +37,7 @@ const childFixtures=new Map([
   });
  </script>`]
 ]);
-let server,browser,phase='load built Pages files';
+let server,browser,context,device,reverse,phase='load built Pages files';
 try{
  const gen=spawnSync(process.env.PYTHON||'python3',['tests/make_demo.py',join(folder,'設備商','機型','腔室')],{encoding:'utf8'});
  assert.equal(gen.status,0,gen.stderr);
@@ -58,8 +61,26 @@ try{
  });
  server.listen(0,'127.0.0.1');await once(server,'listening');
  const address='http://127.0.0.1:'+server.address().port;
- browser=await (mobile?webkit:chromium).launch(!mobile&&process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{});
- const context=await browser.newContext(mobile?devices['iPhone 13']:{viewport:{width:1440,height:900}});
+ if(avd){
+   phase='Android Emulator ADB and system Chrome';
+   const candidates=(await _android.devices()).filter(d=>d.serial().startsWith('emulator-'));
+   assert.equal(candidates.length,1,'Expected one disposable Android Emulator; physical devices are not eligible');
+   device=candidates[0];
+   const adb=(...args)=>spawnSync('adb',['-s',device.serial(),...args],{encoding:'utf8'});
+   const port='tcp:'+server.address().port;
+   const bind=adb('reverse',port,port);
+   assert.equal(bind.status,0,bind.stderr);
+   reverse={adb,port};
+   const chrome=adb('shell','dumpsys','package','com.android.chrome').stdout;
+   const version=chrome.match(/versionName=(\d+[^\s]*)/u)?.[1];
+   assert.ok(Number(version?.split('.')[0])>=105,'Expected actual Chrome for Android 105 or newer in the AVD; no desktop fallback');
+   console.log('Android system='+adb('shell','getprop','ro.build.version.sdk').stdout.trim()+' Chrome='+version);
+   device.setDefaultTimeout(30000);
+   context=await device.launchBrowser({serviceWorkers:'block',args:['--no-first-run','--no-default-browser-check','--disable-fre']});
+ }else{
+   browser=await (ios?webkit:chromium).launch(!ios&&process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{});
+   context=await browser.newContext({... (ios?devices['iPhone 13']:android?devices['Pixel 7']:{viewport:{width:1440,height:900}}),serviceWorkers:'block'});
+ }
  await context.addInitScript(()=>Object.defineProperty(window,'showDirectoryPicker',{value:undefined,configurable:true}));
  await context.route(/^https?:/,route=>{
    const req=route.request();const url=new URL(req.url());
@@ -77,14 +98,17 @@ try{
  const baseline=requests.slice();
  phase='choose a real directory through Chrome file input';
  if(mobile){
-   phase='iPhone WebKit: folder picker guidance, cancel and explicit multi-file fallback';
-   await page.getByText(/進入資料夾.*打開/).waitFor();
+   phase='Mobile file picker cancel and explicit multi-file fallback';
+   if(ios)await page.getByText(/進入資料夾.*打開/).waitFor();
+   if(android)assert.match(await page.evaluate(()=>navigator.userAgent),/Android/u);
    await page.locator('#folder-files').dispatchEvent('cancel');
    assert.match(await page.locator('#picker-status').textContent(),/沒有選取/);
    const [picker]=await Promise.all([page.waitForEvent('filechooser'),page.locator('#pick-files').click()]);
    assert.equal(await picker.element().getAttribute('id'),'single-files');
    await page.evaluate(()=>{const status=document.querySelector('#picker-status');window.scanMessages=[];new MutationObserver(()=>window.scanMessages.push(status.textContent)).observe(status,{childList:true});});
-   await picker.setFiles(['demo-sop.pdf','demo-sop.docx','demo-sop.pptx','demo-sop.xlsx','utf8-sop.txt','utf16-sop.md','oversize.txt','unsupported.rtf'].map(name=>join(fixture,name)));
+   const names=['demo-sop.pdf','demo-sop.docx','demo-sop.pptx','demo-sop.xlsx','utf8-sop.txt','utf16-sop.md','oversize.txt','unsupported.rtf'];
+   // Files live on the CI host, not in Android's filesystem.
+   await picker.setFiles(avd?await Promise.all(names.map(async name=>({name,mimeType:'application/octet-stream',buffer:await readFile(join(fixture,name))}))):names.map(name=>join(fixture,name)));
  }else{
  const [picker]=await Promise.all([page.waitForEvent('filechooser'),page.locator('#pick-folder').click()]);
  assert.equal(await picker.element().getAttribute('id'),'folder-files');
@@ -172,12 +196,24 @@ try{
  assert.deepEqual(browserErrors,[]);
  assert.deepEqual(unexpected,[]);
 
- console.log('PASS: exact Pages artifact under /sop-browser/, '+(mobile?'iPhone WebKit simulation: guidance, cancel, multiple files and scan feedback':'Chrome directory input and folder tree')+', six retained previews, strict text and opt-in Big5, no HTTP file/API traffic.');
+ console.log('PASS: exact Pages artifact under /sop-browser/, '+(avd?'Android system Chrome on AVD (synthetic picker, bridge fixture)':android?'Desktop Chromium Pixel profile (not Android OS)':ios?'iPhone WebKit simulation: guidance, cancel, multiple files and scan feedback':'Chrome directory input and folder tree')+', six retained previews, strict text and opt-in Big5, no HTTP file/API traffic.');
 }catch(error){
  console.error('Failed step / case: '+phase+'; expected the behavior in the assertion, actual: '+error.message);
  throw error;
 }finally{
- if(browser)await browser.close();
- if(server?.listening)await new Promise(resolve=>server.close(resolve));
- await rm(tmp,{recursive:true,force:true});
+ try{
+   if(browser)await browser.close();
+   if(device)try{await context?.close();}finally{await device.close();}
+ }finally{
+   if(reverse)reverse.adb('reverse','--remove',reverse.port);
+   if(server?.listening){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+   await rm(tmp,{recursive:true,force:true});
+ }
+}
+
+// Existing packaged-Pages CI also exercises a fresh mobile Chromium context.
+// This is explicitly not the Android OS job.
+if(process.env.GITHUB_ACTIONS==='true'&&!mobile){
+ const pixel=spawnSync(process.execPath,[process.argv[1],output,'--android-profile'],{stdio:'inherit'});
+ assert.equal(pixel.status,0,'Packaged Pages Pixel-profile phase failed');
 }
