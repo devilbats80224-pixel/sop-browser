@@ -225,10 +225,15 @@ try{
        const outer=head.getBoundingClientRect(),body=document.querySelector('.document-panel:not([hidden]) .document-reader').getBoundingClientRect();
        const controls=[...head.querySelectorAll('button,input,a,summary')].filter(x=>!x.closest('.office-overflow-actions')).map(x=>x.getBoundingClientRect()).filter(x=>x.width&&x.height);
        const centers=controls.map(x=>x.y+x.height/2);
-       return {top:outer.top,height:outer.height,bodyTop:body.top,bodyWidth:body.width,viewport:document.documentElement.clientWidth,
+       const root=document.documentElement;
+       return {top:outer.top,height:outer.height,bodyTop:body.top,bodyWidth:body.width,toolbarWidth:outer.width,bodyLeft:body.left,toolbarLeft:outer.left,
+        viewport:root.clientWidth,scrollWidth:root.scrollWidth,
         allInside:controls.every(x=>x.x>=outer.x&&x.right<=outer.right+1),range:Math.max(...centers)-Math.min(...centers)};
      });
-     assert.ok(geometry.top===0&&geometry.height<=45&&Math.abs(geometry.bodyTop-geometry.height)<1&&geometry.bodyWidth===geometry.viewport&&geometry.allInside&&geometry.range<=5,
+     // Compare DOMRect edges in fractional CSS pixels; clientWidth and scrollWidth are both integers on Android.
+     assert.ok(geometry.top===0&&geometry.height<=45&&Math.abs(geometry.bodyTop-geometry.height)<1
+       &&Math.abs(geometry.bodyWidth-geometry.toolbarWidth)<0.01&&Math.abs(geometry.bodyLeft-geometry.toolbarLeft)<0.01
+       &&geometry.scrollWidth===geometry.viewport&&geometry.allInside&&geometry.range<=5,
        ext+' uses a single toolbar above full-width document content: '+JSON.stringify(geometry));
      assert.equal(await page.locator('#zoom-value').inputValue(),'100',ext+' default scale');
      assert.equal(await page.getByRole('button',{name:'框選翻譯',exact:true}).count(),0,'Region translation remains PDF-only');
