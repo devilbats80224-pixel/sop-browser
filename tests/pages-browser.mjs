@@ -277,11 +277,12 @@ try{
      const toolbar=await page.locator('.preview-head').evaluate(head=>{
        const h=head.getBoundingClientRect(),stage=document.querySelector('.document-panel:not([hidden]) .pdf-stage').getBoundingClientRect();
        const controls=[...head.querySelectorAll('button,input,a,summary')].map(x=>x.getBoundingClientRect()).filter(x=>x.width&&x.height);
-       return {height:h.height,start:h.top,stageTop:stage.top,stageWidth:stage.width,viewport:document.documentElement.clientWidth,
+       const root=document.documentElement;
+       return {height:h.height,start:h.top,stageTop:stage.top,stageWidth:stage.width,toolbarWidth:h.width,stageLeft:stage.left,toolbarLeft:h.left,viewport:root.clientWidth,scrollWidth:root.scrollWidth,
         allInside:controls.every(x=>x.left>=h.left&&x.right<=h.right+1&&x.top>=h.top&&x.bottom<=h.bottom+1),
         centerRange:Math.max(...controls.map(x=>x.top+x.height/2))-Math.min(...controls.map(x=>x.top+x.height/2))};
      });
-     assert.ok(toolbar.height<=45&&toolbar.start===0&&toolbar.stageTop>=toolbar.height&&toolbar.stageWidth===toolbar.viewport&&toolbar.allInside&&toolbar.centerRange<=5,
+     assert.ok(toolbar.height<=45&&toolbar.start===0&&toolbar.stageTop>=toolbar.height&&Math.abs(toolbar.stageWidth-toolbar.toolbarWidth)<0.01&&Math.abs(toolbar.stageLeft-toolbar.toolbarLeft)<0.01&&toolbar.scrollWidth===toolbar.viewport&&toolbar.allInside&&toolbar.centerRange<=5,
        'Original PDF page and direct tools must fit under a single toolbar row: '+JSON.stringify(toolbar));
      assert.ok(await page.getByRole('button',{name:'框選翻譯',exact:true}).isVisible(),'The selected PDF has a visible region action, not only a menu entry');
      const rendered=await first.evaluate(canvas=>canvas.toDataURL());
