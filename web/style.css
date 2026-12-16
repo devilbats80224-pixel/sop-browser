@@ -22,11 +22,11 @@
 .folder-btn{min-width:0;gap:6px;font-size:13px}.folder-name{flex:1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.folder-btn small{color:#b7cbd8}
 .filters{grid-template-columns:minmax(0,1fr)}.filters label{max-width:410px}
 
-.pdf-page-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}.pdf-page-bar button{min-height:38px}.pdf-page-bar input{width:4em;min-height:36px}.pdf-viewer canvas{max-width:100%;height:auto;width:100%}
+.pdf-page-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}.pdf-page-bar button{min-height:38px}.pdf-page-bar input{width:4em;min-height:36px}
 .literal-text{white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;margin:0;padding:12px;line-height:1.55}
 
 
-.pdf-viewer img{width:100%;height:auto;max-width:100%}
+
 
 .with-workspace{--workspace-top:54px}
 .workspace-bar{position:sticky;top:0;z-index:7;display:flex;gap:16px;align-items:center;background:#0d263b;color:#fff;padding:6px 14px;height:var(--workspace-top)}
@@ -53,3 +53,42 @@
  .translation-workspace{flex:1;min-height:0}
  .translation-app{height:100%}
 }
+
+/* A page fits the available width AND height. Enlarged reading scrolls here,
+   not under the fixed controls or through the other panes of the file library. */
+.pdf-viewer{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;overflow:hidden}
+.pdf-viewer>p{flex:none;margin:.3rem .6rem .55rem}
+.pdf-page-bar{flex:none;padding:.4rem .5rem}
+.pdf-stage{flex:1;min-height:0;min-width:0;overflow:auto;background:#e5ebf2;display:grid;grid-template-rows:minmax(0,1fr);place-items:start center;overscroll-behavior:contain}
+.pdf-stage canvas,.pdf-stage img{display:block;width:auto;height:auto;max-width:100%;max-height:100%;background:#fff;object-fit:contain}
+.pdf-custom-zoom .pdf-stage{display:block}
+.pdf-custom-zoom .pdf-stage canvas,.pdf-custom-zoom .pdf-stage img{max-width:none;max-height:none;margin-inline:auto}
+.office-content{zoom:var(--preview-zoom,1)}
+.preview-head{flex-wrap:wrap}
+.preview-zoom{display:flex;align-items:center;gap:5px;flex:none}
+.zoom-value{white-space:nowrap;display:flex;align-items:center;gap:4px}
+.zoom-value input{width:4.5em;min-height:34px;border-radius:7px;border:1px solid #cdd9e8;text-align:center}
+@media(max-width:650px){.preview-zoom{order:3;flex-basis:100%}}
+
+
+/* All supported formats share the same roomy overlay, while the workspace
+   switcher and open-document dock stay reachable outside the preview. */
+.shell,.shell.has-preview{position:relative}
+.shell.has-preview{grid-template-columns:235px minmax(0,1fr)}
+.preview-backdrop{position:absolute;inset:0;z-index:2;background:#14223880;cursor:zoom-out}
+.shell.has-preview .preview,.with-workspace .shell.has-preview .preview{
+ position:absolute;inset:clamp(10px,1.5vmin,22px);z-index:3;width:auto;min-height:0;
+ border:1px solid #cdd8e4;border-radius:12px;box-shadow:0 14px 48px #0d19245c;
+}
+@media(max-width:1050px){.shell.has-preview{grid-template-columns:176px minmax(0,1fr)}}
+@media(max-width:650px){.shell.has-preview{grid-template-columns:minmax(0,1fr)}}
+
+.scope-path{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:4px 0 11px;color:var(--muted);font-size:13px}
+.scope-up{background:transparent;border:0;color:#075d56;padding:3px 1px;text-decoration:underline}
+.scope-current{font-weight:700;color:var(--ink);overflow-wrap:anywhere}.scope-divider{opacity:.75}
+.file-group{margin:0 0 12px;min-width:0;border:1px solid #d8e3ed;border-radius:10px;background:#f6fafc}
+.file-group-title{padding:10px 13px;font-weight:750;cursor:pointer;overflow-wrap:anywhere;color:#194554}
+.file-group-title small{margin-inline-start:8px;font-weight:500;color:var(--muted)}
+.file-group-items{min-width:0;padding:0 10px 6px}
+.file-group-items>.file-group{margin-bottom:8px;background:#fff}
+@media(max-width:650px){.file-group-items{padding-inline:5px}.file-group-title{padding-inline:8px}}

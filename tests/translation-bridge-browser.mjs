@@ -21,7 +21,7 @@ let browser;
 try{
  const verifySynthetic=process.env.SOP_REAL_RECEIVER_SMOKE==='1';
  const ios=profile==='webkit';browser=await (ios?webkit:chromium).launch(ios?{}:{executablePath:process.env.CHROME_PATH});
- const c=await browser.newContext(ios?devices['iPhone 13']:profile==='android'?devices['Pixel 7']:{viewport:{width:1250,height:850}});
+ const c=await browser.newContext(ios?devices['iPhone 13']:profile==='android'?devices['Pixel 7']:{viewport:{width:1250,height:650}});
  const outside=[];await c.route(/^https?:/u,r=>r.request().url().startsWith(base+'/')&&r.request().method()==='GET'?r.continue():(outside.push(r.request().method()),r.abort()));
  const p=await c.newPage();const errors=[];p.on('pageerror',e=>errors.push(String(e)));p.on('crash',()=>console.error('Browser renderer crashed'));
  await p.goto(base+'/sop-browser/index.html');
@@ -35,10 +35,17 @@ try{
  await p.locator('.pdf-viewer[data-translated-page="2"] img').waitFor({timeout:140000});
  const rendered=await p.locator('.pdf-viewer').evaluate(async el=>{
   const a=el.querySelector('canvas'),b=el.querySelector('img');
-  await b.decode();const w=120,h=150, sample=src=>{const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(src,0,0,w,h);return cv.toDataURL();};
-  return {sourceWidth:a.width,zhWidth:b.naturalWidth,page:el.dataset.renderedPage,translationPage:el.dataset.translatedPage,changedPixels:sample(a)!==sample(b)};
+  await b.decode();
+  const panel=el.closest('#preview').getBoundingClientRect(), stage=el.querySelector('.pdf-stage').getBoundingClientRect();
+  const fits=src=>{const r=src.getBoundingClientRect();return r.height>100&&r.bottom<=Math.min(panel.bottom,stage.bottom)+1&&r.right<=stage.right+1;};
+  const translatedFits=fits(b);
+  b.hidden=true;a.hidden=false;const originalFits=fits(a);a.hidden=true;b.hidden=false;
+  const w=120,h=150, sample=src=>{const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(src,0,0,w,h);return cv.toDataURL();};
+  return {sourceWidth:a.width,zhWidth:b.naturalWidth,page:el.dataset.renderedPage,translationPage:el.dataset.translatedPage,originalFits,translatedFits,changedPixels:sample(a)!==sample(b)};
  });
  assert.equal(rendered.page,'2');assert.equal(rendered.translationPage,'2');assert.ok(rendered.sourceWidth>200&&rendered.zhWidth>200);assert.equal(rendered.changedPixels,true);
+ assert.equal(rendered.originalFits,true,'original PDF page must fit the visible panel');
+ assert.equal(rendered.translatedFits,true,'Chinese preview must fit the visible panel');
  const p2ReadyMs=Math.round(performance.now()-start);
  if(verifySynthetic){
   const bridge=p.frameLocator('iframe[title="離線 PDF 翻譯引擎"]');
