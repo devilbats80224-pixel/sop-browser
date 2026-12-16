@@ -31,7 +31,8 @@ def office(out, parts, main, extra=()):
 
 def docx(out):
     rows = ''.join(f'<w:p><w:r><w:t>{s}</w:t></w:r></w:p>' for s in
-                   ('設備保養 SOP', '步驟一：確認腔室已冷卻。', '步驟二：使用無塵布擦拭。'))
+                   ('設備保養 SOP', '步驟一：確認腔室已冷卻。', '步驟二：使用無塵布擦拭。',
+                    *(f'作業紀錄第 {i} 項' for i in range(1, 33)), '文件末尾：復歸點檢已完成。'))
     office(out, {'word/document.xml':
                  f'<w:document xmlns:w="{PART}wordprocessingml/2006/main"><w:body>{rows}'
                  '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr></w:body></w:document>'},
@@ -47,32 +48,39 @@ def pptx(out):
              '<a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>腔室保養：確認安全狀態</a:t></a:r></a:p>'
              '</p:txBody></p:sp></p:spTree></p:cSld></p:slide>')
     slide = slide.replace('<p:slide>', f'<p:slide xmlns:p="{PML}" xmlns:a="{DRAW}">', 1)
+    titles = ['腔室保養：確認安全狀態', '拆卸前的準備', '第三張：復歸前確認']
+    slide_refs = ''.join(f'<p:sldId id="{255+i}" r:id="rId{i}"/>' for i in range(1, 4))
+    slides = {f'ppt/slides/slide{i}.xml': slide.replace(titles[0], title) for i, title in enumerate(titles, 1)}
     office(out, {
         'ppt/presentation.xml': f'<p:presentation xmlns:p="{PML}" xmlns:r="{REL}">'
-        '<p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst>'
+        f'<p:sldIdLst>{slide_refs}</p:sldIdLst>'
         '<p:sldSz cx="9144000" cy="5143500"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>',
-        'ppt/_rels/presentation.xml.rels': relationships([('slide', 'slides/slide1.xml')]),
-        'ppt/slides/slide1.xml': slide,
+        'ppt/_rels/presentation.xml.rels': relationships([('slide', f'slides/slide{i}.xml') for i in range(1, 4)]),
+        **slides,
     }, ('ppt/presentation.xml', 'presentationml.presentation.main'),
-        (('ppt/slides/slide1.xml', 'presentationml.slide'),))
+        tuple((name, 'presentationml.slide') for name in slides))
 
 
 def xlsx(out):
     ns = PART + 'spreadsheetml/2006/main'
     office(out, {
         'xl/workbook.xml': f'<workbook xmlns="{ns}" xmlns:r="{REL}"><sheets>'
-        '<sheet name="點檢表" sheetId="1" r:id="rId1"/></sheets></workbook>',
-        'xl/_rels/workbook.xml.rels': relationships([('worksheet', 'worksheets/sheet1.xml')]),
+        '<sheet name="點檢表" sheetId="1" r:id="rId1"/><sheet name="換件記錄" sheetId="2" r:id="rId2"/></sheets></workbook>',
+        'xl/_rels/workbook.xml.rels': relationships([('worksheet', f'worksheets/sheet{i}.xml') for i in (1, 2)]),
         'xl/worksheets/sheet1.xml': f'<worksheet xmlns="{ns}"><dimension ref="A1:B2"/>'
         '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>點檢項目</t></is></c>'
         '<c r="B1" t="inlineStr"><is><t>合格數量</t></is></c></row>'
         '<row r="2"><c r="A2" t="inlineStr"><is><t>腔室清潔</t></is></c>'
         '<c r="B2"><v>3</v></c></row></sheetData></worksheet>',
+        'xl/worksheets/sheet2.xml': f'<worksheet xmlns="{ns}"><dimension ref="A1:B36"/>'
+        '<sheetData>' + ''.join(
+            f'<row r="{i}"><c r="A{i}" t="inlineStr"><is><t>換件記錄第 {i} 筆</t></is></c><c r="B{i}"><v>{i}</v></c></row>'
+            for i in range(1, 37)) + '</sheetData></worksheet>',
     }, ('xl/workbook.xml', 'spreadsheetml.sheet.main'),
-        (('xl/worksheets/sheet1.xml', 'spreadsheetml.worksheet'),))
+        tuple((f'xl/worksheets/sheet{i}.xml', 'spreadsheetml.worksheet') for i in (1, 2)))
 
 
-def pdf(out, pages=3, bridge=False):
+def pdf(out, pages=3, bridge=False, mixed=False):
     content = b'BT /F1 20 Tf 42 780 Td (Chamber Maintenance SOP) Tj 0 -30 Td (1. Verify the chamber has cooled.) Tj ET\n'
     items = [
         b'<< /Type /Catalog /Pages 2 0 R >>',
@@ -89,6 +97,11 @@ def pdf(out, pages=3, bridge=False):
         ids.append(page_id)
         items += [items[2].replace(b'/Contents 5 0 R',f'/Contents {page_id+1} 0 R'.encode()),
                   f'<< /Length {len(content)} >>\nstream\n'.encode() + content + b'endstream']
+    if mixed:
+        for n in ids[::2]:
+            items[n-1] = items[n-1].replace(b'595 842', b'842 595')
+            detail = b'BT /F1 6 Tf 42 530 Td (Detail A: inspect the small type.) Tj ET\n'
+            items[n] = f'<< /Length {len(detail)} >>\nstream\n'.encode() + detail + b'endstream'
     items[1] = ('<< /Type /Pages /Kids ['+' '.join(f'{i} 0 R' for i in ids)+f'] /Count {pages} >>').encode()
     data = bytearray(b'%PDF-1.4\n')
     offsets = []
