@@ -61,8 +61,15 @@
 .pdf-page-bar{flex:none;padding:.4rem .5rem}
 .pdf-stage{flex:1;min-height:0;min-width:0;overflow:auto;background:#e5ebf2;display:grid;grid-template-rows:minmax(0,1fr);place-items:start center;overscroll-behavior:contain}
 .pdf-stage canvas,.pdf-stage img{display:block;width:auto;height:auto;max-width:100%;max-height:100%;background:#fff;object-fit:contain}
-.pdf-viewer[data-fit="width"] .pdf-stage{display:block}
-.pdf-viewer[data-fit="width"] .pdf-stage canvas,.pdf-viewer[data-fit="width"] .pdf-stage img{width:100%;max-height:none}
+.pdf-custom-zoom .pdf-stage{display:block}
+.pdf-custom-zoom .pdf-stage canvas,.pdf-custom-zoom .pdf-stage img{max-width:none;max-height:none;margin-inline:auto}
+.office-content{zoom:var(--preview-zoom,1)}
+.preview-head{flex-wrap:wrap}
+.preview-zoom{display:flex;align-items:center;gap:5px;flex:none}
+.zoom-value{white-space:nowrap;display:flex;align-items:center;gap:4px}
+.zoom-value input{width:4.5em;min-height:34px;border-radius:7px;border:1px solid #cdd9e8;text-align:center}
+@media(max-width:650px){.preview-zoom{order:3;flex-basis:100%}}
+
 
 /* All supported formats share the same roomy overlay, while the workspace
    switcher and open-document dock stay reachable outside the preview. */

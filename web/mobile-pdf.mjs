@@ -13,15 +13,22 @@ export async function mountPdf(panel,{file,url,translate}){
  const next=button('下一頁');
  const status=document.createElement('p');status.role='status';status.textContent='正在讀取 PDF…';root.append(status);
  const stage=document.createElement('div');stage.className='pdf-stage';stage.tabIndex=0;stage.setAttribute('role','region');stage.setAttribute('aria-label','PDF 頁面');root.append(stage);
- root.dataset.fit='page';
- const fit=button('放大閱讀');
- fit.onclick=()=>{
-  const enlarged=root.dataset.fit==='width';
-  root.dataset.fit=enlarged?'page':'width';fit.textContent=enlarged?'放大閱讀':'適合整頁';
-  stage.scrollTop=0;stage.scrollLeft=0;
- };
  const canvas=document.createElement('canvas');stage.append(canvas);
  const zh=document.createElement('img');zh.hidden=true;zh.alt='同頁繁體中文翻譯預覽';if(translate)stage.append(zh);
+ let zoom=panel.previewZoom??100;
+ function sizePage(){
+  root.dataset.zoom=String(zoom);
+  root.classList.toggle('pdf-custom-zoom',zoom!==100);
+  for(const [item,w,h] of [[canvas,canvas.width,canvas.height],[zh,zh.naturalWidth,zh.naturalHeight]]){
+    if(!w||!h||!stage.clientWidth||!stage.clientHeight||zoom===100){item.style.width='';continue;}
+    const fitWidth=Math.min(stage.clientWidth,stage.clientHeight*w/h);
+    item.style.width=Math.floor(fitWidth*zoom/100)+'px';
+  }
+ }
+ const observer=new ResizeObserver(sizePage);observer.observe(stage);
+ zh.addEventListener('load',sizePage);
+ panel.pdfSetZoom=value=>{zoom=value;sizePage();};
+ sizePage();
  let activeZh=false, port, frame, previewUrl, connectTimer, resultTimer, pendingPage=0, slowPage=0, shownPage=0, alive=false, translationNote='';
  const chooser=translate?button('翻成中文'):null;
  const retry=translate?button('重試翻譯'):null;
@@ -94,14 +101,14 @@ export async function mountPdf(panel,{file,url,translate}){
  };
  panel.pdfReleaseBridge=reset;
  let documentTask,rendering,disposed=false,epoch=0,current=1;
- panel.pdfCleanup=()=>{disposed=true;epoch++;reset();if(previewUrl)URL.revokeObjectURL(previewUrl);rendering?.cancel();const quit=documentTask?.destroy();quit?.catch(()=>{});};
+ panel.pdfCleanup=()=>{observer.disconnect();delete panel.pdfSetZoom;disposed=true;epoch++;reset();if(previewUrl)URL.revokeObjectURL(previewUrl);rendering?.cancel();const quit=documentTask?.destroy();quit?.catch(()=>{});};
  try{
   const input=file?{data:new Uint8Array(await file.arrayBuffer())}:{url};
   if(disposed)return;
   documentTask=getDocument({...input,isEvalSupported:false,useWasm:false});
   const doc=await documentTask.promise;
   if(disposed)return;
-  number.max=String(doc.numPages);total.textContent=' / '+doc.numPages;number.disabled=false;fit.disabled=false;if(chooser)chooser.disabled=false;
+  number.max=String(doc.numPages);total.textContent=' / '+doc.numPages;number.disabled=false;if(chooser)chooser.disabled=false;
   async function go(wanted){
    if(disposed)return;
    const pageNo=Math.max(1,Math.min(doc.numPages,Math.trunc(Number(wanted)||current)));
@@ -117,7 +124,7 @@ export async function mountPdf(panel,{file,url,translate}){
     const base=p.getViewport({scale:1});
     const px=Math.min(2,devicePixelRatio||1)*Math.max(280,root.clientWidth||360);
     const v=p.getViewport({scale:Math.min(px/base.width,2000/Math.max(base.width,base.height))});
-    canvas.width=Math.ceil(v.width);canvas.height=Math.ceil(v.height);
+    canvas.width=Math.ceil(v.width);canvas.height=Math.ceil(v.height);sizePage();
     rendering=p.render({canvas,viewport:v});
     await rendering.promise;
     if(disposed||token!==epoch)return;

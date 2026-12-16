@@ -186,12 +186,20 @@ try{
      assert.equal(await page.getByRole('button',{name:'下一頁',exact:true}).isDisabled(),true);
      assert.match(await page.getByRole('link',{name:'另開 PDF ↗'}).getAttribute('href'),/^blob:/,'the actual original PDF remains a local Blob');
    }
+   if(expected){
+     const scale=page.getByRole('spinbutton',{name:'縮放比例'});
+     await page.getByRole('button',{name:'提高縮放倍率'}).click();
+     assert.equal(await scale.inputValue(),'125');
+     assert.equal(await page.locator('.document-panel:not([hidden]) .office-content').evaluate(el=>getComputedStyle(el).zoom),'1.25');
+   }
    const backdrop=page.locator('#preview-backdrop');
    await backdrop.click({position:{x:3,y:50}});
    await page.locator('#preview').waitFor({state:'hidden'});
    await page.locator('.dock-tab .tab-open').last().click();
-   if(expected)await page.getByText(expected,{exact:true}).waitFor();
-   else await page.locator('.pdf-viewer[data-rendered-page="3"] canvas').waitFor();
+   if(expected){
+    await page.getByText(expected,{exact:true}).waitFor();
+    assert.equal(await page.getByRole('spinbutton',{name:'縮放比例'}).inputValue(),'125','document zoom survives minimizing');
+   }else await page.locator('.pdf-viewer[data-rendered-page="3"] canvas').waitFor();
    await page.locator('#minimize').click();
    await page.locator('#preview').waitFor({state:'hidden'});
  }
@@ -207,13 +215,17 @@ try{
  await page.getByRole('button',{name:'翻成中文',exact:true}).click();
  const translatedPage=page.locator('.pdf-viewer[data-translated-page="3"] img');
  await translatedPage.waitFor();await translatedPage.evaluate(img=>img.decode());await requireFullPage(translatedPage);
- await page.getByRole('button',{name:'放大閱讀',exact:true}).click();
+ const scale=page.getByRole('spinbutton',{name:'縮放比例'});
+ await scale.fill('200');await scale.press('Enter');
+ await page.locator('.pdf-viewer[data-zoom="200"]').waitFor();
+ await page.locator('.pdf-stage').dispatchEvent('wheel',{ctrlKey:true,deltaY:100});
+ assert.equal(await scale.inputValue(),'175');
  const zoom=await page.locator('.pdf-stage').evaluate(stage=>{
    stage.scrollTop=stage.scrollHeight;
    return {top:stage.scrollTop,height:stage.clientHeight,scrollHeight:stage.scrollHeight};
  });
  assert.ok(zoom.top>0&&zoom.scrollHeight-zoom.height-zoom.top<=2,'Magnified page bottom must remain reachable: '+JSON.stringify(zoom));
- await page.getByRole('button',{name:'適合整頁',exact:true}).click();await requireFullPage(translatedPage);
+ await page.getByRole('button',{name:'適合整頁',exact:true}).click();assert.equal(await scale.inputValue(),'100');await requireFullPage(translatedPage);
  await page.getByText('中文草稿：本頁仍有至少 2 段英文。 檔案庫快捷翻譯不連網查詞。',{exact:true}).waitFor();
  await page.getByRole('button',{name:'看原文',exact:true}).click();
  await page.locator('.pdf-viewer[data-rendered-page="3"] canvas').waitFor();
