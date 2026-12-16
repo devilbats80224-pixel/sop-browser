@@ -299,7 +299,15 @@ function syncPreview(){
  document.body.classList.toggle('has-dock',!!state.open.size);
 }
 function closeTab(id){const p=state.open.get(id)?.panel;p?.pdfCleanup?.();if(p?.dataset.blob)URL.revokeObjectURL(p.dataset.blob);p?.remove();state.open.delete(id);if(state.active===id)state.active=[...state.open.keys()].at(-1)||null;syncPreview();}
-$('minimize').onclick=()=>{state.active=null;syncPreview();$('query').focus({preventScroll:true});};
+$('minimize').onclick=()=>{
+ const prior=state.active;
+ state.active=null;
+ syncPreview();
+ // Returning to an editable search field opens the system keyboard on
+ // Android and moves the list hit area while a user resumes browsing.
+ const origin=Array.from($('items').querySelectorAll('.card')).find(el=>el.dataset.card===prior);
+ (origin?.querySelector('button.open')??$('list-title')).focus({preventScroll:true});
+};
 $('close').onclick=()=>closeTab(state.active);
 function pickerStatus(message,scanning=false){
  const status=$('picker-status');status.hidden=false;status.dataset.scanning=String(scanning);status.textContent=message;
