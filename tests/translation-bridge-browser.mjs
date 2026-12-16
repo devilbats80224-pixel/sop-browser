@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {pdfTool} from './pdf-toolbar-control.mjs';
 import {readFile,stat,mkdtemp,copyFile,rm} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -28,15 +29,15 @@ try{
  await p.locator('#folder-files').setInputFiles(mount);
  await p.locator('.card button.open').click();
  await p.locator('.pdf-viewer[data-rendered-page="1"]').waitFor();
- await p.getByRole('button',{name:'下一頁',exact:true}).click();
+ await (await pdfTool(p,'button','下一頁')).click();
  await p.locator('.pdf-viewer[data-rendered-page="2"]').waitFor();
- await p.getByRole('button',{name:'適合整頁',exact:true}).click();
+ await (await pdfTool(p,'button','適合整頁')).click();
  const orig=await p.locator('.pdf-paper[data-page="2"] canvas').evaluate(a=>{
   const r=a.getBoundingClientRect(), stage=a.closest('.pdf-stage').getBoundingClientRect();
   return r.height>100&&r.top>=stage.top-1&&r.bottom<=stage.bottom+1&&r.right<=stage.right+1;
  });
  const start=performance.now();
- await p.getByRole('button',{name:'翻成中文',exact:true}).click({timeout:10000});
+ await (await pdfTool(p,'button','翻成中文')).click({timeout:10000});
  await p.locator('.pdf-viewer[data-translated-page="2"] img').waitFor({timeout:140000});
  const rendered=await p.locator('.pdf-viewer').evaluate(async el=>{
   const a=el.querySelector('.pdf-paper[data-page="2"] canvas'),b=el.querySelector('img');
@@ -70,14 +71,14 @@ try{
   assertDpsP2(await bridge.locator('#results section').nth(1).locator('[data-side=translation]').innerText());
   await p.getByText(/檔案庫快捷翻譯不連網查詞/).waitFor();
  }
- await p.getByRole('button',{name:'看原文',exact:true}).click();
+ await (await pdfTool(p,'button','看原文')).click();
  await p.locator('.pdf-viewer[data-rendered-page="2"] .pdf-paper[data-page="2"] canvas').waitFor();
- await p.getByRole('button',{name:'翻成中文',exact:true}).click();
+ await (await pdfTool(p,'button','翻成中文')).click();
  await p.locator('#minimize').click();
  await p.locator('.dock-tab .tab-open').click();
  await p.locator('.pdf-viewer[data-translated-page="2"] img').waitFor();
  if(shot)await p.screenshot({path:shot+'-sop.png'});
- await p.getByRole('button',{name:'翻譯翻譯',exact:true}).click();
+ await (await pdfTool(p,'button','翻譯翻譯')).click();
  assert.equal(await p.locator('iframe[title="離線 PDF 翻譯引擎"]').count(),0,'switching workspace must release the background engine but not the SOP page');
  const app=p.frameLocator('iframe.translation-app');
  await app.getByRole('heading',{name:'離線翻譯整份設備文件'}).waitFor({timeout:50000});
@@ -105,3 +106,19 @@ try{
  assert.deepEqual(errors,[]);
  console.log(JSON.stringify({profile,...rendered,translatedPageMs:p2ReadyMs,fullPagesMs,outsideRequests:outside.length}));
 }finally{await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r));await rm(mount,{recursive:true,force:true});}
+
+// The checked-out sender may ship the ROI button only when the deployed peer
+// exposes the exact offline-only receiver and a real crop round-trip passes.
+if(process.env.SOP_REAL_RECEIVER_SMOKE==='1'){
+ const peer=JSON.parse(await readFile(join(root,'peer-build.json'),'utf8'));
+ const pinned=peer.sop_full_sha256;
+ assert.match(pinned??'',/^[a-f0-9]{64}$/u,'Published translator manifest lacks the exact ROI receiver; do not release the SOP button');
+ const reply=await fetch('https://devilbats80224-pixel.github.io/offline-manual-translator/sop-full.html?v='+peer.commit,{redirect:'error',signal:AbortSignal.timeout(110_000)});
+ assert.ok(reply.ok,'Published ROI receiver failed to load: '+reply.status);
+ const bytes=Buffer.from(await reply.arrayBuffer());
+ assert.equal(createHash('sha256').update(bytes).digest('hex'),pinned,'Unexpected exact published ROI receiver bytes');
+ const {writeFile}=await import('node:fs/promises');
+ await writeFile(join(root,'offline-manual-translator','sop-full.html'),bytes,{flag:'wx'});
+ const {execFileSync}=await import('node:child_process');
+ for(const phone of ['0','1'])execFileSync(process.execPath,['tests/region-bridge-browser.mjs',root],{stdio:'inherit',env:{...process.env,ROI_MOBILE:phone}});
+}

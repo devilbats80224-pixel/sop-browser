@@ -6,7 +6,7 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
  const root=document.createElement('section');root.className='pdf-viewer';panel.append(root);
  const bar=document.createElement('div');bar.className='pdf-page-bar';(tools||root).prepend(bar);
  const button=(label)=>{const el=document.createElement('button');el.type='button';el.textContent=label;el.disabled=true;bar.append(el);return el;};
- const navButton=(label,icon)=>{const b=button(label);b.setAttribute('aria-label',label);b.title=label;b.textContent=icon;return b;};
+ const navButton=(label,icon)=>{const b=button(label);b.className='reader-page-step';b.setAttribute('aria-label',label);b.title=label;b.textContent=icon;return b;};
  const prev=navButton('上一頁','‹');
  const number=document.createElement('input');number.type='number';number.min='1';number.step='1';
  number.setAttribute('aria-label','PDF 頁碼');number.disabled=true;bar.append(number);
@@ -35,6 +35,7 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
  let activeZh=false, port, frame, previewUrl, connectTimer, resultTimer, pendingPage=0, slowPage=0, shownPage=0, alive=false, translationNote='';
  const chooser=translate?button('翻成中文'):null;
  const retry=translate?button('重試翻譯'):null;
+ for(const x of [chooser,retry])if(x)x.className='reader-page-translation';
  if(retry)retry.hidden=true;
  const clearResultWait=()=>{clearTimeout(resultTimer);resultTimer=null;pendingPage=0;slowPage=0;};
  const reset=()=>{clearTimeout(connectTimer);clearResultWait();port?.close();port=null;frame?.remove();frame=null;alive=false;};
@@ -111,12 +112,13 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
  };
  panel.pdfReleaseBridge=reset;
  let documentTask,doc,disposed=false,current=1,pendingFrame=null,jump=null,qualityTimer;
+ panel.pdfCurrentPage=()=>!disposed&&doc?current:null;
  const slots=[],frames=new Map();
  function discard(frame){
   frame.cancelled=true;frame.task?.cancel();frame.qualityTask?.cancel();frame.canvas?.remove();
  }
  panel.pdfCleanup=()=>{
-  observer.disconnect();delete panel.pdfSetZoom;disposed=true;clearTimeout(qualityTimer);reset();
+  observer.disconnect();delete panel.pdfSetZoom;delete panel.pdfCurrentPage;disposed=true;clearTimeout(qualityTimer);reset();
   if(pendingFrame!==null)cancelAnimationFrame(pendingFrame);
   if(previewUrl)URL.revokeObjectURL(previewUrl);
   for(const frame of frames.values())discard(frame);frames.clear();
