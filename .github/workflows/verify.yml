@@ -124,9 +124,58 @@ jobs:
             if test -f pages-browser.log; then tail -30 pages-browser.log; fi
           } >> "$GITHUB_STEP_SUMMARY"
 
+  android-avd:
+    name: Verify Pages on Android system Chrome
+    needs: pages-bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/download-artifact@v4
+        with:
+          name: sop-pages-static
+          path: pages-output
+      - name: Verify packaged bytes and prepare Android runner
+        id: prepare
+        run: |
+          set -euo pipefail
+          python3 scripts/verify-pages.py pages-output --commit "$GITHUB_SHA"
+          npm ci
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+      - name: Run packaged SOP flow in Android Chrome
+        id: android
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          emulator-boot-timeout: 480
+          script: bash -o pipefail -ec 'echo AVD_READY > android.log; node tests/pages-browser.mjs --android-avd 2>&1 | tee -a android.log'
+      - name: Report first failed Android step
+        if: failure()
+        env:
+          PREPARE: ${{ steps.prepare.outcome }}
+          ANDROID: ${{ steps.android.outcome }}
+        run: |
+          {
+            printf 'Expected exact Pages package and native Android Chrome SOP/fixture handoff pass. Actual package/KVM=%s Android=%s.\n' "$PREPARE" "$ANDROID"
+            if test -f android.log; then tail -30 android.log; else echo 'No AVD_READY: the packaged browser test did not start.'; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
   deploy-pages:
     name: Deploy exact SOP GitHub Pages
-    needs: [check, pages-browser, pages-bundle]
+    needs: [check, pages-browser, pages-bundle, android-avd]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 8
