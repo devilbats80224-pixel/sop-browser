@@ -211,6 +211,10 @@ try{
  await page.locator('.pdf-viewer[data-translated-page="1"] img').waitFor();
  assert.equal(await page.getByRole('button',{name:'重試翻譯'}).isVisible(),false);
  await page.locator('#minimize').click();
+ assert.equal(await page.locator('#query').evaluate(el=>el===document.activeElement),false,
+  'minimizing a document must not open the Android on-screen keyboard');
+ assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('aria-label')),'預覽 demo-sop',
+  'minimizing must restore focus to the open button for the same PDF in the library');
  phase='list unsupported documents and large text without reading their contents';
  for(const [name,msg] of [['unsupported',/目前不能在網頁內預覽/],['oversize',/2 MiB/]]){
    await page.locator('.card').filter({hasText:name}).locator('button.open').click();
