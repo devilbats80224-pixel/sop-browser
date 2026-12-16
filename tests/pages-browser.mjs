@@ -21,6 +21,7 @@ const assets=new Map([['','text/html'],['index.html','text/html'],['app.js','tex
 const pdfAssets=['mobile-pdf.mjs','pdf.min.mjs','pdf.worker.min.mjs'];
 for(const name of pdfAssets)assets.set(name,'text/javascript');
 const unexpected=[],browserErrors=[],requests=[];
+let holdTranslationResponse=false;
 const translator='/offline-manual-translator/';
 const childFixtures=new Map([
  [translator,'<!doctype html><title>Translation workspace fixture</title><main><h1>翻譯工具測試</h1><input type=file></main>'],
@@ -32,8 +33,13 @@ const childFixtures=new Map([
    const render=page=>{const canvas=document.createElement('canvas');canvas.width=24;canvas.height=32;
     const ctx=canvas.getContext('2d');ctx.fillStyle='#047656';ctx.fillRect(0,0,24,32);
     canvas.toBlob(blob=>port.postMessage({type:'sop:preview:v1',page,blob,note:'第 3 頁至少 2 段保留英文'}));};
-   port.onmessage=({data})=>{if(data.type==='sop:page:v1')render(data.page);};
-   port.postMessage({type:'sop:ready:v1',nonce:e.data.nonce});render(e.data.page);
+   const reply=page=>{
+    document.documentElement.dataset.bridgeRequest=String(page);
+    if(!globalThis.__holdReply)render(page);
+   };
+   globalThis.sendFixturePreview=render;
+   port.onmessage=({data})=>{if(data.type==='sop:page:v1')reply(data.page);};
+   port.postMessage({type:'sop:ready:v1',nonce:e.data.nonce});reply(e.data.page);
   });
  </script>`]
 ]);
@@ -48,7 +54,13 @@ try{
  await readFile(join(output,'index.html'));
  server=createServer(async(req,res)=>{
    const path=new URL(req.url,'http://127.0.0.1').pathname;
-   if(req.method==='GET'&&childFixtures.has(path)){requests.push(path);return res.writeHead(200,{'content-type':'text/html; charset=utf-8'}).end(childFixtures.get(path));}
+   if(req.method==='GET'&&childFixtures.has(path)){
+     requests.push(path);
+     const markup=childFixtures.get(path);
+     return res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'})
+      .end(path.endsWith('/sop-pdf.html')&&holdTranslationResponse?
+       markup.replace('<script>','<script>globalThis.__holdReply=true;'):markup);
+   }
    const file=path.startsWith(prefix)?path.slice(prefix.length):null;
    if(req.method!=='GET'||!assets.has(file)){
      unexpected.push(req.method+' '+path);res.writeHead(404).end();return;
@@ -178,6 +190,26 @@ try{
  await page.getByRole('button',{name:'上一頁',exact:true}).click();
  await page.locator('.pdf-viewer[data-translated-page="2"] img').waitFor();
  assert.deepEqual(requests.filter(path=>path.startsWith(translator)).sort(),[translator,translator+'sop-pdf.html'].sort());
+ phase='ACK without page result: original remains readable and late right-page result still arrives';
+ await page.getByRole('button',{name:'翻譯翻譯',exact:true}).click();
+ await page.getByRole('button',{name:'SOP 檔案庫',exact:true}).click();
+ await page.getByRole('button',{name:'看原文',exact:true}).click();
+ await page.getByRole('button',{name:'上一頁',exact:true}).click();
+ await page.locator('.pdf-viewer[data-rendered-page="1"] canvas').waitFor();
+ holdTranslationResponse=true;
+ await page.clock.install();
+ await page.getByRole('button',{name:'翻成中文',exact:true}).click();
+ const previewBridge=page.frameLocator('iframe[title="離線 PDF 翻譯引擎"]');
+ await previewBridge.locator('[data-bridge-request="1"]').waitFor({state:'attached'});
+ await page.clock.fastForward(91_000);
+ await page.getByText(/還沒收到第 1 頁的翻譯預覽.*原文/u).waitFor();
+ await page.getByRole('button',{name:'重試翻譯'}).waitFor();
+ await page.locator('.pdf-viewer[data-rendered-page="1"] canvas').waitFor();
+ await previewBridge.locator('html').evaluate(()=>globalThis.sendFixturePreview(3));
+ await page.locator('.pdf-viewer[data-rendered-page="1"] canvas').waitFor();
+ await previewBridge.locator('html').evaluate(()=>globalThis.sendFixturePreview(1));
+ await page.locator('.pdf-viewer[data-translated-page="1"] img').waitFor();
+ assert.equal(await page.getByRole('button',{name:'重試翻譯'}).isVisible(),false);
  await page.locator('#minimize').click();
  phase='list unsupported documents and large text without reading their contents';
  for(const [name,msg] of [['unsupported',/目前不能在網頁內預覽/],['oversize',/2 MiB/]]){

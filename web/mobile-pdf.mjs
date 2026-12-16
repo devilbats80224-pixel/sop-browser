@@ -14,26 +14,47 @@ export async function mountPdf(panel,{file,url,translate}){
  const status=document.createElement('p');status.role='status';status.textContent='正在讀取 PDF…';root.append(status);
  const canvas=document.createElement('canvas');root.append(canvas);
  const zh=document.createElement('img');zh.hidden=true;zh.alt='同頁繁體中文翻譯預覽';if(translate)root.append(zh);
- let activeZh=false, port, frame, previewUrl, connectTimer, shownPage=0, alive=false, translationNote='';
+ let activeZh=false, port, frame, previewUrl, connectTimer, resultTimer, pendingPage=0, slowPage=0, shownPage=0, alive=false, translationNote='';
  const chooser=translate?button('翻成中文'):null;
- const reset=()=>{clearTimeout(connectTimer);port?.close();port=null;frame?.remove();frame=null;alive=false;};
+ const retry=translate?button('重試翻譯'):null;
+ if(retry)retry.hidden=true;
+ const clearResultWait=()=>{clearTimeout(resultTimer);resultTimer=null;pendingPage=0;slowPage=0;};
+ const reset=()=>{clearTimeout(connectTimer);clearResultWait();port?.close();port=null;frame?.remove();frame=null;alive=false;};
  const updateSide=()=>{
   canvas.hidden=activeZh&&shownPage===current;
   zh.hidden=!canvas.hidden;
   if(chooser){
    chooser.textContent=activeZh?'看原文':'翻成中文';chooser.setAttribute('aria-pressed',String(activeZh));
+   retry.hidden=!(activeZh&&slowPage===current&&shownPage!==current);retry.disabled=retry.hidden;
    if(activeZh&&shownPage===current){
     const unfinished=translationNote.match(/至少\s*(\d+)\s*段保留英文/u)?.[1];
     status.textContent=(unfinished?'中文草稿：本頁仍有至少 '+unfinished+' 段英文。':'中文預覽：圖中文字與維修步驟仍需核對原文。')+' 檔案庫快捷翻譯不連網查詞。';
     status.hidden=false;
-   }else if(activeZh){status.textContent='正在這台裝置翻譯第 '+current+' 頁…';status.hidden=false;}
+   }else if(activeZh){
+    status.textContent=retry.hidden?'正在這台裝置翻譯第 '+current+' 頁…':'還沒收到第 '+current+' 頁的翻譯預覽。原文仍可瀏覽，可繼續等待或重試。';
+    status.hidden=false;
+   }
    else status.hidden=true;
   }
  };
  const failure=()=>{reset();activeZh=false;updateSide();status.hidden=false;status.textContent='翻譯工具無法載入。原文仍可瀏覽，也可再試。';};
- function requestPage(page){if(alive)port.postMessage({type:'sop:page:v1',page});}
+ function requestPage(page){
+  if(!alive||pendingPage===page)return;
+  clearResultWait();
+  const ownedPort=port;
+  pendingPage=page;
+  ownedPort.postMessage({type:'sop:page:v1',page});
+  // Receiving ready acknowledges the channel, not a completed translation.
+  // Give a reversible choice while allowing the current worker to finish.
+  resultTimer=setTimeout(()=>{
+   if(port!==ownedPort||pendingPage!==page||shownPage===page)return;
+   slowPage=page;
+   if(current===page)updateSide();
+  },90000);
+ }
  function startBridge(){
-  if(!translate||shownPage===current)return;
+  if(!translate)return;
+  if(shownPage===current){clearResultWait();return;}
   if(port){requestPage(current);return;}
   if(translate.origin!==location.origin){failure();return;}
   frame=document.createElement('iframe');
@@ -46,6 +67,7 @@ export async function mountPdf(panel,{file,url,translate}){
    if(!alive)return;
    if(data?.type==='sop:error:v1'){failure();return;}
    if(data?.type!=='sop:preview:v1'||data.page!==current||!(data.blob instanceof Blob)||data.blob.type!=='image/png')return;
+   clearResultWait();
    if(previewUrl)URL.revokeObjectURL(previewUrl);
    previewUrl=URL.createObjectURL(data.blob);zh.src=previewUrl;shownPage=data.page;translationNote=String(data.note??'');
    root.dataset.translatedPage=String(shownPage);
@@ -58,6 +80,10 @@ export async function mountPdf(panel,{file,url,translate}){
   frame.src=translate.href;panel.append(frame);connectTimer=setTimeout(failure,45000);
  }
  if(chooser)chooser.onclick=()=>{activeZh=!activeZh;updateSide();if(activeZh)startBridge();};
+ if(retry)retry.onclick=()=>{
+  if(disposed||!activeZh||slowPage!==current||shownPage===current)return;
+  reset();updateSide();startBridge();
+ };
  panel.pdfReleaseBridge=reset;
  let documentTask,rendering,disposed=false,epoch=0,current=1;
  panel.pdfCleanup=()=>{disposed=true;epoch++;reset();if(previewUrl)URL.revokeObjectURL(previewUrl);rendering?.cancel();const quit=documentTask?.destroy();quit?.catch(()=>{});};
