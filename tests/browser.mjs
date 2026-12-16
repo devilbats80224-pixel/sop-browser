@@ -50,6 +50,7 @@ try {
  await open('pptx').click();await page.getByText('腔室保養：確認安全狀態',{exact:true}).waitFor();
  await hide();await open('xlsx').click();await page.getByText('合格數量',{exact:true}).waitFor();
  assert.equal(await page.locator('.dock-tab').count(),4);
+ await hide();
  await page.locator('.dock-tab .tab-open').first().click();
  assert.equal(await pdfHandle.evaluate(el=>el===document.querySelector('.pdf-viewer[data-rendered-page="1"]')),true,'expected the original PDF reader to remain, actual a recreated frame');
  await hide();

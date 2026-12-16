@@ -125,6 +125,7 @@ try {
   await dismiss();
   await page.locator('.tab-open').filter({hasText:'WORD'}).click();
   await page.getByText('步驟一：確認腔室已冷卻。',{exact:true}).waitFor();
+  await dismiss();
   await page.locator('.tab-open').filter({hasText:'PDF'}).click();
   await page.locator('.pdf-viewer[data-rendered-page="3"]').waitFor();
  }else await page.locator('.pdf-viewer[data-rendered-page="1"]').waitFor();
