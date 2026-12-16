@@ -28,7 +28,7 @@ if(staticPages&&workspace){
  $('workspace-translate').onclick=()=>setWorkspace('translation');
 }
 
-const state={docs:[],byId:new Map(),open:new Map(),localFiles:new Map(),localHints:new Map(),stamps:new Map(),folders:[],selectedFolder:"",expanded:new Set(),root:null,chosen:null,picked:false,active:null,mode:'all',kind:''};
+const state={docs:[],byId:new Map(),open:new Map(),localFiles:new Map(),localHints:new Map(),stamps:new Map(),folders:[],selectedFolder:"",expanded:new Set(),collapsedGroups:new Set(),root:null,chosen:null,picked:false,active:null,mode:'all',kind:''};
 const read=k=>{try {const v=JSON.parse(localStorage.getItem('sop-'+k)||'[]');return Array.isArray(v)?v:[];} catch{return [];}};
 const save=(k,rows)=>{try{localStorage.setItem('sop-'+k,JSON.stringify(rows));}catch{}};
 const suffix={pdf:'PDF',docx:'WORD',pptx:'PPT',xlsx:'XLS'};
@@ -93,25 +93,77 @@ function visibleDocs(){
 function toggle(id){
  const rows=read('favorites');save('favorites',rows.includes(id)?rows.filter(x=>x!==id):[id,...rows]);render();
 }
+function renderFolderScope(folder){
+ const trail=$('scope-path');trail.replaceChildren();trail.hidden=!folder;
+ if(!folder)return;
+ const segments=folder.split('/');
+ const parents=['',...segments.map((_,i)=>segments.slice(0,i+1).join('/'))];
+ for(const [i,path] of parents.entries()){
+  if(i)trail.append(make('span','scope-divider','›'));
+  const caption=path?segments[i-1]:'全部資料夾';
+  if(path===folder){const here=make('span','scope-current',caption);here.setAttribute('aria-current','location');trail.append(here);}
+  else {const b=make('button','scope-up',caption);b.type='button';b.onclick=()=>selectFolder(path);trail.append(b);}
+ }
+}
+function fileCard(row,favs){
+ const card=make('article','card'+(state.active===row.id?' viewing':''));card.dataset.card=row.id;
+ const b=make('button','open');b.type='button';b.setAttribute('aria-label','預覽 '+row.name);
+ const txt=make('span','card-text');txt.append(make('strong','',row.name),make('small','',row.path.split('/').slice(0,-1).join('  ›  ')||'根資料夾'));
+ if(row.preview&&row.preview!=='ready')txt.append(make('small','preview-unavailable','僅列名 · 無法預覽'));
+ b.append(make('span','badge '+row.kind,suffix[row.kind]||row.kind.toUpperCase()),txt,make('span','arrow','›'));
+ b.onclick=()=>openDoc(row);
+ const star=make('button','star',favs.has(row.id)?'★':'☆');star.type='button';star.setAttribute('aria-label',(favs.has(row.id)?'取消收藏 ':'收藏 ')+row.name);star.setAttribute('aria-pressed',favs.has(row.id));star.onclick=()=>toggle(row.id);
+ card.append(b,star);return card;
+}
+function renderFileGroups(out,rows,folder,searching,favs){
+ const root={path:folder,rows:[],children:new Map()};
+ for(const row of rows){
+  const relative=folder?row.path.slice(folder.length+1):row.path;
+  const dirs=relative.split('/').slice(0,-1);
+  let current=root;
+  for(const label of dirs){
+   if(!current.children.has(label)){
+    const path=current.path?current.path+'/'+label:label;
+    current.children.set(label,{path,label,count:0,rows:[],children:new Map()});
+   }
+   current=current.children.get(label);current.count++;
+  }
+  current.rows.push(row);
+ }
+ function append(target,group){
+  for(const row of group.rows)target.append(fileCard(row,favs));
+  for(const child of [...group.children.values()].sort((a,b)=>byName(a.label,b.label))){
+   const details=make('details','file-group');details.dataset.folder=child.path;
+   details.open=searching||!state.collapsedGroups.has(child.path);
+   details.ontoggle=()=>{
+    if(searching||!details.isConnected)return;
+    if(details.open)state.collapsedGroups.delete(child.path);else state.collapsedGroups.add(child.path);
+   };
+   const title=make('summary','file-group-title');
+   title.append(make('span','',child.label),make('small','',child.count+' 份'));
+   const list=make('div','file-group-items');
+   details.append(title,list);target.append(details);append(list,child);
+  }
+ }
+ append(out,root);return root.children.size;
+}
 function render(){
- $('list-title').textContent=heading[state.mode];$('quick').querySelectorAll('button').forEach(n=>n.classList.toggle('active',n.dataset.mode===state.mode));
- const out=$('items'),show=visibleDocs(),favs=new Set(read('favorites'));out.replaceChildren();signal(show.length+' / '+state.docs.length+' 份');
+ const folder=state.mode==='all'?state.selectedFolder:'';
+ const searching=Boolean($('query').value.trim());
+ $('list-title').textContent=folder?folder.split('/').at(-1):heading[state.mode];
+ $('quick').querySelectorAll('button').forEach(n=>n.classList.toggle('active',n.dataset.mode===state.mode));
+ const out=$('items'),show=visibleDocs(),favs=new Set(read('favorites'));out.replaceChildren();
+ renderFolderScope(folder);
  if(!show.length){
+  signal('0 / '+state.docs.length+' 份');
   const empty=make('div','empty');
   if(staticPages&&!state.picked)empty.append(make('strong','','尚未選擇資料夾'),make('p','','點「選擇本機資料夾」，文件只在此瀏覽器讀取，不會上傳。'));
   else empty.append(make('strong','',state.mode==='favorites'?'還沒有符合的收藏':'找不到符合的手冊'),make('p','','試試較短的關鍵字，或清除篩選。'));
   out.append(empty);return;
  }
- for(const row of show){
-  const card=make('article','card'+(state.active===row.id?' viewing':''));card.dataset.card=row.id;
-  const b=make('button','open'); b.type='button'; b.setAttribute('aria-label','預覽 '+row.name);
-  const txt=make('span','card-text');txt.append(make('strong','',row.name),make('small','',row.path.split('/').slice(0,-1).join('  ›  ')||'根資料夾'));
-  if(row.preview&&row.preview!=='ready')txt.append(make('small','preview-unavailable','僅列名 · 無法預覽'));
-  b.append(make('span','badge '+row.kind,suffix[row.kind]||row.kind.toUpperCase()),txt,make('span','arrow','›'));
-  b.onclick=()=>openDoc(row);
-  const star=make('button','star',favs.has(row.id)?'★':'☆');star.type='button';star.setAttribute('aria-label',(favs.has(row.id)?'取消收藏 ':'收藏 ')+row.name);star.setAttribute('aria-pressed',favs.has(row.id));star.onclick=()=>toggle(row.id);
-  card.append(b,star);out.append(card);
- }
+ const groups=state.mode==='all'?renderFileGroups(out,show,folder,searching,favs):0;
+ if(state.mode!=='all')for(const row of show)out.append(fileCard(row,favs));
+ signal((folder?(searching?'搜尋到 ':'此分類 ')+show.length:show.length+' / '+state.docs.length)+' 份'+(groups?' · '+groups+' 個子分類':''));
 }
 let requestCounter=0, scanning=false, needsLoad=false;
 async function collectLocal(progress){
@@ -165,7 +217,7 @@ async function load(){
 function switchFolder(dir,files){
  state.root=dir;state.chosen=files;state.picked=true;state.stamps=new Map();requestCounter++;needsLoad=scanning;
  if(privateLan)$('restore-share').hidden=false;
- state.mode='all';state.kind='';state.selectedFolder='';state.expanded.clear();$('query').value='';
+ state.mode='all';state.kind='';state.selectedFolder='';state.expanded.clear();state.collapsedGroups.clear();$('query').value='';
  for(const b of $('formats').children)b.classList.toggle('selected',b.dataset.kind==='');
  for(const id of [...state.open.keys()])closeTab(id);
  signal('正在掃描選取資料夾…');pickerStatus('正在讀取本機文件…',true);load();
@@ -353,7 +405,7 @@ if(privateLan){
  $('pick-folder').textContent='選這台裝置的資料夾';
  $('restore-share').onclick=()=>{
   state.root=null;state.chosen=null;state.picked=false;state.localFiles.clear();state.stamps=new Map();
-  requestCounter++;needsLoad=scanning;state.mode='all';state.kind='';state.selectedFolder='';state.expanded.clear();$('query').value='';
+  requestCounter++;needsLoad=scanning;state.mode='all';state.kind='';state.selectedFolder='';state.expanded.clear();state.collapsedGroups.clear();$('query').value='';
   for(const b of $('formats').children)b.classList.toggle('selected',b.dataset.kind==='');
   for(const id of [...state.open.keys()])closeTab(id);
   $('folder-state').textContent=shareLabel;$('picker-status').hidden=true;$('restore-share').hidden=true;

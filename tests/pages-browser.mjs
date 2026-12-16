@@ -134,11 +134,34 @@ try{
    assert.ok((await page.evaluate(()=>window.scanMessages)).some(text=>/正在讀取/.test(text)),'Expected visible progress before file reads complete');
  }
  if(!mobile){
- phase='expand nested folder tree and select leaf';
- for(const label of ['設備商','機型'])await page.getByRole('button',{name:'展開 '+label,exact:true}).click();
- const leaf=page.locator('#folder-tree').getByRole('button',{name:'腔室',exact:true});
+ phase='central library groups actual child folders with expandable model and chamber headings';
+ const tree=page.locator('#folder-tree');
+ await tree.getByRole('button',{name:'設備商',exact:true}).click();
+ assert.equal(await page.locator('#list-title').textContent(),'設備商');
+ const model=page.locator('details.file-group[data-folder="設備商/機型"]');
+ const chamber=model.locator('details.file-group[data-folder="設備商/機型/腔室"]');
+ await model.locator(':scope > summary').waitFor();
+ assert.match(await model.locator(':scope > summary').textContent(),/機型/u);
+ assert.equal(await chamber.locator('.card:visible').count(),8);
+ await model.locator(':scope > summary').click();
+ assert.equal(await chamber.locator('.card:visible').count(),0,'Collapsing the model hides all its descendants');
+ await model.locator(':scope > summary').click();
+ assert.equal(await chamber.locator('.card:visible').count(),8);
+ await chamber.locator(':scope > summary').click();
+ assert.equal(await chamber.locator('.card:visible').count(),0,'The next-level chamber can collapse independently');
+ await chamber.locator(':scope > summary').click();
+ await tree.getByRole('button',{name:'展開 機型',exact:true}).click();
+ const leaf=tree.getByRole('button',{name:'腔室',exact:true});
  await leaf.click();
  assert.equal(await leaf.getAttribute('aria-current'),'true');
+ assert.equal(await page.locator('#list-title').textContent(),'腔室');
+ assert.equal(await page.locator('.card').count(),8);
+ await page.getByRole('navigation',{name:'目前資料夾路徑'}).getByRole('button',{name:'設備商',exact:true}).click();
+ await page.locator('#query').fill('utf8-sop');
+ assert.equal(await chamber.locator('.card').count(),1);
+ assert.equal(await page.locator('.card').count(),1);
+ await page.locator('#query').clear();
+ await leaf.click();
  assert.equal(await page.locator('.card').count(),8);
  }
  const requireFullPage = async view=>{
