@@ -47,7 +47,7 @@ let server,browser,context,device,reverse,phase='load built Pages files';
 try{
  const gen=spawnSync(process.env.PYTHON||'python3',['tests/make_demo.py',join(folder,'設備商','機型','腔室')],{encoding:'utf8'});
  assert.equal(gen.status,0,gen.stderr);
- await writeFile(join(fixture,'utf8-sop-5500-txz-腔室清潔.txt'),Buffer.concat([Buffer.from([0xef,0xbb,0xbf]),Buffer.from(literal)]));
+ await writeFile(join(fixture,'utf8-sop-5500-txz-腔室清潔.txt'),Buffer.concat([Buffer.from([0xef,0xbb,0xbf]),Buffer.from(literal+'\n'+Array.from({length:48},(_,i)=>'點檢記錄 '+(i+1)).join('\n')+'\n純文字末尾：檢查完成')]));
  await writeFile(join(fixture,'utf16-sop.md'),Buffer.concat([Buffer.from([0xff,0xfe]),Buffer.from('繁中維修紀錄','utf16le')]));
  await writeFile(join(fixture,'oversize.txt'),Buffer.alloc(2*1024*1024+1,65));
  await writeFile(join(fixture,'unsupported.rtf'),'{not a supported preview}');
@@ -209,10 +209,27 @@ try{
        'Expected the dock below the mobile library, not covering document hit targets: '+JSON.stringify(layout));
    }
    if(expected){
-     const content=page.getByText(expected,{exact:true});
+     const content=page.getByText(expected,{exact:ext!=='txt'});
      await content.waitFor();
      await content.click();
      assert.equal(await page.locator('#preview').isVisible(),true,'Clicking on document content must not minimize');
+     const active=page.locator('.document-panel:not([hidden])');
+     if(ext==='docx'){
+      await active.getByText('文件末尾：復歸點檢已完成。',{exact:true}).scrollIntoViewIfNeeded();
+      assert.ok(await active.locator('.document-reader').evaluate(el=>el.scrollTop>0),'Word end must be reachable by scrolling');
+     }else if(ext==='pptx'){
+      assert.equal(await active.locator('.slide').count(),3);
+      await active.getByText('第三張：復歸前確認',{exact:true}).scrollIntoViewIfNeeded();
+     }else if(ext==='xlsx'){
+      await active.getByRole('button',{name:'換件記錄',exact:true}).click();
+      await active.getByText('換件記錄第 36 筆',{exact:true}).scrollIntoViewIfNeeded();
+      assert.ok(await active.locator('.document-reader').evaluate(el=>el.scrollTop>0),'Last row of the second sheet must be reachable');
+      await active.getByRole('button',{name:'點檢表',exact:true}).click();
+     }else if(ext==='txt'){
+      const long=await active.locator('pre').textContent();
+      assert.ok(long.endsWith('純文字末尾：檢查完成'));
+      assert.ok(await active.locator('.document-reader').evaluate(el=>{el.scrollTop=el.scrollHeight;return el.scrollTop>0;}));
+     }
    }else{
      const first=page.locator('.pdf-viewer[data-rendered-page="1"] .pdf-paper[data-page="1"] canvas');
      await first.waitFor();
@@ -245,7 +262,7 @@ try{
    await page.locator('#preview').waitFor({state:'hidden'});
    await page.locator('.dock-tab .tab-open').last().click();
    if(expected){
-    await page.getByText(expected,{exact:true}).waitFor();
+    await page.getByText(expected,{exact:ext!=='txt'}).waitFor();
     assert.equal(await page.getByRole('spinbutton',{name:'縮放比例'}).inputValue(),'125','document zoom survives minimizing');
    }else {
     await page.locator('.pdf-viewer[data-rendered-page="3"] .pdf-paper[data-page="3"] canvas').waitFor();
@@ -333,6 +350,25 @@ try{
    else{await visible.getByText(/Big5.*無法解碼/).waitFor();assert.equal(await visible.locator('.literal-text').count(),0);}
    await page.locator('#minimize').click();
  }
+ phase='fit a portrait after a landscape cover and sharpen only the zoomed page';
+ const mixed=join(tmp,'mixed-reader.pdf');
+ const makeMixed=spawnSync(process.env.PYTHON||'python3',['-c','from pathlib import Path; import sys; sys.path.insert(0, "tests"); from make_demo import pdf; pdf(Path(sys.argv[1]), mixed=True)',mixed],{encoding:'utf8'});
+ assert.equal(makeMixed.status,0,makeMixed.stderr);
+ await page.locator('#single-files').setInputFiles(avd?{name:'mixed-reader.pdf',mimeType:'application/pdf',buffer:await readFile(mixed)}:mixed);
+ await card('pdf').locator('button.open').click();
+ await page.locator('.pdf-viewer[data-rendered-page="1"]').waitFor();
+ await page.getByRole('button',{name:'適合整頁',exact:true}).click();
+ await page.getByRole('button',{name:'下一頁',exact:true}).click();
+ const portrait=page.locator('.pdf-viewer[data-rendered-page="2"] .pdf-paper[data-page="2"] canvas');
+ await portrait.waitFor();
+ const fitRead=await portrait.evaluate(el=>{const stage=el.closest('.pdf-stage').getBoundingClientRect(),r=el.getBoundingClientRect();return {bounds:r.height,available:stage.height,fits:r.top>=stage.top-1&&r.bottom<=stage.bottom+1};});
+ const sourcePixels=await portrait.evaluate(el=>el.width);
+ const zoomField=page.getByRole('spinbutton',{name:'縮放比例'});
+ await zoomField.fill('400');await zoomField.press('Enter');
+ const sharper=await page.waitForFunction(width=>document.querySelector('.pdf-paper[data-page="2"] canvas:not([hidden])')?.width>width,sourcePixels,{timeout:4200}).then(()=>true,()=>false);
+ assert.equal(await page.getByRole('spinbutton',{name:'PDF 頁碼'}).inputValue(),'2','Zoom retains the active page');
+ assert.ok(fitRead.fits&&sharper,'expected portrait to fit and zoom to allocate finer pixels, actual '+JSON.stringify({fitRead,sourcePixels,sharper}));
+ await page.locator('#minimize').click();
  phase='verify no external traffic or document requests';
  assert.deepEqual(browserErrors,[]);
  assert.deepEqual(unexpected,[]);

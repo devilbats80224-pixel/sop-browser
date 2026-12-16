@@ -109,13 +109,13 @@ export async function mountPdf(panel,{file,url,translate,minimize}){
   reset();updateSide();startBridge();
  };
  panel.pdfReleaseBridge=reset;
- let documentTask,doc,disposed=false,current=1,pendingFrame=null,jump=null;
+ let documentTask,doc,disposed=false,current=1,pendingFrame=null,jump=null,qualityTimer;
  const slots=[],frames=new Map();
  function discard(frame){
-  frame.cancelled=true;frame.task?.cancel();frame.canvas?.remove();
+  frame.cancelled=true;frame.task?.cancel();frame.qualityTask?.cancel();frame.canvas?.remove();
  }
  panel.pdfCleanup=()=>{
-  observer.disconnect();delete panel.pdfSetZoom;disposed=true;reset();
+  observer.disconnect();delete panel.pdfSetZoom;disposed=true;clearTimeout(qualityTimer);reset();
   if(pendingFrame!==null)cancelAnimationFrame(pendingFrame);
   if(previewUrl)URL.revokeObjectURL(previewUrl);
   for(const frame of frames.values())discard(frame);frames.clear();
@@ -129,6 +129,35 @@ export async function mountPdf(panel,{file,url,translate,minimize}){
   if(current!==page){current=page;delete root.dataset.renderedPage;}
   number.value=String(current);prev.disabled=current===1;next.disabled=current===doc.numPages;
   if(frames.get(current)?.ready)root.dataset.renderedPage=String(current);
+  queueSharp();
+ }
+ function targetViewport(index,frame){
+  const paper=slots[index-1],dpr=Math.min(2,devicePixelRatio||1);
+  const width=dpr*Math.max(280,paper.clientWidth||720);
+  return frame.page.getViewport({scale:Math.min(width/frame.base.width,3072/Math.max(frame.base.width,frame.base.height))});
+ }
+ function queueSharp(){
+  clearTimeout(qualityTimer);
+  if(disposed||rail.hidden||!stage.clientWidth)return;
+  qualityTimer=setTimeout(async()=>{
+   const index=current,frame=frames.get(index);
+   if(disposed||rail.hidden||!frame?.ready||frame.qualityTask)return;
+   const viewport=targetViewport(index,frame);
+   if(Math.ceil(viewport.width)<=frame.canvas.width*1.16)return;
+   const canvas=document.createElement('canvas');
+   canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+   try {
+    frame.qualityTask=frame.page.render({canvas,viewport});
+    await frame.qualityTask.promise;
+    if(disposed||frame.cancelled||frames.get(index)!==frame)return;
+    frame.canvas.replaceWith(canvas);frame.canvas=canvas;
+   }catch{
+    // Keep the prior bitmap until a replacement completes successfully.
+   }finally{
+    frame.qualityTask=null;
+    if(!disposed&&index===current&&targetViewport(index,frame).width>canvas.width*1.16)queueSharp();
+   }
+  },130);
  }
  function paint(index){
   if(frames.has(index))return frames.get(index).done;
@@ -137,18 +166,20 @@ export async function mountPdf(panel,{file,url,translate,minimize}){
    try {
     const p=await doc.getPage(index);
     if(disposed||frame.cancelled)return;
-    const base=p.getViewport({scale:1});
+    const base=p.getViewport({scale:1});frame.base=base;frame.page=p;
     const visible=slots[current-1],oldTop=visible?.offsetTop;
     paper.style.aspectRatio=String(base.width/base.height);
-    if(!rail.hidden&&index<current&&Number.isFinite(oldTop))stage.scrollTop+=visible.offsetTop-oldTop;
-    const px=Math.min(2,devicePixelRatio||1)*Math.max(420,paper.clientWidth||720);
-    const v=p.getViewport({scale:Math.min(px/base.width,2000/Math.max(base.width,base.height))});
+    paper.style.setProperty('--sheet-ratio',String(base.width/base.height));
+    if(!rail.hidden&&index<current&&Number.isFinite(oldTop)){
+     stage.scrollTop+=visible.offsetTop-oldTop;jump=stage.scrollTop;
+    }
+    const v=targetViewport(index,frame);
     const canvas=document.createElement('canvas');frame.canvas=canvas;canvas.hidden=true;
     canvas.width=Math.ceil(v.width);canvas.height=Math.ceil(v.height);paper.append(canvas);
     frame.task=p.render({canvas,viewport:v});await frame.task.promise;
     if(disposed||frame.cancelled)return;
     frame.ready=true;canvas.hidden=false;
-    if(index===current){root.dataset.renderedPage=String(index);updateSide();}
+    if(index===current){root.dataset.renderedPage=String(index);updateSide();queueSharp();}
    }catch(error){
     if(!disposed&&!frame.cancelled&&error.name!=='RenderingCancelledException'&&index===current){
      status.hidden=false;status.textContent='無法顯示這一頁。請嘗試其他頁。';
@@ -200,6 +231,7 @@ export async function mountPdf(panel,{file,url,translate,minimize}){
   for(let i=1;i<=doc.numPages;i++){
    const paper=document.createElement('div');paper.className='pdf-paper';paper.dataset.page=String(i);
    paper.setAttribute('aria-label','第 '+i+' 頁');paper.style.aspectRatio=String(first.width/first.height);
+   paper.style.setProperty('--sheet-ratio',String(first.width/first.height));
    rail.append(paper);slots.push(paper);
   }
   resetReaderSize=()=>{
@@ -207,11 +239,13 @@ export async function mountPdf(panel,{file,url,translate,minimize}){
    const paper=slots[current-1],oldWidth=paper.clientWidth;
    const offset=stage.scrollTop-paper.offsetTop;
    const max=Math.max(100,stage.clientWidth-32);
-   const fitWidth=fit?Math.min(max,Math.max(100,stage.clientHeight-28)*first.width/first.height):Math.min(max,820);
-   const width=Math.floor(fitWidth*zoom/100);
-   if(width===oldWidth)return;
+   const width=Math.floor((fit?max:Math.min(max,820))*zoom/100);
    rail.style.setProperty('--paper-width',width+'px');
-   if(oldWidth){position(current,Math.max(0,offset)*width/oldWidth);jump=stage.scrollTop;}
+   rail.style.setProperty('--fit-height',Math.floor(Math.max(30,stage.clientHeight-28)*zoom/100)+'px');
+   rail.classList.toggle('pdf-fit-sheets',fit);
+   const newWidth=paper.clientWidth;
+   if(oldWidth&&newWidth!==oldWidth){position(current,Math.max(0,offset)*newWidth/oldWidth);jump=stage.scrollTop;}
+   queueSharp();
   };
   sizePage();
   number.max=String(doc.numPages);total.textContent=' / '+doc.numPages;number.disabled=false;if(chooser)chooser.disabled=false;
