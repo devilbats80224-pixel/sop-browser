@@ -221,9 +221,36 @@ try{
      await content.click();
      assert.equal(await page.locator('#preview').isVisible(),true,'Clicking on document content must not minimize');
      const active=page.locator('.document-panel:not([hidden])');
+     const geometry=await page.locator('.preview-head').evaluate(head=>{
+       const outer=head.getBoundingClientRect(),body=document.querySelector('.document-panel:not([hidden]) .document-reader').getBoundingClientRect();
+       const controls=[...head.querySelectorAll('button,input,a,summary')].filter(x=>!x.closest('.office-overflow-actions')).map(x=>x.getBoundingClientRect()).filter(x=>x.width&&x.height);
+       const centers=controls.map(x=>x.y+x.height/2);
+       return {top:outer.top,height:outer.height,bodyTop:body.top,bodyWidth:body.width,viewport:document.documentElement.clientWidth,
+        allInside:controls.every(x=>x.x>=outer.x&&x.right<=outer.right+1),range:Math.max(...centers)-Math.min(...centers)};
+     });
+     assert.ok(geometry.top===0&&geometry.height<=45&&Math.abs(geometry.bodyTop-geometry.height)<1&&geometry.bodyWidth===geometry.viewport&&geometry.allInside&&geometry.range<=5,
+       ext+' uses a single toolbar above full-width document content: '+JSON.stringify(geometry));
+     assert.equal(await page.locator('#zoom-value').inputValue(),'100',ext+' default scale');
+     assert.equal(await page.getByRole('button',{name:'框選翻譯',exact:true}).count(),0,'Region translation remains PDF-only');
      if(ext==='docx'){
       await active.getByText('文件末尾：復歸點檢已完成。',{exact:true}).scrollIntoViewIfNeeded();
       assert.ok(await active.locator('.document-reader').evaluate(el=>el.scrollTop>0),'Word end must be reachable by scrolling');
+      const reader=active.locator('.document-reader');
+      if(mobile){
+        await page.locator('#office-overflow summary').click();
+        const fit=page.locator('#office-overflow-actions').getByRole('button',{name:'適合整頁'});
+        await fit.click();
+        assert.equal(await page.locator('#office-overflow').getAttribute('open'),null);
+      }
+      await page.locator('#zoom-in').click();
+      const retained=await reader.evaluate(el=>{el.scrollTop=el.scrollHeight;return el.scrollTop;});
+      const zoom=await page.locator('#zoom-value').inputValue();
+      await page.locator('#minimize').click();
+      await open.click();
+      assert.equal(await reader.evaluate(el=>el.scrollTop),retained,'Reopening Word retains the scroll position');
+      assert.equal(await page.locator('#zoom-value').inputValue(),zoom,'Reopening Word retains zoom');
+      await page.locator('#zoom-value').fill('100');
+      await page.locator('#zoom-value').press('Enter');
      }else if(ext==='pptx'){
       assert.equal(await active.locator('.slide').count(),3);
       await active.getByText('第三張：復歸前確認',{exact:true}).scrollIntoViewIfNeeded();

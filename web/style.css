@@ -143,3 +143,21 @@ body[data-reading=true].with-workspace .shell.has-preview .preview{inset:0;borde
  .preview-head .pdf-page-bar button{font-size:13px;padding:3px 5px}
  .preview-head .preview-zoom button{font-size:12px;padding:3px 5px}
 }
+
+/* This compact toolbar applies only to Office and literal-text previews. */
+.office-overflow{display:none}
+.preview[data-compact-office] .preview-head{position:relative;z-index:1;flex-wrap:nowrap}
+@media(max-width:720px){
+ .preview[data-compact-office] .preview-head .reader-title{min-width:0}
+ .preview[data-compact-office] .preview-head :is(.preview-zoom,#minimize,.office-overflow){order:0;flex:none}
+ .preview[data-compact-office] .preview-head :is(.reader-doc-tools,#zoom-fit,#close){display:none}
+ .preview[data-compact-office] .preview-head :is(button,input,.office-overflow>summary){min-height:34px}
+ .preview[data-compact-office] .office-overflow{display:block}
+ .office-overflow>summary{display:grid;place-items:center;min-width:30px;border:1px solid #777a80;border-radius:6px;background:#3b3d40;color:#f1f3f4;cursor:pointer;list-style:none}
+ .office-overflow>summary::-webkit-details-marker{display:none}
+ .office-overflow>summary:focus-visible{outline:3px solid #079d91}
+ .office-overflow-actions{position:absolute;inset-inline-end:4px;top:calc(100% + 4px);z-index:2;display:grid;gap:2px;width:min(15rem,calc(100vw - 8px));max-height:calc(100dvh - 50px);overflow:auto;padding:5px;background:#303134;border:1px solid #777a80;border-radius:6px;box-shadow:0 5px 16px #0006}
+ .office-overflow-title{padding:6px;overflow-wrap:anywhere;font-size:12px}
+ .preview .office-overflow-actions .office-overflow-action{display:flex;align-items:center;justify-content:flex-start;text-align:start;min-height:36px;padding:4px 8px;color:#f1f3f4;background:#3b3d40;border:0;border-radius:4px;font:inherit}
+ .office-overflow-action:disabled{opacity:.5}
+}
