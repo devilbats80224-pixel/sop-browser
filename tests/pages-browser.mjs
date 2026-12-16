@@ -30,8 +30,8 @@ const childFixtures=new Map([
    if(e.source!==parent||e.origin!==location.origin||e.data.type!=='sop:open-pdf:v1'||e.data.file instanceof File||
       await e.data.file.slice(0,5).text()!=='%PDF-')throw Error('Expected anonymous, browser-only PDF bytes');
    const port=e.ports[0];
-   const render=page=>{const canvas=document.createElement('canvas');canvas.width=24;canvas.height=32;
-    const ctx=canvas.getContext('2d');ctx.fillStyle='#047656';ctx.fillRect(0,0,24,32);
+   const render=page=>{const canvas=document.createElement('canvas');canvas.width=600;canvas.height=800;
+    const ctx=canvas.getContext('2d');ctx.fillStyle='#047656';ctx.fillRect(0,0,600,800);
     canvas.toBlob(blob=>port.postMessage({type:'sop:preview:v1',page,blob,note:'第 3 頁至少 2 段保留英文'}));};
    const reply=page=>{
     document.documentElement.dataset.bridgeRequest=String(page);
@@ -91,7 +91,7 @@ try{
    context=await device.launchBrowser({serviceWorkers:'block',args:['--no-first-run','--no-default-browser-check','--disable-fre']});
  }else{
    browser=await (ios?webkit:chromium).launch(!ios&&process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{});
-   context=await browser.newContext({... (ios?devices['iPhone 13']:android?devices['Pixel 7']:{viewport:{width:1440,height:900}}),serviceWorkers:'block'});
+   context=await browser.newContext({... (ios?devices['iPhone 13']:android?devices['Pixel 7']:{viewport:{width:1440,height:650}}),serviceWorkers:'block'});
  }
  await context.addInitScript(()=>Object.defineProperty(window,'showDirectoryPicker',{value:undefined,configurable:true}));
  await context.route(/^https?:/,route=>{
@@ -141,6 +141,17 @@ try{
  assert.equal(await leaf.getAttribute('aria-current'),'true');
  assert.equal(await page.locator('.card').count(),8);
  }
+ const requireFullPage = async view=>{
+   const b=await view.evaluate(el=>{
+     const page=el.getBoundingClientRect();
+     const panel=el.closest('#preview').getBoundingClientRect();
+     const dock=document.querySelector('#dock').getBoundingClientRect();
+     return {top:page.top,bottom:page.bottom,left:page.left,right:page.right,
+       height:page.height,viewLeft:panel.left,viewRight:panel.right,viewBottom:Math.min(panel.bottom,dock.top||Infinity)};
+   });
+   assert.ok(b.height>100&&b.bottom<=b.viewBottom+1&&b.left>=b.viewLeft-1&&b.right<=b.viewRight+1,
+     'The complete PDF page must fit inside the visible panel: '+JSON.stringify(b));
+ };
  phase='preview four local documents and retain all tabs';
  for(const [ext,expected] of Object.entries({pdf:null,docx:'步驟一：確認腔室已冷卻。',pptx:'腔室保養：確認安全狀態',xlsx:'合格數量',txt:literal,md:'繁中維修紀錄'})){
    phase='open '+ext+' after prior documents were minimized';
@@ -158,14 +169,14 @@ try{
    if(expected)await page.getByText(expected,{exact:true}).waitFor();
    else{
      const first=page.locator('.pdf-viewer[data-rendered-page="1"] canvas');
-     await first.waitFor();const rendered=await first.evaluate(canvas=>canvas.toDataURL());
+     await first.waitFor();await requireFullPage(first);const rendered=await first.evaluate(canvas=>canvas.toDataURL());
      await page.getByRole('button',{name:'上一頁',exact:true}).isDisabled().then(value=>assert.equal(value,true));
      await page.getByRole('button',{name:'下一頁',exact:true}).click();
      await page.locator('.pdf-viewer[data-rendered-page="2"]').waitFor();
      await page.getByRole('spinbutton',{name:'PDF 頁碼'}).fill('3');
      await page.getByRole('spinbutton',{name:'PDF 頁碼'}).press('Enter');
      const last=page.locator('.pdf-viewer[data-rendered-page="3"] canvas');
-     await last.waitFor();
+     await last.waitFor();await requireFullPage(last);
      assert.notEqual(await last.evaluate(canvas=>canvas.toDataURL()),rendered,'Expected output pixels to change across actual pages');
      assert.equal(await page.getByRole('button',{name:'下一頁',exact:true}).isDisabled(),true);
      assert.match(await page.getByRole('link',{name:'另開 PDF ↗'}).getAttribute('href'),/^blob:/,'the actual original PDF remains a local Blob');
@@ -182,7 +193,15 @@ try{
  await page.frameLocator('iframe.translation-app').getByRole('heading',{name:'翻譯工具測試'}).waitFor();
  await page.getByRole('button',{name:'SOP 檔案庫',exact:true}).click();
  await page.getByRole('button',{name:'翻成中文',exact:true}).click();
- await page.locator('.pdf-viewer[data-translated-page="3"] img').waitFor();
+ const translatedPage=page.locator('.pdf-viewer[data-translated-page="3"] img');
+ await translatedPage.waitFor();await translatedPage.evaluate(img=>img.decode());await requireFullPage(translatedPage);
+ await page.getByRole('button',{name:'放大閱讀',exact:true}).click();
+ const zoom=await page.locator('.pdf-stage').evaluate(stage=>{
+   stage.scrollTop=stage.scrollHeight;
+   return {top:stage.scrollTop,height:stage.clientHeight,scrollHeight:stage.scrollHeight};
+ });
+ assert.ok(zoom.top>0&&zoom.scrollHeight-zoom.height-zoom.top<=2,'Magnified page bottom must remain reachable: '+JSON.stringify(zoom));
+ await page.getByRole('button',{name:'適合整頁',exact:true}).click();await requireFullPage(translatedPage);
  await page.getByText('中文草稿：本頁仍有至少 2 段英文。 檔案庫快捷翻譯不連網查詞。',{exact:true}).waitFor();
  await page.getByRole('button',{name:'看原文',exact:true}).click();
  await page.locator('.pdf-viewer[data-rendered-page="3"] canvas').waitFor();

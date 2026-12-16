@@ -12,8 +12,16 @@ export async function mountPdf(panel,{file,url,translate}){
  const total=document.createElement('span');bar.append(total);
  const next=button('下一頁');
  const status=document.createElement('p');status.role='status';status.textContent='正在讀取 PDF…';root.append(status);
- const canvas=document.createElement('canvas');root.append(canvas);
- const zh=document.createElement('img');zh.hidden=true;zh.alt='同頁繁體中文翻譯預覽';if(translate)root.append(zh);
+ const stage=document.createElement('div');stage.className='pdf-stage';stage.tabIndex=0;stage.setAttribute('role','region');stage.setAttribute('aria-label','PDF 頁面');root.append(stage);
+ root.dataset.fit='page';
+ const fit=button('放大閱讀');
+ fit.onclick=()=>{
+  const enlarged=root.dataset.fit==='width';
+  root.dataset.fit=enlarged?'page':'width';fit.textContent=enlarged?'放大閱讀':'適合整頁';
+  stage.scrollTop=0;stage.scrollLeft=0;
+ };
+ const canvas=document.createElement('canvas');stage.append(canvas);
+ const zh=document.createElement('img');zh.hidden=true;zh.alt='同頁繁體中文翻譯預覽';if(translate)stage.append(zh);
  let activeZh=false, port, frame, previewUrl, connectTimer, resultTimer, pendingPage=0, slowPage=0, shownPage=0, alive=false, translationNote='';
  const chooser=translate?button('翻成中文'):null;
  const retry=translate?button('重試翻譯'):null;
@@ -93,11 +101,11 @@ export async function mountPdf(panel,{file,url,translate}){
   documentTask=getDocument({...input,isEvalSupported:false,useWasm:false});
   const doc=await documentTask.promise;
   if(disposed)return;
-  number.max=String(doc.numPages);total.textContent=' / '+doc.numPages;number.disabled=false;if(chooser)chooser.disabled=false;
+  number.max=String(doc.numPages);total.textContent=' / '+doc.numPages;number.disabled=false;fit.disabled=false;if(chooser)chooser.disabled=false;
   async function go(wanted){
    if(disposed)return;
    const pageNo=Math.max(1,Math.min(doc.numPages,Math.trunc(Number(wanted)||current)));
-   current=pageNo;number.value=String(pageNo);if(activeZh)startBridge();zh.hidden=true;
+   current=pageNo;number.value=String(pageNo);stage.scrollTop=0;stage.scrollLeft=0;if(activeZh)startBridge();zh.hidden=true;
    prev.disabled=pageNo===1;next.disabled=pageNo===doc.numPages;
    delete root.dataset.renderedPage;
    const token=++epoch;
