@@ -2,7 +2,7 @@ import {getDocument, GlobalWorkerOptions} from './pdf.min.mjs';
 
 GlobalWorkerOptions.workerSrc=new URL('./pdf.worker.min.mjs',import.meta.url).href;
 
-export async function mountPdf(panel,{file,url,translate}){
+export async function mountPdf(panel,{file,url,translate,minimize}){
  const root=document.createElement('section');root.className='pdf-viewer';panel.append(root);
  const bar=document.createElement('div');bar.className='pdf-page-bar';root.append(bar);
  const button=(label)=>{const el=document.createElement('button');el.type='button';el.textContent=label;el.disabled=true;bar.append(el);return el;};
@@ -13,21 +13,23 @@ export async function mountPdf(panel,{file,url,translate}){
  const next=button('下一頁');
  const status=document.createElement('p');status.role='status';status.textContent='正在讀取 PDF…';root.append(status);
  const stage=document.createElement('div');stage.className='pdf-stage';stage.tabIndex=0;stage.setAttribute('role','region');stage.setAttribute('aria-label','PDF 頁面');root.append(stage);
- const canvas=document.createElement('canvas');stage.append(canvas);
+ const rail=document.createElement('div');rail.className='pdf-rail';stage.append(rail);
  const zh=document.createElement('img');zh.hidden=true;zh.alt='同頁繁體中文翻譯預覽';if(translate)stage.append(zh);
- let zoom=panel.previewZoom??100;
+ stage.addEventListener('click',event=>{if(event.target===stage||event.target===rail)minimize?.();});
+ let zoom=panel.previewZoom??100, fit=panel.previewFit??false;
+ let resetReaderSize=()=>{};
  function sizePage(){
   root.dataset.zoom=String(zoom);
   root.classList.toggle('pdf-custom-zoom',zoom!==100);
-  for(const [item,w,h] of [[canvas,canvas.width,canvas.height],[zh,zh.naturalWidth,zh.naturalHeight]]){
-    if(!w||!h||!stage.clientWidth||!stage.clientHeight||zoom===100){item.style.width='';continue;}
-    const fitWidth=Math.min(stage.clientWidth,stage.clientHeight*w/h);
-    item.style.width=Math.floor(fitWidth*zoom/100)+'px';
-  }
+  const w=zh.naturalWidth,h=zh.naturalHeight;
+  if(w&&h&&stage.clientWidth&&stage.clientHeight&&zoom!==100){
+   zh.style.width=Math.floor(Math.min(stage.clientWidth,stage.clientHeight*w/h)*zoom/100)+'px';
+  }else zh.style.width='';
+  resetReaderSize();
  }
  const observer=new ResizeObserver(sizePage);observer.observe(stage);
  zh.addEventListener('load',sizePage);
- panel.pdfSetZoom=value=>{zoom=value;sizePage();};
+ panel.pdfSetZoom=(value,fitPage)=>{zoom=value;fit=!!fitPage;sizePage();};
  sizePage();
  let activeZh=false, port, frame, previewUrl, connectTimer, resultTimer, pendingPage=0, slowPage=0, shownPage=0, alive=false, translationNote='';
  const chooser=translate?button('翻成中文'):null;
@@ -35,9 +37,16 @@ export async function mountPdf(panel,{file,url,translate}){
  if(retry)retry.hidden=true;
  const clearResultWait=()=>{clearTimeout(resultTimer);resultTimer=null;pendingPage=0;slowPage=0;};
  const reset=()=>{clearTimeout(connectTimer);clearResultWait();port?.close();port=null;frame?.remove();frame=null;alive=false;};
+ let originalTop=0,originalLeft=0;
  const updateSide=()=>{
-  canvas.hidden=activeZh&&shownPage===current;
-  zh.hidden=!canvas.hidden;
+  const showing=activeZh&&shownPage===current;
+  if(showing!==rail.hidden){
+   if(showing){originalTop=stage.scrollTop;originalLeft=stage.scrollLeft;}
+   rail.hidden=showing;stage.dataset.translation=String(showing);
+   if(showing){stage.scrollTop=0;stage.scrollLeft=0;}
+   else{stage.scrollTop=originalTop;stage.scrollLeft=originalLeft;}
+  }
+  zh.hidden=!showing;
   if(chooser){
    chooser.textContent=activeZh?'看原文':'翻成中文';chooser.setAttribute('aria-pressed',String(activeZh));
    retry.hidden=!(activeZh&&slowPage===current&&shownPage!==current);retry.disabled=retry.hidden;
@@ -50,7 +59,7 @@ export async function mountPdf(panel,{file,url,translate}){
     status.hidden=false;
    }
    else status.hidden=true;
-  }
+  }else status.hidden=true;
  };
  const failure=()=>{reset();activeZh=false;updateSide();status.hidden=false;status.textContent='翻譯工具無法載入。原文仍可瀏覽，也可再試。';};
  function requestPage(page){
@@ -100,39 +109,112 @@ export async function mountPdf(panel,{file,url,translate}){
   reset();updateSide();startBridge();
  };
  panel.pdfReleaseBridge=reset;
- let documentTask,rendering,disposed=false,epoch=0,current=1;
- panel.pdfCleanup=()=>{observer.disconnect();delete panel.pdfSetZoom;disposed=true;epoch++;reset();if(previewUrl)URL.revokeObjectURL(previewUrl);rendering?.cancel();const quit=documentTask?.destroy();quit?.catch(()=>{});};
+ let documentTask,doc,disposed=false,current=1,pendingFrame=null,jump=null;
+ const slots=[],frames=new Map();
+ function discard(frame){
+  frame.cancelled=true;frame.task?.cancel();frame.canvas?.remove();
+ }
+ panel.pdfCleanup=()=>{
+  observer.disconnect();delete panel.pdfSetZoom;disposed=true;reset();
+  if(pendingFrame!==null)cancelAnimationFrame(pendingFrame);
+  if(previewUrl)URL.revokeObjectURL(previewUrl);
+  for(const frame of frames.values())discard(frame);frames.clear();
+  const quit=documentTask?.destroy();quit?.catch(()=>{});
+ };
+ function position(index,offset=0){
+  const paper=slots[index-1];
+  if(paper&&!rail.hidden&&stage.clientHeight){stage.scrollTop=paper.offsetTop+offset;}
+ }
+ function setCurrent(page){
+  if(current!==page){current=page;delete root.dataset.renderedPage;}
+  number.value=String(current);prev.disabled=current===1;next.disabled=current===doc.numPages;
+  if(frames.get(current)?.ready)root.dataset.renderedPage=String(current);
+ }
+ function paint(index){
+  if(frames.has(index))return frames.get(index).done;
+  const paper=slots[index-1],frame={};frames.set(index,frame);
+  frame.done=(async()=>{
+   try {
+    const p=await doc.getPage(index);
+    if(disposed||frame.cancelled)return;
+    const base=p.getViewport({scale:1});
+    const visible=slots[current-1],oldTop=visible?.offsetTop;
+    paper.style.aspectRatio=String(base.width/base.height);
+    if(!rail.hidden&&index<current&&Number.isFinite(oldTop))stage.scrollTop+=visible.offsetTop-oldTop;
+    const px=Math.min(2,devicePixelRatio||1)*Math.max(420,paper.clientWidth||720);
+    const v=p.getViewport({scale:Math.min(px/base.width,2000/Math.max(base.width,base.height))});
+    const canvas=document.createElement('canvas');frame.canvas=canvas;canvas.hidden=true;
+    canvas.width=Math.ceil(v.width);canvas.height=Math.ceil(v.height);paper.append(canvas);
+    frame.task=p.render({canvas,viewport:v});await frame.task.promise;
+    if(disposed||frame.cancelled)return;
+    frame.ready=true;canvas.hidden=false;
+    if(index===current){root.dataset.renderedPage=String(index);updateSide();}
+   }catch(error){
+    if(!disposed&&!frame.cancelled&&error.name!=='RenderingCancelledException'&&index===current){
+     status.hidden=false;status.textContent='無法顯示這一頁。請嘗試其他頁。';
+    }
+   }
+  })();
+  return frame.done;
+ }
+ function paintNear(){
+  const radius=zoom<=50?3:1;
+  for(const [index,frame] of frames)if(Math.abs(index-current)>radius+1){discard(frame);frames.delete(index);}
+  const selected=paint(current);
+  for(let delta=1;delta<=radius;delta++)for(const index of [current+delta,current-delta])if(slots[index-1])paint(index);
+  return selected;
+ }
+ function syncScroll(){
+  if(!doc||disposed||rail.hidden||!stage.clientHeight)return;
+  if(jump!==null&&Math.abs(stage.scrollTop-jump)<2){jump=null;return;}
+  jump=null;
+  const y=stage.scrollTop+Math.min(80,stage.clientHeight/4);
+  let lo=0,hi=slots.length-1;
+  if(stage.scrollTop>0&&stage.scrollHeight-stage.clientHeight-stage.scrollTop<2)lo=hi;
+  while(lo<hi){
+   const mid=Math.floor((lo+hi+1)/2);
+   if(slots[mid].offsetTop<=y)lo=mid;else hi=mid-1;
+  }
+  if(current!==lo+1){setCurrent(lo+1);paintNear();if(activeZh){updateSide();startBridge();}}
+ }
+ stage.addEventListener('scroll',()=>{
+  if(pendingFrame!==null||disposed)return;
+  pendingFrame=requestAnimationFrame(()=>{pendingFrame=null;syncScroll();});
+ },{passive:true});
+ async function go(wanted){
+  if(disposed||!doc)return;
+  const page=Math.max(1,Math.min(doc.numPages,Math.trunc(Number(wanted)||current)));
+  setCurrent(page);updateSide();
+  position(page);jump=stage.scrollTop;
+  if(activeZh)startBridge();
+  await paintNear();
+ }
  try{
   const input=file?{data:new Uint8Array(await file.arrayBuffer())}:{url};
   if(disposed)return;
   documentTask=getDocument({...input,isEvalSupported:false,useWasm:false});
-  const doc=await documentTask.promise;
+  doc=await documentTask.promise;
   if(disposed)return;
-  number.max=String(doc.numPages);total.textContent=' / '+doc.numPages;number.disabled=false;if(chooser)chooser.disabled=false;
-  async function go(wanted){
-   if(disposed)return;
-   const pageNo=Math.max(1,Math.min(doc.numPages,Math.trunc(Number(wanted)||current)));
-   current=pageNo;number.value=String(pageNo);stage.scrollTop=0;stage.scrollLeft=0;if(activeZh)startBridge();zh.hidden=true;
-   prev.disabled=pageNo===1;next.disabled=pageNo===doc.numPages;
-   delete root.dataset.renderedPage;
-   const token=++epoch;
-   status.hidden=false;status.textContent='正在顯示第 '+pageNo+' 頁…';canvas.hidden=true;
-   rendering?.cancel();
-   try{
-    const p=await doc.getPage(pageNo);
-    if(disposed||token!==epoch)return;
-    const base=p.getViewport({scale:1});
-    const px=Math.min(2,devicePixelRatio||1)*Math.max(280,root.clientWidth||360);
-    const v=p.getViewport({scale:Math.min(px/base.width,2000/Math.max(base.width,base.height))});
-    canvas.width=Math.ceil(v.width);canvas.height=Math.ceil(v.height);sizePage();
-    rendering=p.render({canvas,viewport:v});
-    await rendering.promise;
-    if(disposed||token!==epoch)return;
-    root.dataset.renderedPage=String(pageNo);if(chooser)updateSide();else{canvas.hidden=false;status.hidden=true;}
-   }catch(error){
-    if(!disposed&&token===epoch&&error.name!=='RenderingCancelledException')status.textContent='無法顯示這一頁。請嘗試其他頁。';
-   }
+  const first=(await doc.getPage(1)).getViewport({scale:1});
+  if(disposed)return;
+  for(let i=1;i<=doc.numPages;i++){
+   const paper=document.createElement('div');paper.className='pdf-paper';paper.dataset.page=String(i);
+   paper.setAttribute('aria-label','第 '+i+' 頁');paper.style.aspectRatio=String(first.width/first.height);
+   rail.append(paper);slots.push(paper);
   }
+  resetReaderSize=()=>{
+   if(!stage.clientWidth||!stage.clientHeight||rail.hidden)return;
+   const paper=slots[current-1],oldWidth=paper.clientWidth;
+   const offset=stage.scrollTop-paper.offsetTop;
+   const max=Math.max(100,stage.clientWidth-32);
+   const fitWidth=fit?Math.min(max,Math.max(100,stage.clientHeight-28)*first.width/first.height):Math.min(max,820);
+   const width=Math.floor(fitWidth*zoom/100);
+   if(width===oldWidth)return;
+   rail.style.setProperty('--paper-width',width+'px');
+   if(oldWidth){position(current,Math.max(0,offset)*width/oldWidth);jump=stage.scrollTop;}
+  };
+  sizePage();
+  number.max=String(doc.numPages);total.textContent=' / '+doc.numPages;number.disabled=false;if(chooser)chooser.disabled=false;
   prev.onclick=()=>go(current-1);next.onclick=()=>go(current+1);
   number.onchange=()=>go(number.value);number.onkeydown=(event)=>{if(event.key==='Enter')go(number.value);};
   await go(1);

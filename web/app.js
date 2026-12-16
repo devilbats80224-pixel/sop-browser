@@ -290,17 +290,16 @@ async function makePanel(entry,panel){
    if(!panel.isConnected)return;
    url=URL.createObjectURL(new Blob([file],{type:'application/pdf'}));panel.dataset.blob=url;
   }
-  const f=make('iframe','pdf-frame');f.title='PDF 預覽：'+entry.name;f.src=url;
-  const a=make('a','source','另開 PDF ↗');a.href=f.src;a.target='_blank';a.rel='noopener';actions.append(a);
+  const a=make('a','source','另開 PDF ↗');a.href=url;a.target='_blank';a.rel='noopener';actions.append(a);
   const canTranslate=staticPages&&!!file;
-  if(!appleMobile&&!canTranslate){panel.append(f);return;}
   try{
    const {mountPdf}=await import(new URL('./mobile-pdf.mjs',scriptBase));
-   if(panel.isConnected)await mountPdf(panel,{file,url,translate:canTranslate?new URL('../offline-manual-translator/sop-pdf.html',scriptBase):null});
+   if(panel.isConnected)await mountPdf(panel,{file,url,minimize:minimizePreview,translate:canTranslate?new URL('../offline-manual-translator/sop-pdf.html',scriptBase):null});
   }catch{if(panel.isConnected)notice(panel,'PDF 預覽元件無法載入。請重新整理後再試。');}
   return;
  }
- const sheet=make('div','office-sheet');panel.append(sheet);const body=make('div','office-content');sheet.append(body);notice(body,'讀取同一份原檔…');
+ const sheet=make('div','office-sheet document-reader');panel.append(sheet);const body=make('div','office-content');sheet.append(body);
+ sheet.onclick=event=>{if(event.target===sheet)minimizePreview();};notice(body,'讀取同一份原檔…');
  if(SopLocal.isText(entry.kind)){
   async function loadText(legacy=false){
    try{
@@ -398,22 +397,23 @@ function syncPreview(){
 }
 function closeTab(id){const p=state.open.get(id)?.panel;p?.pdfCleanup?.();if(p?.dataset.blob)URL.revokeObjectURL(p.dataset.blob);p?.remove();state.open.delete(id);if(state.active===id)state.active=[...state.open.keys()].at(-1)||null;syncPreview();}
 function paintPreviewZoom(item){
- const value=item.zoom;item.panel.previewZoom=value;
+ const value=item.zoom;item.panel.previewZoom=value;item.panel.previewFit=!!item.fit;
  item.panel.style.setProperty('--preview-zoom',String(value/100));
- item.panel.pdfSetZoom?.(value);
+ item.panel.pdfSetZoom?.(value,item.fit);
  $('zoom-value').value=String(value);
  $('zoom-out').disabled=value<=25;$('zoom-in').disabled=value>=400;
 }
-function setPreviewZoom(value){
+function setPreviewZoom(value,fit=false){
  const item=state.open.get(state.active);
  if(!item)return;
+ item.fit=fit;
  if(Number.isFinite(value))item.zoom=Math.max(25,Math.min(400,Math.round(value)));
  paintPreviewZoom(item);
 }
 const stepZoom=(direction)=>{const item=state.open.get(state.active);if(item)setPreviewZoom(item.zoom+25*direction);};
 $('zoom-out').onclick=()=>stepZoom(-1);
 $('zoom-in').onclick=()=>stepZoom(1);
-$('zoom-fit').onclick=()=>setPreviewZoom(100);
+$('zoom-fit').onclick=()=>setPreviewZoom(100,true);
 $('zoom-value').onchange=()=>setPreviewZoom($('zoom-value').valueAsNumber);
 $('zoom-value').onkeydown=event=>{if(event.key==='Enter')setPreviewZoom($('zoom-value').valueAsNumber);};
 $('preview').addEventListener('wheel',event=>{

@@ -35,13 +35,13 @@ try {
  const hide=async()=>{
   await page.locator('#minimize').click();
   await page.locator('#preview').waitFor({state:'hidden'});
-  // Chromium composites its native PDF frame independently: let the new library frame paint before sending the next pointer click.
+  // Wait for the document reader to finish layout: let the new library frame paint before sending the next pointer click.
   await page.evaluate(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok))));
  };
  phase='click PDF and ensure renderer receives original bytes';
  const fetched=page.waitForResponse(r=>r.url().includes('/api/pdf/')&&(r.status()===200||r.status()===206));
- await open('pdf').click(); await fetched; await page.locator('iframe.pdf-frame').waitFor();
- const pdfHandle=await page.locator('iframe.pdf-frame').elementHandle();
+ await open('pdf').click(); await fetched; await page.locator('.pdf-viewer[data-rendered-page="1"]').waitFor();
+ const pdfHandle=await page.locator('.pdf-viewer[data-rendered-page="1"]').elementHandle();
  await hide();assert.equal(await q.inputValue(),'腔室 demo');
  phase='click DOCX then minimize, keep original preview alive';
  await open('docx').click();await page.getByText('步驟一：確認腔室已冷卻。',{exact:true}).waitFor();
@@ -51,7 +51,7 @@ try {
  await hide();await open('xlsx').click();await page.getByText('合格數量',{exact:true}).waitFor();
  assert.equal(await page.locator('.dock-tab').count(),4);
  await page.locator('.dock-tab .tab-open').first().click();
- assert.equal(await pdfHandle.evaluate(el=>el===document.querySelector('iframe.pdf-frame')),true,'expected the original PDF frame to remain, actual a recreated frame');
+ assert.equal(await pdfHandle.evaluate(el=>el===document.querySelector('.pdf-viewer[data-rendered-page="1"]')),true,'expected the original PDF reader to remain, actual a recreated frame');
  await hide();
  phase='discover added file without refresh, then preserve favorite after moving and renaming';
  const star=page.locator('.card').filter({has:page.locator('.badge.pdf')}).locator('button.star');
@@ -70,7 +70,7 @@ try {
  await q.fill('新增');await page.getByText('新增 Word',{exact:true}).waitFor({timeout:12000});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true,'expected no horizontal page overflow');
  assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
- console.log('Verified 4 one-click formats, 4 retained tabs, minimized search, same PDF frame, automatic file-add and rename + stable favorite, no external traffic.');
+ console.log('Verified 4 one-click formats, 4 retained tabs, minimized search, same PDF reader, automatic file-add and rename + stable favorite, no external traffic.');
 } catch (e) {
  console.error('Failed step / case: '+phase+'; expected the behavior in the assertion, actual: '+e.message);
  throw e;

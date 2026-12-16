@@ -208,16 +208,26 @@ try{
      assert.ok(layout.dockHeight>0 && layout.libraryBottom<=layout.dockTop+1,
        'Expected the dock below the mobile library, not covering document hit targets: '+JSON.stringify(layout));
    }
-   if(expected)await page.getByText(expected,{exact:true}).waitFor();
-   else{
-     const first=page.locator('.pdf-viewer[data-rendered-page="1"] canvas');
-     await first.waitFor();await requireFullPage(first);const rendered=await first.evaluate(canvas=>canvas.toDataURL());
-     await page.getByRole('button',{name:'上一頁',exact:true}).isDisabled().then(value=>assert.equal(value,true));
-     await page.getByRole('button',{name:'下一頁',exact:true}).click();
+   if(expected){
+     const content=page.getByText(expected,{exact:true});
+     await content.waitFor();
+     await content.click();
+     assert.equal(await page.locator('#preview').isVisible(),true,'Clicking on document content must not minimize');
+   }else{
+     const first=page.locator('.pdf-viewer[data-rendered-page="1"] .pdf-paper[data-page="1"] canvas');
+     await first.waitFor();
+     assert.equal(await page.locator('.pdf-paper').count(),3,'Open the complete PDF as one continuous scroll surface');
+     const rendered=await first.evaluate(canvas=>canvas.toDataURL());
+     assert.equal(await page.getByRole('button',{name:'上一頁',exact:true}).isDisabled(),true);
+     await first.click({position:{x:20,y:20}});
+     assert.equal(await page.locator('#preview').isVisible(),true,'Clicking on paper must not minimize');
+     await page.locator('.pdf-stage').evaluate(stage=>{stage.scrollTop=stage.querySelector('[data-page="2"]').offsetTop;});
      await page.locator('.pdf-viewer[data-rendered-page="2"]').waitFor();
+     assert.equal(await page.getByRole('spinbutton',{name:'PDF 頁碼'}).inputValue(),'2','Scrolling changes the active page without using the toolbar');
+     await page.getByRole('button',{name:'適合整頁',exact:true}).click();
      await page.getByRole('spinbutton',{name:'PDF 頁碼'}).fill('3');
      await page.getByRole('spinbutton',{name:'PDF 頁碼'}).press('Enter');
-     const last=page.locator('.pdf-viewer[data-rendered-page="3"] canvas');
+     const last=page.locator('.pdf-viewer[data-rendered-page="3"] .pdf-paper[data-page="3"] canvas');
      await last.waitFor();await requireFullPage(last);
      assert.notEqual(await last.evaluate(canvas=>canvas.toDataURL()),rendered,'Expected output pixels to change across actual pages');
      assert.equal(await page.getByRole('button',{name:'下一頁',exact:true}).isDisabled(),true);
@@ -229,14 +239,18 @@ try{
      assert.equal(await scale.inputValue(),'125');
      assert.equal(await page.locator('.document-panel:not([hidden]) .office-content').evaluate(el=>getComputedStyle(el).zoom),'1.25');
    }
-   const backdrop=page.locator('#preview-backdrop');
-   await backdrop.click({position:{x:3,y:50}});
+   const gutter=page.locator(expected?'.document-panel:not([hidden]) .document-reader':'.pdf-stage');
+   await gutter.click({position:{x:5,y:35}});
+
    await page.locator('#preview').waitFor({state:'hidden'});
    await page.locator('.dock-tab .tab-open').last().click();
    if(expected){
     await page.getByText(expected,{exact:true}).waitFor();
     assert.equal(await page.getByRole('spinbutton',{name:'縮放比例'}).inputValue(),'125','document zoom survives minimizing');
-   }else await page.locator('.pdf-viewer[data-rendered-page="3"] canvas').waitFor();
+   }else {
+    await page.locator('.pdf-viewer[data-rendered-page="3"] .pdf-paper[data-page="3"] canvas').waitFor();
+    assert.equal(await page.getByRole('spinbutton',{name:'PDF 頁碼'}).inputValue(),'3','closing from the dark gutter preserves the scroll position');
+   }
    await page.locator('#minimize').click();
    await page.locator('#preview').waitFor({state:'hidden'});
  }
@@ -265,7 +279,7 @@ try{
  await page.getByRole('button',{name:'適合整頁',exact:true}).click();assert.equal(await scale.inputValue(),'100');await requireFullPage(translatedPage);
  await page.getByText('中文草稿：本頁仍有至少 2 段英文。 檔案庫快捷翻譯不連網查詞。',{exact:true}).waitFor();
  await page.getByRole('button',{name:'看原文',exact:true}).click();
- await page.locator('.pdf-viewer[data-rendered-page="3"] canvas').waitFor();
+ await page.locator('.pdf-viewer[data-rendered-page="3"] .pdf-paper[data-page="3"] canvas').waitFor();
  await page.getByRole('button',{name:'翻成中文',exact:true}).click();
  await page.getByRole('button',{name:'上一頁',exact:true}).click();
  await page.locator('.pdf-viewer[data-translated-page="2"] img').waitFor();
@@ -275,7 +289,7 @@ try{
  await page.getByRole('button',{name:'SOP 檔案庫',exact:true}).click();
  await page.getByRole('button',{name:'看原文',exact:true}).click();
  await page.getByRole('button',{name:'上一頁',exact:true}).click();
- await page.locator('.pdf-viewer[data-rendered-page="1"] canvas').waitFor();
+ await page.locator('.pdf-viewer[data-rendered-page="1"] .pdf-paper[data-page="1"] canvas').waitFor();
  holdTranslationResponse=true;
  await page.clock.install();
  await page.getByRole('button',{name:'翻成中文',exact:true}).click();
@@ -284,9 +298,9 @@ try{
  await page.clock.fastForward(91_000);
  await page.getByText(/還沒收到第 1 頁的翻譯預覽.*原文/u).waitFor();
  await page.getByRole('button',{name:'重試翻譯'}).waitFor();
- await page.locator('.pdf-viewer[data-rendered-page="1"] canvas').waitFor();
+ await page.locator('.pdf-viewer[data-rendered-page="1"] .pdf-paper[data-page="1"] canvas').waitFor();
  await previewBridge.locator('html').evaluate(()=>globalThis.sendFixturePreview(3));
- await page.locator('.pdf-viewer[data-rendered-page="1"] canvas').waitFor();
+ await page.locator('.pdf-viewer[data-rendered-page="1"] .pdf-paper[data-page="1"] canvas').waitFor();
  await previewBridge.locator('html').evaluate(()=>globalThis.sendFixturePreview(1));
  await page.locator('.pdf-viewer[data-translated-page="1"] img').waitFor();
  assert.equal(await page.getByRole('button',{name:'重試翻譯'}).isVisible(),false);

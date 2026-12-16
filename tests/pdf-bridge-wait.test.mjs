@@ -11,7 +11,7 @@ const program=readFileSync(new URL('../web/mobile-pdf.mjs',import.meta.url),'utf
 async function harness(){
  const widgets=[],channels=[],cbs=new Map();let clock=0,id=0;
  function element(tag){
-  const o={tag,dataset:{},events:{},hidden:false,clientWidth:360,clientHeight:640,style:{},classList:{toggle(){}},append(){},setAttribute(){},
+  const o={tag,dataset:{},events:{},hidden:false,clientWidth:360,clientHeight:640,style:{setProperty(){}},offsetTop:0,classList:{toggle(){}},append(){},setAttribute(){},
    addEventListener(type,cb){this.events[type]=cb;},remove(){this.removed=true;},
    contentWindow:{postMessage(packet){o.open=packet;}}};widgets.push(o);return o;
  }
