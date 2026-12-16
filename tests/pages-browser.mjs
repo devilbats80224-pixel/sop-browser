@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {pdfTool,closePdfTools} from './pdf-toolbar-control.mjs';
 import {createServer} from 'node:http';
 import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -273,21 +274,33 @@ try{
      const first=page.locator('.pdf-viewer[data-rendered-page="1"] .pdf-paper[data-page="1"] canvas');
      await first.waitFor();
      assert.equal(await page.locator('.pdf-paper').count(),3,'Open the complete PDF as one continuous scroll surface');
+     const toolbar=await page.locator('.preview-head').evaluate(head=>{
+       const h=head.getBoundingClientRect(),stage=document.querySelector('.document-panel:not([hidden]) .pdf-stage').getBoundingClientRect();
+       const controls=[...head.querySelectorAll('button,input,a,summary')].map(x=>x.getBoundingClientRect()).filter(x=>x.width&&x.height);
+       return {height:h.height,start:h.top,stageTop:stage.top,stageWidth:stage.width,viewport:document.documentElement.clientWidth,
+        allInside:controls.every(x=>x.left>=h.left&&x.right<=h.right+1&&x.top>=h.top&&x.bottom<=h.bottom+1),
+        centerRange:Math.max(...controls.map(x=>x.top+x.height/2))-Math.min(...controls.map(x=>x.top+x.height/2))};
+     });
+     assert.ok(toolbar.height<=45&&toolbar.start===0&&toolbar.stageTop>=toolbar.height&&toolbar.stageWidth===toolbar.viewport&&toolbar.allInside&&toolbar.centerRange<=5,
+       'Original PDF page and direct tools must fit under a single toolbar row: '+JSON.stringify(toolbar));
+     assert.ok(await page.getByRole('button',{name:'框選翻譯',exact:true}).isVisible(),'The selected PDF has a visible region action, not only a menu entry');
      const rendered=await first.evaluate(canvas=>canvas.toDataURL());
-     assert.equal(await page.getByRole('button',{name:'上一頁',exact:true}).isDisabled(),true);
+     assert.equal(await (await pdfTool(page,'button','上一頁')).isDisabled(),true);
+     await closePdfTools(page);
      await first.click({position:{x:20,y:20}});
      assert.equal(await page.locator('#preview').isVisible(),true,'Clicking on paper must not minimize');
      await page.locator('.pdf-stage').evaluate(stage=>{stage.scrollTop=stage.querySelector('[data-page="2"]').offsetTop;});
      await page.locator('.pdf-viewer[data-rendered-page="2"]').waitFor();
      assert.equal(await page.getByRole('spinbutton',{name:'PDF 頁碼'}).inputValue(),'2','Scrolling changes the active page without using the toolbar');
-     await page.getByRole('button',{name:'適合整頁',exact:true}).click();
+     await (await pdfTool(page,'button','適合整頁')).click();
      await page.getByRole('spinbutton',{name:'PDF 頁碼'}).fill('3');
      await page.getByRole('spinbutton',{name:'PDF 頁碼'}).press('Enter');
      const last=page.locator('.pdf-viewer[data-rendered-page="3"] .pdf-paper[data-page="3"] canvas');
      await last.waitFor();await requireFullPage(last);
      assert.notEqual(await last.evaluate(canvas=>canvas.toDataURL()),rendered,'Expected output pixels to change across actual pages');
-     assert.equal(await page.getByRole('button',{name:'下一頁',exact:true}).isDisabled(),true);
-     assert.match(await page.getByRole('link',{name:'另開 PDF ↗'}).getAttribute('href'),/^blob:/,'the actual original PDF remains a local Blob');
+     assert.equal(await (await pdfTool(page,'button','下一頁')).isDisabled(),true);
+     assert.match(await (await pdfTool(page,'link','另開 PDF ↗')).getAttribute('href'),/^blob:/,'the actual original PDF remains a local Blob');
+     await closePdfTools(page);
    }
    if(expected){
      const scale=page.getByRole('spinbutton',{name:'縮放比例'});
@@ -318,10 +331,10 @@ try{
  phase='verify only viewer assets were needed before requesting translation';
  assert.deepEqual(requests.slice(baseline.length).sort(),pdfAssets.map(file=>prefix+file).sort(), 'Only pinned SOP-origin viewer assets may load after selection');
  phase='two workspaces retain the same open SOP page and pass only a local PDF Blob';
- await page.getByRole('button',{name:'翻譯翻譯',exact:true}).click();
+ await (await pdfTool(page,'button','翻譯翻譯')).click();
  await page.frameLocator('iframe.translation-app').getByRole('heading',{name:'翻譯工具測試'}).waitFor();
  await page.getByRole('button',{name:'SOP 檔案庫',exact:true}).click();
- await page.getByRole('button',{name:'翻成中文',exact:true}).click();
+ await (await pdfTool(page,'button','翻成中文')).click();
  const translatedPage=page.locator('.pdf-viewer[data-translated-page="3"] img');
  await translatedPage.waitFor();await translatedPage.evaluate(img=>img.decode());await requireFullPage(translatedPage);
  const scale=page.getByRole('spinbutton',{name:'縮放比例'});
@@ -334,28 +347,29 @@ try{
    return {top:stage.scrollTop,height:stage.clientHeight,scrollHeight:stage.scrollHeight};
  });
  assert.ok(zoom.top>0&&zoom.scrollHeight-zoom.height-zoom.top<=2,'Magnified page bottom must remain reachable: '+JSON.stringify(zoom));
- await page.getByRole('button',{name:'適合整頁',exact:true}).click();assert.equal(await scale.inputValue(),'100');await requireFullPage(translatedPage);
+ await (await pdfTool(page,'button','適合整頁')).click();assert.equal(await scale.inputValue(),'100');await requireFullPage(translatedPage);
  await page.getByText('中文草稿：本頁仍有至少 2 段英文。 檔案庫快捷翻譯不連網查詞。',{exact:true}).waitFor();
- await page.getByRole('button',{name:'看原文',exact:true}).click();
+ await (await pdfTool(page,'button','看原文')).click();
  await page.locator('.pdf-viewer[data-rendered-page="3"] .pdf-paper[data-page="3"] canvas').waitFor();
- await page.getByRole('button',{name:'翻成中文',exact:true}).click();
- await page.getByRole('button',{name:'上一頁',exact:true}).click();
+ await (await pdfTool(page,'button','翻成中文')).click();
+ await (await pdfTool(page,'button','上一頁')).click();
  await page.locator('.pdf-viewer[data-translated-page="2"] img').waitFor();
  assert.deepEqual(requests.filter(path=>path.startsWith(translator)).sort(),[translator,translator+'sop-pdf.html'].sort());
  phase='ACK without page result: original remains readable and late right-page result still arrives';
- await page.getByRole('button',{name:'翻譯翻譯',exact:true}).click();
+ await (await pdfTool(page,'button','翻譯翻譯')).click();
  await page.getByRole('button',{name:'SOP 檔案庫',exact:true}).click();
- await page.getByRole('button',{name:'看原文',exact:true}).click();
- await page.getByRole('button',{name:'上一頁',exact:true}).click();
+ await (await pdfTool(page,'button','看原文')).click();
+ await (await pdfTool(page,'button','上一頁')).click();
  await page.locator('.pdf-viewer[data-rendered-page="1"] .pdf-paper[data-page="1"] canvas').waitFor();
  holdTranslationResponse=true;
  await page.clock.install();
- await page.getByRole('button',{name:'翻成中文',exact:true}).click();
+ await (await pdfTool(page,'button','翻成中文')).click();
  const previewBridge=page.frameLocator('iframe[title="離線 PDF 翻譯引擎"]');
  await previewBridge.locator('[data-bridge-request="1"]').waitFor({state:'attached'});
  await page.clock.fastForward(91_000);
  await page.getByText(/還沒收到第 1 頁的翻譯預覽.*原文/u).waitFor();
- await page.getByRole('button',{name:'重試翻譯'}).waitFor();
+ await pdfTool(page,'button','重試翻譯');
+ await closePdfTools(page);
  await page.locator('.pdf-viewer[data-rendered-page="1"] .pdf-paper[data-page="1"] canvas').waitFor();
  await previewBridge.locator('html').evaluate(()=>globalThis.sendFixturePreview(3));
  await page.locator('.pdf-viewer[data-rendered-page="1"] .pdf-paper[data-page="1"] canvas').waitFor();
@@ -398,8 +412,8 @@ try{
  await page.locator('#single-files').setInputFiles(avd?{name:'mixed-reader.pdf',mimeType:'application/pdf',buffer:await readFile(mixed)}:mixed);
  await card('pdf').locator('button.open').click();
  await page.locator('.pdf-viewer[data-rendered-page="1"]').waitFor();
- await page.getByRole('button',{name:'適合整頁',exact:true}).click();
- await page.getByRole('button',{name:'下一頁',exact:true}).click();
+ await (await pdfTool(page,'button','適合整頁')).click();
+ await (await pdfTool(page,'button','下一頁')).click();
  const portrait=page.locator('.pdf-viewer[data-rendered-page="2"] .pdf-paper[data-page="2"] canvas');
  await portrait.waitFor();
  const fitRead=await portrait.evaluate(el=>{const stage=el.closest('.pdf-stage').getBoundingClientRect(),r=el.getBoundingClientRect();return {bounds:r.height,available:stage.height,fits:r.top>=stage.top-1&&r.bottom<=stage.bottom+1};});
