@@ -11,7 +11,7 @@ const program=readFileSync(new URL('../web/mobile-pdf.mjs',import.meta.url),'utf
 async function harness(){
  const widgets=[],channels=[],cbs=new Map();let clock=0,id=0;
  function element(tag){
-  const o={tag,dataset:{},events:{},hidden:false,clientWidth:360,append(){},setAttribute(){},
+  const o={tag,dataset:{},events:{},hidden:false,clientWidth:360,clientHeight:640,style:{},classList:{toggle(){}},append(){},setAttribute(){},
    addEventListener(type,cb){this.events[type]=cb;},remove(){this.removed=true;},
    contentWindow:{postMessage(packet){o.open=packet;}}};widgets.push(o);return o;
  }
@@ -20,7 +20,13 @@ async function harness(){
  class Channel{
   constructor(){this.port1={close(){this.closed=true;},postMessage(p){this.lastRequest=p;}};this.port2={};channels.push(this.port1);}
  }
- const context={document:{createElement:element},getDocument,devicePixelRatio:1,crypto:globalThis.crypto,MessageChannel:Channel,Blob,
+ const observations=[];
+ class ResizeObserver{
+  constructor(cb){this.cb=cb;observations.push(this);}
+  observe(target){this.target=target;this.cb();}
+  disconnect(){this.disconnected=true;}
+ }
+ const context={ResizeObserver,document:{createElement:element},getDocument,devicePixelRatio:1,crypto:globalThis.crypto,MessageChannel:Channel,Blob,
   URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},location:{origin:'https://test.invalid'},
   setTimeout(fn,ms){cbs.set(++id,{at:clock+ms,fn});return id;},
   clearTimeout(key){cbs.delete(key);}};
@@ -33,7 +39,7 @@ async function harness(){
  const handshake=()=>{const frame=widgets.filter(w=>w.tag==='iframe').at(-1);const port=channels.at(-1);frame.events.load();
   port.onmessage({data:{type:'sop:ready:v1',nonce:frame.open.nonce}});return {frame,port};};
  find('button','翻成中文').onclick();
- return {find,advance,handshake,png,channels,panel};
+ return {find,advance,handshake,png,channels,panel,observations};
 }
 
 test('valid ACK without PNG becomes actionable while preserving original and accepting late output',async()=>{
@@ -68,5 +74,7 @@ test('closing a queued translation leaves no retry work or stale output',async()
  h.panel.pdfCleanup();
  h.advance(91_000);port.onmessage(h.png(1));
  assert.equal(port.closed,true);
+ assert.equal(h.observations[0].target.className,'pdf-stage');
+ assert.equal(h.observations[0].disconnected,true);
  assert.equal(h.find('img').hidden,true);
 });

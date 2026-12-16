@@ -82,11 +82,49 @@ function categories(){
  for(const path of all)mobile.append(new Option(path.replaceAll('/',' › '),path));
  mobile.value=state.selectedFolder;
 }
+// Search only indexed labels, not file contents. Folders and formats still scope results.
+const searchLabels=new WeakMap();
+const normalized=value=>String(value??'').normalize('NFKC').toLowerCase();
+const compact=value=>value.replace(/[^\p{L}\p{N}]/gu,'');
+const searchAliases=[
+ [/\b(?:amat|applied[\s_-]*materials)\b|應用材料/u,['amat','applied materials','應用材料']],
+ [/\b(?:lam|lam[\s_-]*research)\b|科林研發/u,['lam','lam research','科林研發']],
+ [/\b(?:tel|tokyo[\s_-]*electron)\b|東京威力科創/u,['tel','tokyo electron','東京威力科創']],
+ [/\bchambers?\b|腔室|腔體/u,['chamber','腔室','腔體']],
+ [/\b(?:degas|degassing)\b|除氣|脫氣/u,['degas','除氣','脫氣']],
+ [/\b(?:pm|preventive[\s_-]+maintenance)\b|預防性?保養|定期保養/u,['pm','preventive maintenance','預防保養','預防性保養','定期保養']],
+ [/\bclean(?:ing)?\b|清潔|清洗/u,['cleaning','清潔','清洗']],
+ [/\bwafer(?:s)?\b|晶圓/u,['wafer','晶圓']],
+];
+const chineseSearchTerms=[...new Set(searchAliases.flatMap(([,aliases])=>aliases).filter(value=>/^\p{Script=Han}+$/u.test(value)))].sort((a,b)=>b.length-a.length);
+function splitChineseSearch(word){
+ if(!/^\p{Script=Han}+$/u.test(word))return [];
+ const parts=[];let rest=word;
+ while(rest){
+  const term=chineseSearchTerms.find(value=>rest.startsWith(value));
+  if(!term)return [];
+  parts.push(term);rest=rest.slice(term.length);
+ }
+ return parts.length>1?parts:[];
+}
+function labelsFor(row){
+ if(searchLabels.has(row))return searchLabels.get(row);
+ const labels=[row.name,...row.path.split('/'),row.kind].map(normalized);
+ for(const [pattern,aliases] of searchAliases)if(labels.some(label=>pattern.test(label)))labels.push(...aliases);
+ const forms=[...new Set(labels.flatMap(label=>[label,compact(label)]).filter(Boolean))];
+ searchLabels.set(row,forms);return forms;
+}
 function visibleDocs(){
  const folder=state.selectedFolder;
- const tokens=$('query').value.toLowerCase().trim().split(/\s+/u).filter(Boolean);
+ const tokens=normalized($('query').value).trim().split(/\s+/u).filter(Boolean).map(word=>[word,compact(word),splitChineseSearch(word)]);
  const subset=state.mode==='all'?null:read(state.mode);
- let docs=state.docs.filter(r=>(!folder||r.path.startsWith(folder+'/'))&&(!state.kind||(state.kind==='text'?SopLocal.isText(r.kind):r.kind===state.kind))&&(!subset||subset.includes(r.id))&&tokens.every(w=>[r.name,r.path,r.kind].join(' ').toLowerCase().includes(w)));
+ let docs=state.docs.filter(r=>(!folder||r.path.startsWith(folder+'/'))&&
+  (!state.kind||(state.kind==='text'?SopLocal.isText(r.kind):r.kind===state.kind))&&
+  (!subset||subset.includes(r.id))&&(!tokens.length||tokens.every(([word,joined,parts])=>{
+   const labels=labelsFor(r);
+   const has=term=>labels.some(label=>label.includes(term));
+   return has(word)||(joined&&has(joined))||(parts.length&&parts.every(has));
+  })));
  if(subset)docs=docs.sort((a,b)=>subset.indexOf(a.id)-subset.indexOf(b.id));
  return docs;
 }

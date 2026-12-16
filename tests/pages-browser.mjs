@@ -47,7 +47,7 @@ let server,browser,context,device,reverse,phase='load built Pages files';
 try{
  const gen=spawnSync(process.env.PYTHON||'python3',['tests/make_demo.py',join(folder,'設備商','機型','腔室')],{encoding:'utf8'});
  assert.equal(gen.status,0,gen.stderr);
- await writeFile(join(fixture,'utf8-sop.txt'),Buffer.concat([Buffer.from([0xef,0xbb,0xbf]),Buffer.from(literal)]));
+ await writeFile(join(fixture,'utf8-sop-5500-txz-腔室清潔.txt'),Buffer.concat([Buffer.from([0xef,0xbb,0xbf]),Buffer.from(literal)]));
  await writeFile(join(fixture,'utf16-sop.md'),Buffer.concat([Buffer.from([0xff,0xfe]),Buffer.from('繁中維修紀錄','utf16le')]));
  await writeFile(join(fixture,'oversize.txt'),Buffer.alloc(2*1024*1024+1,65));
  await writeFile(join(fixture,'unsupported.rtf'),'{not a supported preview}');
@@ -118,7 +118,7 @@ try{
    const [picker]=await Promise.all([page.waitForEvent('filechooser'),page.locator('#pick-files').click()]);
    assert.equal(await picker.element().getAttribute('id'),'single-files');
    await page.evaluate(()=>{const status=document.querySelector('#picker-status');window.scanMessages=[];new MutationObserver(()=>window.scanMessages.push(status.textContent)).observe(status,{childList:true});});
-   const names=['demo-sop.pdf','demo-sop.docx','demo-sop.pptx','demo-sop.xlsx','utf8-sop.txt','utf16-sop.md','oversize.txt','unsupported.rtf'];
+   const names=['demo-sop.pdf','demo-sop.docx','demo-sop.pptx','demo-sop.xlsx','utf8-sop-5500-txz-腔室清潔.txt','utf16-sop.md','oversize.txt','unsupported.rtf'];
    // Files live on the CI host, not in Android's filesystem.
    await picker.setFiles(avd?await Promise.all(names.map(async name=>({name,mimeType:'application/octet-stream',buffer:await readFile(join(fixture,name))}))):names.map(name=>join(fixture,name)));
  }else{
@@ -133,6 +133,20 @@ try{
    assert.match(await page.locator('#picker-status').textContent(),/已找到 8 份/);
    assert.ok((await page.evaluate(()=>window.scanMessages)).some(text=>/正在讀取/.test(text)),'Expected visible progress before file reads complete');
  }
+ phase='related search matches normalized partial names and bilingual folder labels without opening a document';
+ const query=page.locator('#query');
+ await query.fill('ＵＴＦ８ cham');
+ assert.equal(await page.locator('.card').count(),1,'Expected UTF8 partial spelling plus chamber alias to find only the TXT');
+ assert.match(await page.locator('.card').textContent(),/utf8-sop/u);
+ await query.fill('chamb');
+ assert.equal(await page.locator('.card').count(),mobile?1:8,'Expected chamber prefix to match a 腔室 label in a filename or folder');
+ await query.fill('5500txz 清洗');
+ assert.equal(await page.locator('.card').count(),1,'Expected hyphen-independent model plus Chinese cleaning alias');
+ await query.fill('腔體清洗');
+ assert.equal(await page.locator('.card').count(),1,'Compound Chinese searches match related terminology, not unrelated documents');
+ await query.fill('chamb not-a-real-model');
+ assert.equal(await page.locator('.card').count(),0,'Every typed term must match, including unknown models');
+ await query.clear();
  if(!mobile){
  phase='central library groups actual child folders with expandable model and chamber headings';
  const tree=page.locator('#folder-tree');
