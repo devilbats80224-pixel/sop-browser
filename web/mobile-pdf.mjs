@@ -111,12 +111,13 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
  };
  panel.pdfReleaseBridge=reset;
  let documentTask,doc,disposed=false,current=1,pendingFrame=null,jump=null,qualityTimer;
+ panel.pdfCurrentPage=()=>!disposed&&doc?current:null;
  const slots=[],frames=new Map();
  function discard(frame){
   frame.cancelled=true;frame.task?.cancel();frame.qualityTask?.cancel();frame.canvas?.remove();
  }
  panel.pdfCleanup=()=>{
-  observer.disconnect();delete panel.pdfSetZoom;disposed=true;clearTimeout(qualityTimer);reset();
+  observer.disconnect();delete panel.pdfSetZoom;delete panel.pdfCurrentPage;disposed=true;clearTimeout(qualityTimer);reset();
   if(pendingFrame!==null)cancelAnimationFrame(pendingFrame);
   if(previewUrl)URL.revokeObjectURL(previewUrl);
   for(const frame of frames.values())discard(frame);frames.clear();
