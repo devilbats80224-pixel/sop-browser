@@ -1,0 +1,72 @@
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {test} from 'node:test';
+import {Blob} from 'node:buffer';
+const program=readFileSync(new URL('../web/mobile-pdf.mjs',import.meta.url),'utf8')
+ .replace(/^import[^\n]+\n/u,'')
+ .replace(/^GlobalWorkerOptions[^\n]+\n/mu,'')
+ .replace('export async function mountPdf','async function mountPdf')+'\nmountPdf;';
+
+async function harness(){
+ const widgets=[],channels=[],cbs=new Map();let clock=0,id=0;
+ function element(tag){
+  const o={tag,dataset:{},events:{},hidden:false,clientWidth:360,append(){},setAttribute(){},
+   addEventListener(type,cb){this.events[type]=cb;},remove(){this.removed=true;},
+   contentWindow:{postMessage(packet){o.open=packet;}}};widgets.push(o);return o;
+ }
+ const getDocument=()=>({destroy:async()=>{},promise:Promise.resolve({numPages:3,getPage:async()=>({getViewport:()=>({width:500,height:800}),
+  render:()=>({promise:Promise.resolve(),cancel(){}})})})});
+ class Channel{
+  constructor(){this.port1={close(){this.closed=true;},postMessage(p){this.lastRequest=p;}};this.port2={};channels.push(this.port1);}
+ }
+ const context={document:{createElement:element},getDocument,devicePixelRatio:1,crypto:globalThis.crypto,MessageChannel:Channel,Blob,
+  URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},location:{origin:'https://test.invalid'},
+  setTimeout(fn,ms){cbs.set(++id,{at:clock+ms,fn});return id;},
+  clearTimeout(key){cbs.delete(key);}};
+ const advance=ms=>{clock+=ms;for(const [key,t] of [...cbs])if(t.at<=clock&&cbs.delete(key))t.fn();};
+ const panel=element('panel');
+ const mount=vm.runInNewContext(program,context);
+ await mount(panel,{file:new Blob(['%PDF-']),translate:{href:'https://test.invalid/sop-pdf.html',origin:'https://test.invalid'}});
+ const find=(tag,label)=>widgets.find(w=>w.tag===tag&&(!label||w.textContent===label));
+ const png=page=>({data:{type:'sop:preview:v1',page,blob:new Blob(['mock'],{type:'image/png'})}});
+ const handshake=()=>{const frame=widgets.filter(w=>w.tag==='iframe').at(-1);const port=channels.at(-1);frame.events.load();
+  port.onmessage({data:{type:'sop:ready:v1',nonce:frame.open.nonce}});return {frame,port};};
+ find('button','翻成中文').onclick();
+ return {find,advance,handshake,png,channels,panel};
+}
+
+test('valid ACK without PNG becomes actionable while preserving original and accepting late output',async()=>{
+ const h=await harness(),{frame,port}=h.handshake();
+ h.advance(91_000);
+ assert.equal(h.find('canvas').hidden,false);
+ assert.match(h.find('p').textContent,/還沒收到.*原文/u);
+ assert.equal(h.find('button','重試翻譯').hidden,false);
+ assert.ok(!frame.removed&&!port.closed,'acknowledged healthy work is not cancelled by a clock');
+ port.onmessage(h.png(1));
+ assert.equal(h.find('img').hidden,false);
+ assert.equal(h.find('button','重試翻譯').hidden,true);
+});
+
+test('explicit retry replaces only that bridge and ignores stale old page or old port',async()=>{
+ const h=await harness(),old=h.handshake().port;
+ h.advance(91_000);h.find('button','重試翻譯').onclick();
+ const fresh=h.handshake().port;
+ assert.equal(old.closed,true);
+ assert.notEqual(fresh,old);
+ old.onmessage(h.png(1));fresh.onmessage(h.png(2));
+ assert.equal(h.find('img').hidden,true);
+ await h.find('button','下一頁').onclick();
+ fresh.onmessage(h.png(1));
+ assert.equal(h.find('img').hidden,true);
+ fresh.onmessage(h.png(2));
+ assert.equal(h.find('img').hidden,false);
+});
+
+test('closing a queued translation leaves no retry work or stale output',async()=>{
+ const h=await harness(),{port}=h.handshake();
+ h.panel.pdfCleanup();
+ h.advance(91_000);port.onmessage(h.png(1));
+ assert.equal(port.closed,true);
+ assert.equal(h.find('img').hidden,true);
+});

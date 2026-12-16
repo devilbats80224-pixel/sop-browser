@@ -5,6 +5,29 @@ const make=(tag,cn,str)=>{const n=document.createElement(tag);if(cn)n.className=
 const staticPages=document.documentElement.dataset.staticPages==='true';
 const privateLan=document.documentElement.dataset.privateLan==='true';
 const shareLabel='目前瀏覽：電腦已分享的資料夾';
+const workspace=$('workspace-bar');
+if(staticPages&&workspace){
+ workspace.hidden=false;
+ document.body.classList.add('with-workspace');
+ let translator;
+ const setWorkspace=(active)=>{
+  document.body.dataset.workspace=active;
+  $('workspace-sop').setAttribute('aria-pressed',String(active==='sop'));
+  $('workspace-translate').setAttribute('aria-pressed',String(active==='translation'));
+  const area=$('translation-workspace');area.hidden=active!=='translation';
+  if(active==='translation')for(const doc of state.open.values())doc.panel.pdfReleaseBridge?.();
+  if(active==='translation'&&!translator){
+   translator=make('iframe','translation-app');
+   translator.title='翻譯翻譯完整工作區';
+   translator.referrerPolicy='no-referrer';
+   translator.src=new URL('../offline-manual-translator/',scriptBase).href;
+   area.append(translator);
+  }
+ };
+ $('workspace-sop').onclick=()=>setWorkspace('sop');
+ $('workspace-translate').onclick=()=>setWorkspace('translation');
+}
+
 const state={docs:[],byId:new Map(),open:new Map(),localFiles:new Map(),localHints:new Map(),stamps:new Map(),folders:[],selectedFolder:"",expanded:new Set(),root:null,chosen:null,picked:false,active:null,mode:'all',kind:''};
 const read=k=>{try {const v=JSON.parse(localStorage.getItem('sop-'+k)||'[]');return Array.isArray(v)?v:[];} catch{return [];}};
 const save=(k,rows)=>{try{localStorage.setItem('sop-'+k,JSON.stringify(rows));}catch{}};
@@ -179,10 +202,11 @@ async function makePanel(entry,panel){
   }
   const f=make('iframe','pdf-frame');f.title='PDF 預覽：'+entry.name;f.src=url;
   const a=make('a','source','另開 PDF ↗');a.href=f.src;a.target='_blank';a.rel='noopener';actions.append(a);
-  if(!appleMobile){panel.append(f);return;}
+  const canTranslate=staticPages&&!!file;
+  if(!appleMobile&&!canTranslate){panel.append(f);return;}
   try{
    const {mountPdf}=await import(new URL('./mobile-pdf.mjs',scriptBase));
-   if(panel.isConnected)await mountPdf(panel,{file,url});
+   if(panel.isConnected)await mountPdf(panel,{file,url,translate:canTranslate?new URL('../offline-manual-translator/sop-pdf.html',scriptBase):null});
   }catch{if(panel.isConnected)notice(panel,'PDF 預覽元件無法載入。請重新整理後再試。');}
   return;
  }

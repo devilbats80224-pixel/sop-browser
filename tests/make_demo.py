@@ -72,7 +72,7 @@ def xlsx(out):
         (('xl/worksheets/sheet1.xml', 'spreadsheetml.worksheet'),))
 
 
-def pdf(out, pages=3):
+def pdf(out, pages=3, bridge=False):
     content = b'BT /F1 20 Tf 42 780 Td (Chamber Maintenance SOP) Tj 0 -30 Td (1. Verify the chamber has cooled.) Tj ET\n'
     items = [
         b'<< /Type /Catalog /Pages 2 0 R >>',
@@ -83,7 +83,8 @@ def pdf(out, pages=3):
     ]
     ids = [3]
     for number in range(2, pages+1):
-        content = f'BT /F1 20 Tf 42 780 Td (Page {number}: Continued procedure) Tj ET\n'.encode()
+        line = ('Close the valve.' if number == 2 else 'Wait 5 s.') if bridge else f'Page {number}: Continued procedure'
+        content = f'BT /F1 20 Tf 42 780 Td ({line}) Tj ET\n'.encode()
         page_id = len(items)+1
         ids.append(page_id)
         items += [items[2].replace(b'/Contents 5 0 R',f'/Contents {page_id+1} 0 R'.encode()),
@@ -105,14 +106,19 @@ def pdf(out, pages=3):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
-    out = parser.parse_args().output
+    parser.add_argument('--bridge-smoke', action='store_true')
+    args = parser.parse_args()
+    out = args.output
     files = [(writer, out / f'demo-sop.{writer.__name__}') for writer in (docx, pptx, xlsx, pdf)]
     for _, path in files:
         if path.exists() or path.is_symlink():
             parser.error(f'won\'t overwrite {path}')
     out.mkdir(parents=True, exist_ok=True)
     for writer, path in files:
-        writer(path)
+        if writer is pdf and args.bridge_smoke:
+            pdf(path, bridge=True)
+        else:
+            writer(path)
 
 
 if __name__ == '__main__':
