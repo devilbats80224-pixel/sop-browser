@@ -384,6 +384,8 @@ function syncPreview(){
  const sidebar=document.querySelector('.sidebar');if(sidebar)sidebar.inert=!!item;
  preview.dataset.activeDocument=item?state.active:'';
  document.body.dataset.reading=String(!!item);
+ preview.toggleAttribute('data-compact-office',!!item&&item.entry.kind!=='pdf');
+ $('office-overflow').open=false;
  const tools=$('preview-doc-tools'),docTools=item?.panel.previewTools;
  if(tools.firstChild!==docTools)tools.replaceChildren(...(docTools?[docTools]:[]));
  if(item){$('preview-title').textContent=item.entry.name;$('preview-title').title=item.entry.path;paintPreviewZoom(item);}
@@ -398,6 +400,28 @@ function syncPreview(){
  document.body.classList.toggle('has-dock',!!state.open.size);
  if(item&&state.active!==previous)$('minimize').focus({preventScroll:true});
 }
+// The mobile overflow reuses the original actions; no new document access or translation scope.
+const officeOverflow=$('office-overflow'),overflowActions=$('office-overflow-actions');
+function rebuildReaderOverflow(){
+ const item=state.open.get(state.active);
+ if(!item||item.entry.kind==='pdf')return;
+ const title=make('div','office-overflow-title',item.entry.name);
+ const toolNodes=[...$('preview-doc-tools').querySelectorAll('.source'),$('zoom-fit'),$('close')];
+ const drawer=[title];
+ for(const node of toolNodes){
+  if(node.hidden||getComputedStyle(node).display!=='none')continue;
+  if(node.tagName==='A'){
+   const link=node.cloneNode(true);link.className='office-overflow-action';drawer.push(link);continue;
+  }
+  const proxy=make('button','office-overflow-action',node.getAttribute('aria-label')||node.textContent);
+  proxy.type='button';proxy.disabled=node.disabled;
+  proxy.onclick=()=>{officeOverflow.open=false;officeOverflow.querySelector('summary').focus({preventScroll:true});node.click();};
+  drawer.push(proxy);
+ }
+ overflowActions.replaceChildren(...drawer);
+}
+officeOverflow.addEventListener('toggle',()=>{if(officeOverflow.open)rebuildReaderOverflow();});
+document.addEventListener('pointerdown',e=>{if(officeOverflow.open&&!officeOverflow.contains(e.target))officeOverflow.open=false;});
 function closeTab(id){const p=state.open.get(id)?.panel;p?.pdfCleanup?.();if(p?.dataset.blob)URL.revokeObjectURL(p.dataset.blob);p?.remove();state.open.delete(id);if(state.active===id)state.active=[...state.open.keys()].at(-1)||null;syncPreview();}
 function paintPreviewZoom(item){
  const value=item.zoom;item.panel.previewZoom=value;item.panel.previewFit=!!item.fit;
@@ -486,6 +510,6 @@ $('query').oninput=render;
 $('folder-select').onchange=()=>selectFolder($('folder-select').value);
 $('quick').onclick=e=>{const b=e.target.closest('button');if(!b)return;state.mode=b.dataset.mode;state.selectedFolder='';categories();render();};
 $('formats').onclick=e=>{const b=e.target.closest('button');if(!b)return;state.kind=b.dataset.kind;for(const tab of $('formats').children)tab.classList.toggle('selected',tab===b);render();};
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.active)$('minimize').click();if(e.key==='/'&&!e.target.matches('input,textarea,select')){e.preventDefault();$('query').focus();}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.active){if(officeOverflow.open){officeOverflow.open=false;officeOverflow.querySelector('summary').focus({preventScroll:true});e.preventDefault();return;}$('minimize').click();}if(e.key==='/'&&!e.target.matches('input,textarea,select')){e.preventDefault();$('query').focus();}});
 load();
 setInterval(()=>{if(!document.hidden)load()},3000);
