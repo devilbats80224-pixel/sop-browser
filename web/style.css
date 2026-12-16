@@ -39,3 +39,17 @@
 @media(max-width:420px){.workspace-bar{gap:7px;padding-inline:8px}.workspace-bar strong{white-space:nowrap;font-size:12px}.workspace-bar button{font-size:12px;padding-inline:7px}}
 .with-workspace .shell{height:calc(100dvh - var(--workspace-top))}
 .with-workspace.has-dock .shell{height:calc(100dvh - var(--workspace-top) - 57px)}
+
+/* One mobile viewport: keep the document dock out of the scroll hit area. */
+@media (max-width:1050px){
+ html{overflow:hidden;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+ body{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+ .workspace-bar,.dock{position:static;flex:none}
+ .shell,.with-workspace .shell,.has-dock .shell,.with-workspace.has-dock .shell{
+  position:relative;height:auto;flex:1;min-height:0;grid-template-rows:minmax(0,1fr)
+ }
+ .library{min-height:0;overscroll-behavior-y:contain}
+ .shell.has-preview .preview,.with-workspace .shell.has-preview .preview{position:absolute;inset-block:0}
+ .translation-workspace{flex:1;min-height:0}
+ .translation-app{height:100%}
+}

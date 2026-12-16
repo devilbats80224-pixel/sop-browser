@@ -131,7 +131,18 @@ try{
  }
  phase='preview four local documents and retain all tabs';
  for(const [ext,expected] of Object.entries({pdf:null,docx:'步驟一：確認腔室已冷卻。',pptx:'腔室保養：確認安全狀態',xlsx:'合格數量',txt:literal,md:'繁中維修紀錄'})){
-   await card(ext).locator('button.open').click();
+   phase='open '+ext+' after prior documents were minimized';
+   const open=card(ext).locator('button.open');
+   await open.click();
+   if(mobile){
+     const layout=await page.evaluate(()=>{
+       const library=document.querySelector('#library').getBoundingClientRect();
+       const dock=document.querySelector('#dock').getBoundingClientRect();
+       return {libraryBottom:library.bottom,dockTop:dock.top,dockHeight:dock.height};
+     });
+     assert.ok(layout.dockHeight>0 && layout.libraryBottom<=layout.dockTop+1,
+       'Expected the dock below the mobile library, not covering document hit targets: '+JSON.stringify(layout));
+   }
    if(expected)await page.getByText(expected,{exact:true}).waitFor();
    else{
      const first=page.locator('.pdf-viewer[data-rendered-page="1"] canvas');
