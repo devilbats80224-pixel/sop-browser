@@ -70,22 +70,25 @@ try{
  const ascii=s=>Buffer.from(s,'ascii');
  const stream=s=>'<< /Length '+Buffer.byteLength(s,'ascii')+' >>\nstream\n'+s+'\nendstream';
  // The first box contains exactly one native English line and no artwork.
- // A second box includes some of the disjoint graphic and must not paint.
+ // A wider box includes the detached artwork; that mixed crop must not paint.
+ // Page 3 separately has artwork directly intersecting the native text ink.
  const objects=[
   '<< /Type /Catalog /Pages 2 0 R >>',
-  '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>',
+  '<< /Type /Pages /Kids [3 0 R 4 0 R 8 0 R] /Count 3 >>',
   '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 100] /Resources << /Font << /F1 5 0 R >> >> /Contents 6 0 R >>',
   '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 100] /Resources << /Font << /F1 5 0 R >> >> /Contents 7 0 R >>',
   '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
   stream('BT /F1 17 Tf 1 0 0 1 20 45 Tm (PAGE ONE ONLY.) Tj ET'),
   stream('BT /F1 17 Tf 1 0 0 1 20 45 Tm (Close the valve.) Tj ET q 0 0 0 rg 160 50 25 8 re f Q'),
+  '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 100] /Resources << /Font << /F1 5 0 R >> >> /Contents 9 0 R >>',
+  stream('BT /F1 17 Tf 1 0 0 1 20 45 Tm (Close the valve.) Tj ET q 0 0 0 rg 23 50 25 8 re f Q'),
  ];
  const parts=[ascii('%PDF-1.4\n')],offsets=[];let cursor=parts[0].length;
  for(const [i,o] of objects.entries()){
   offsets.push(cursor);const chunk=ascii((i+1)+' 0 obj\n'+o+'\nendobj\n');parts.push(chunk);cursor+=chunk.length;
  }
- parts.push(ascii('xref\n0 8\n0000000000 65535 f \n'+offsets.map(v=>String(v).padStart(10,'0')+' 00000 n \n').join('')+
-   'trailer\n<< /Size 8 /Root 1 0 R >>\nstartxref\n'+cursor+'\n%%EOF\n'));
+ parts.push(ascii('xref\n0 10\n0000000000 65535 f \n'+offsets.map(v=>String(v).padStart(10,'0')+' 00000 n \n').join('')+
+   'trailer\n<< /Size 10 /Root 1 0 R >>\nstartxref\n'+cursor+'\n%%EOF\n'));
  await page.locator('#single-files').setInputFiles({name:'synthetic-roi.pdf',mimeType:'application/pdf',buffer:Buffer.concat(parts)});
  await page.locator('.card .open').click();
  await page.locator('.pdf-viewer[data-rendered-page="1"]').waitFor({timeout:15000});
@@ -95,11 +98,11 @@ try{
  const direct=page.locator('.reader-region-action');
  assert.equal(await direct.isVisible(),!mobile,'Mobile region launcher belongs in the PDF menu');
  assert.equal(await page.locator('iframe[title="離線框選翻譯"]').count(),0);
- const view=async()=>({position:await paper.boundingBox(),
+ const view=async(target=paper)=>({position:await target.boundingBox(),
   scroll:await stage.evaluate(el=>[el.scrollLeft,el.scrollTop]),
   page:await page.getByRole('spinbutton',{name:'PDF 頁碼'}).inputValue(),
   zoom:await page.getByRole('spinbutton',{name:'縮放比例'}).inputValue(),
-  source:await paper.locator('canvas:not([hidden])').evaluate(el=>el.toDataURL())});
+  source:await target.locator('canvas:not([hidden])').evaluate(el=>el.toDataURL())});
  const before=await view();
  const regionButton=await pdfTool(page,'button','框選翻譯');
  if(mobile)assert.equal(await regionButton.evaluate(el=>el.closest('#reader-overflow')!==null),true);
@@ -109,8 +112,8 @@ try{
  assert.equal(await page.locator('iframe[title="離線框選翻譯"]').count(),0,'No peer load before selecting text');
  assert.equal(page.url(),mainURL);
  const cdp=mobile?await context.newCDPSession(page):null;
- const drag=async end=>{
-  const dims=await paper.boundingBox();
+ const drag=async (end,target=paper)=>{
+  const dims=await target.boundingBox();
   const start={x:dims.x+dims.width*.03,y:dims.y+dims.height*.32};
   const finish={x:dims.x+dims.width*end,y:dims.y+dims.height*.69};
   if(cdp){
@@ -159,7 +162,8 @@ try{
  assert.equal(held.page,2);
  assert.notEqual(held.request,translated.request);
  assert.equal(held.state,'source-preserved',JSON.stringify(held));
- assert.equal(held.reason,'unverified-native-region','Overlapping artwork is not erased to satisfy translation');
+ assert.ok(['unverified-native-region','ocr-not-single-clear-line'].includes(held.reason),
+  'The wider mixed crop must be held by native ownership or the independent one-line OCR gate: '+JSON.stringify(held));
  assert.equal(await tile.count(),0);
  assert.deepEqual(await view(),before);
  assert.equal(await frame.locator('html').evaluate(()=>regionStorageWrites),0);
@@ -170,8 +174,29 @@ try{
  assert.equal(page.url(),mainURL);
  assert.equal(requests.filter(p=>p==='/offline-manual-translator/sop-full.html?sopRegion=1').length,1);
  assert.equal(requests.filter(p=>p.startsWith('/offline-manual-translator/')).length,1,'No whole-document translator or extra requests');
+ // The separately verified same-sized crop on page 3 intersects actual ink.
+ // Hold at the native/paint boundary, regardless of OCR or language result.
+ await page.getByRole('button',{name:'下一頁',exact:true}).click();
+ await page.locator('.pdf-viewer[data-rendered-page="3"]').waitFor({timeout:15000});
+ const intersecting=page.locator('.pdf-paper[data-page="3"]'),intersectionBefore=await view(intersecting);
+ await (await pdfTool(page,'button','框選翻譯')).click();
+ await page.locator('#reader-region[data-same-paper]').waitFor({timeout:8000});
+ await drag(.49,intersecting);
+ const collision=await result(2);
+ assert.equal(collision.page,3);
+ assert.equal(collision.state,'source-preserved',JSON.stringify(collision));
+ assert.equal(collision.reason,'unverified-native-region','An actual paint/native-glyph collision must be refused before OCR');
+ assert.equal(await intersecting.locator('.sop-region-reading-overlay').count(),0);
+ assert.deepEqual(await view(intersecting),intersectionBefore);
+ assert.equal(await peer.isVisible(),false);
+ assert.equal(await frame.locator('html').evaluate(()=>regionStorageWrites),0);
+ await page.getByRole('button',{name:'〈 回到原頁',exact:true}).click();
+ assert.equal(await peer.count(),0);
+ assert.deepEqual(await view(intersecting),intersectionBefore);
+ assert.equal(page.url(),mainURL);
+ assert.equal(requests.filter(p=>p==='/offline-manual-translator/sop-full.html?sopRegion=1').length,2);
  assert.deepEqual(network,[]);assert.deepEqual(errors,[]);
  console.log(JSON.stringify({profile:mobile?'mobile Chromium touch':'Chrome desktop',page:2,verifiedTile:true,positioned:proof.positioned,
-  transparentPixels:proof.pixels-proof.opaque,unchangedOriginal:true,unchangedPageZoomScroll:true,undo:true,overlappingArtworkPreserved:true,
+  transparentPixels:proof.pixels-proof.opaque,unchangedOriginal:true,unchangedPageZoomScroll:true,undo:true,overlappingArtworkPreserved:true,mixedSelectionHold:held.reason,actualGlyphCollision:collision.reason,
   samePreview:true,visibleTranslator:false,outsideRequests:network.length,persistentWrites:0}));
 }finally{await browser?.close();server.close();}
