@@ -343,6 +343,18 @@ const officeLocalTerms=Object.freeze({
  'degas heater':'除氣加熱器','wafer':'晶圓','chamber':'腔室','mirawipe':'高纖無塵布',
  'lint-free wipe':'無塵布','deionized water':'去離子水',
 });
+// Preserve ordered, repeated technical literals rather than comparing only digits.
+function officeProtectedLiterals(text){
+ const word=String.raw`[\p{Script=Latin}ΩΩ]+(?:[⁰¹²³⁴⁵⁶⁷⁸⁹]|\^[-−]?\p{Nd}+)?`;
+ const compound=String.raw`${word}(?:[^\S\r\n]*[·⋅×/⁄*][^\S\r\n]*${word})*`;
+ const multi=String.raw`(?:cubic|square)[^\S\r\n]+(?:feet|meters?|metres?|inch(?:es)?|centimeters?|centimetres?)(?:[^\S\r\n]+per[^\S\r\n]+(?:second|minute|hour)s?)?|(?:degrees?[^\S\r\n]+(?:Celsius|Fahrenheit)|(?:pounds?|gallons?|liters?|litres?|revolutions?)[^\S\r\n]+per[^\S\r\n]+(?:square[^\S\r\n]+inch|second|min(?:ute)?|hour)s?)`;
+ const unit=String.raw`(?:°[^\S\r\n]*[CFK]|[℃℉K%‰‱％]|(?:${multi})(?!\p{L})|${compound}|奈米|微米|毫米|公分|毫秒|分鐘|小時|秒|攝氏|華氏)`;
+ const num=String.raw`[-+−±]?(?:\p{Nd}+(?:[.,．，]\p{Nd}+)*|[.．]\p{Nd}+)(?:[eE][-+−]?\p{Nd}+)?`;
+ const compare=String.raw`(?:<=|>=|!=|==|[<>=≤≥≦≧≠≈≃∼~＜＞＝±])`;
+ // Larger prose scopes are conservatively held if an ambiguous Latin suffix changes.
+ const literal=new RegExp(String.raw`${compare}|(?:\b(?:no more than|no less than|at most|at least|less than|greater than|not above|not below)\b)(?=[^\S\r\n]*${num})|${num}(?:[^\S\r\n]*${unit})?`,'giu');
+ return Array.from(text.matchAll(literal),([v])=>v);
+}
 async function translateOfficeSelection(source){
  const key=source.trim().toLowerCase();
  if(Object.hasOwn(officeLocalTerms,key))return source.replace(source.trim(),officeLocalTerms[key]);
@@ -352,8 +364,8 @@ async function translateOfficeSelection(source){
  const engine=await Translator.create(options);
  try{
   const output=await engine.translate(source);
-  const values=x=>JSON.stringify(x.match(/\d+(?:[.,]\d+)*(?:\s*(?:nm|mm|µm|μm|cm|MPa|kPa|V|A|rpm))?/g)||[]);
-  return typeof output==='string'&&/[\p{Script=Han}]/u.test(output)&&values(output)===values(source)?output:null;
+  const values=x=>JSON.stringify(officeProtectedLiterals(x));
+  return typeof output==='string'&&output.length<=8192&&/[\p{Script=Han}]/u.test(output)&&values(output)===values(source)?output:null;
  }finally{engine.destroy();}
 }
 function armOfficeSelection(panel,body,actions){
@@ -396,7 +408,7 @@ function armOfficeSelection(panel,body,actions){
   try{
    const value=await translateOfficeSelection(original);
    if(!panel.isConnected||panel.hidden||!body.contains(node)||node.data!==snapshot)return;
-   if(!value){status('這段沒有內建譯文，裝置也沒有可用的離線翻譯。已保留原文，沒有傳出文件。');return;}
+   if(!value){status('找不到可用本機譯文，或譯文未保留數值、單位及比較符號。已保留原文，沒有傳出文件。');return;}
    const top=pane.scrollTop,left=pane.scrollLeft;
    const rc=document.createRange();rc.setStart(node,begin);rc.setEnd(node,end);
    rc.deleteContents();

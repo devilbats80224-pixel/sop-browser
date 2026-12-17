@@ -54,6 +54,41 @@ try{
  await mobile.locator('#office-overflow summary').tap();
  await mobile.locator('#office-overflow').getByRole('button',{name:'翻譯選取文字',exact:true}).tap();
  await mobile.getByText('恢復時間',{exact:true}).waitFor();
+ // Synthetic on-device model responses exercise the real packaged app branch.
+ const model=await browser.newPage({viewport:{width:1440,height:900}});
+ model.setDefaultTimeout(6000);
+ await model.route(/^https?:/u,r=>r.request().url().startsWith(address+'/')?r.continue():(external.push(r.request().url()),r.abort()));
+ await model.addInitScript(()=>Object.defineProperty(window,'Translator',{configurable:true,value:{
+  availability:async()=>{window.localModelChecks=(window.localModelChecks||0)+1;return 'available';},
+  create:async()=>({translate:async()=>window.localModelOutput,destroy(){}})
+ }}));
+ await model.goto(address);
+ await model.locator('.card').filter({has:model.locator('.badge.txt')}).locator('button.open').click();
+ const literal=model.locator('.document-panel:visible .literal-text');
+ await literal.waitFor();
+ const cases=[
+  ['Rinse for 15 s.','沖洗 15 min。',false],
+  ['Tighten to 2 N·m.','鎖緊到 2 N。',false],
+  ['Keep ≤40 °C.','保持 >40 °F。',false],
+  ['Gap: 30 nm.','間距 30 mm。',false],
+  ['Preserve 5 cubic feet per minute.','維持 5 cubic feet。',false],
+  ['Check 15 s then 15 s.','檢查 15 s。',false],
+  ['Keep ≤40 °C.','保持 >40 °C。',false],
+  ['Check ≤40 °C, then 15 s and 15 s, at 2 N·m.','確認 ≤40 °C，再等待 15 s 和 15 s，扭力 2 N·m。',true],
+ ];
+ for(const [source,output,ok] of cases){
+  await literal.evaluate((el,[src,val])=>{
+   window.localModelOutput=val;el.textContent=src;
+   const range=document.createRange();range.selectNodeContents(el.firstChild);
+   const s=getSelection();s.removeAllRanges();s.addRange(range);
+  },[source,output]);
+  await model.getByRole('button',{name:'翻譯選取文字',exact:true}).click();
+  const expected=ok?'已在預覽原位':'已保留原文';
+  try{await model.getByRole('status').filter({hasText:expected}).waitFor();}
+  catch(e){throw Error(`Model literal case ${JSON.stringify(source)}: expected ${expected}; actual ${await literal.textContent()}`,{cause:e});}
+  assert.equal(await literal.textContent(),ok?output:source,source);
+ }
+ assert.equal(await model.evaluate(()=>window.localModelChecks),cases.length);
  for(const [name,bytes] of originals)assert.deepEqual(await readFile(join(root,name)),bytes,name);
  assert.deepEqual(external,[]);
  console.log('Office local selection: txt/docx/pptx/xlsx exact selection, undo, no detached view or network fallback.');
