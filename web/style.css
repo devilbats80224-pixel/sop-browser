@@ -207,3 +207,8 @@ body[data-reading=true].with-workspace .shell.has-preview .preview{inset:0;borde
 .pdf-stage[data-region-picking=true] .pdf-paper{touch-action:none;cursor:crosshair;user-select:none}
 .pdf-paper .sop-region-rubberband{position:absolute;z-index:1;pointer-events:none;border:2px solid #008778;background:#0db7a524}
 .pdf-paper .sop-region-reading-overlay{position:absolute;z-index:1;max-width:none;max-height:none;box-sizing:border-box;pointer-events:none;object-fit:fill;margin:0;background:transparent}
+
+.has-office-selection{position:relative}
+.office-selection-status.notice{position:absolute;inset-inline:1rem;inset-block-end:.5rem;z-index:2;margin:0;padding:.35rem .65rem;color:#0d5346;background:#eefbf6;border-radius:5px;pointer-events:none}
+.office-inline-translation{text-decoration:underline;text-decoration-color:#287c6a;text-underline-offset:.12em}
+@media(max-width:700px){.reader-tools-content .office-selection-action{display:none}}

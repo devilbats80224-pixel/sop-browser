@@ -337,6 +337,89 @@ function renderTable(host,rows){
  for(const row of rows){const tr=make('tr'); for(let i=0;i<n;i++)tr.append(make('td','',row[i]||''));table.append(tr);}
  wrap.append(table);host.append(wrap);
 }
+// Office previews use rendered text runs, never PDF coordinates or network fallback.
+const officeLocalTerms=Object.freeze({
+ 'recovery time':'恢復時間','interval':'間隔','vacuum chamber':'真空腔室',
+ 'degas heater':'除氣加熱器','wafer':'晶圓','chamber':'腔室','mirawipe':'高纖無塵布',
+ 'lint-free wipe':'無塵布','deionized water':'去離子水',
+});
+// Preserve ordered, repeated technical literals rather than comparing only digits.
+function officeProtectedLiterals(text){
+ const word=String.raw`[\p{Script=Latin}ΩΩ]+(?:[⁰¹²³⁴⁵⁶⁷⁸⁹]|\^[-−]?\p{Nd}+)?`;
+ const compound=String.raw`${word}(?:[^\S\r\n]*[·⋅×/⁄*][^\S\r\n]*${word})*`;
+ const multi=String.raw`(?:cubic|square)[^\S\r\n]+(?:feet|meters?|metres?|inch(?:es)?|centimeters?|centimetres?)(?:[^\S\r\n]+per[^\S\r\n]+(?:second|minute|hour)s?)?|(?:degrees?[^\S\r\n]+(?:Celsius|Fahrenheit)|(?:pounds?|gallons?|liters?|litres?|revolutions?)[^\S\r\n]+per[^\S\r\n]+(?:square[^\S\r\n]+inch|second|min(?:ute)?|hour)s?)`;
+ const unit=String.raw`(?:°[^\S\r\n]*[CFK]|[℃℉K%‰‱％]|(?:${multi})(?!\p{L})|${compound}|奈米|微米|毫米|公分|毫秒|分鐘|小時|秒|攝氏|華氏)`;
+ const num=String.raw`[-+−±]?(?:\p{Nd}+(?:[.,．，]\p{Nd}+)*|[.．]\p{Nd}+)(?:[eE][-+−]?\p{Nd}+)?`;
+ const compare=String.raw`(?:<=|>=|!=|==|[<>=≤≥≦≧≠≈≃∼~＜＞＝±])`;
+ // Larger prose scopes are conservatively held if an ambiguous Latin suffix changes.
+ const literal=new RegExp(String.raw`${compare}|(?:\b(?:no more than|no less than|at most|at least|less than|greater than|not above|not below)\b)(?=[^\S\r\n]*${num})|${num}(?:[^\S\r\n]*${unit})?`,'giu');
+ return Array.from(text.matchAll(literal),([v])=>v);
+}
+async function translateOfficeSelection(source){
+ const key=source.trim().toLowerCase();
+ if(Object.hasOwn(officeLocalTerms,key))return source.replace(source.trim(),officeLocalTerms[key]);
+ if(!globalThis.Translator?.availability||!globalThis.Translator?.create)return null;
+ const options={sourceLanguage:'en',targetLanguage:'zh-Hant'};
+ if(await Translator.availability(options)!=='available')return null;
+ const engine=await Translator.create(options);
+ try{
+  const output=await engine.translate(source);
+  const values=x=>JSON.stringify(officeProtectedLiterals(x));
+  return typeof output==='string'&&output.length<=8192&&/[\p{Script=Han}]/u.test(output)&&values(output)===values(source)?output:null;
+ }finally{engine.destroy();}
+}
+function armOfficeSelection(panel,body,actions){
+ const button=make('button','outline office-selection-action','翻譯選取文字');
+ const undo=make('button','outline office-selection-action','復原翻譯');
+ const progress=make('p','notice office-selection-status','');
+ progress.setAttribute('role','status');progress.hidden=true;
+ button.type=undo.type='button';undo.hidden=true;
+ actions.append(button,undo);panel.append(progress);panel.classList.add('has-office-selection');
+ let changes=[],busy=false,saved=null;
+ panel.officeCaptureSelection=()=>{const s=getSelection();saved=s.rangeCount===1&&!s.isCollapsed&&body.contains(s.getRangeAt(0).startContainer)?s.getRangeAt(0).cloneRange():null;};
+ const pane=body.parentElement;
+ const status=message=>{progress.hidden=false;progress.textContent=message;};
+ undo.onclick=()=>{
+  while(changes.length&&!body.contains(changes.at(-1).result))changes.pop();
+  const change=changes.pop();
+  if(!change){undo.hidden=true;return;}
+  if(change.result.parentNode&&body.contains(change.result)){
+   const t=change.result.parentNode;
+   change.result.replaceWith(document.createTextNode(change.original));t.normalize();
+  }
+  undo.hidden=!changes.some(x=>body.contains(x.result));status('已復原選取文字。');
+ };
+ button.addEventListener('pointerdown',event=>event.preventDefault());
+ button.onclick=async()=>{
+  if(busy||panel.hidden||!panel.isConnected)return;
+  const selection=getSelection();
+  const r=selection.rangeCount===1&&!selection.isCollapsed?selection.getRangeAt(0):saved;
+  saved=null;
+  if(!r||r.collapsed){status('請先選取預覽中的英文，再按「翻譯選取文字」。');return;}
+  const node=r.startContainer;
+  const block=node.parentElement?.closest('.literal-text,.paragraph,.data-table td');
+  if(node.nodeType!==Node.TEXT_NODE||r.endContainer!==node||!block||!body.contains(block)||
+    node.parentElement.closest('.office-inline-translation')){
+   status('請一次選同一段文字或同一個儲存格中的一段英文。');return;
+  }
+  const begin=r.startOffset,end=r.endOffset,original=node.data.slice(begin,end),snapshot=node.data;
+  if(!/[a-z]/i.test(original)||original.length>1200){status('請選取 1,200 字元內的英文。');return;}
+  busy=true;button.disabled=true;status('正在本機翻譯選取文字…');
+  try{
+   const value=await translateOfficeSelection(original);
+   if(!panel.isConnected||panel.hidden||!body.contains(node)||node.data!==snapshot)return;
+   if(!value){status('找不到可用本機譯文，或譯文未保留數值、單位及比較符號。已保留原文，沒有傳出文件。');return;}
+   const top=pane.scrollTop,left=pane.scrollLeft;
+   const rc=document.createRange();rc.setStart(node,begin);rc.setEnd(node,end);
+   rc.deleteContents();
+   const result=make('span','office-inline-translation',value);
+   rc.insertNode(result);selection.removeAllRanges();
+   pane.scrollTop=top;pane.scrollLeft=left;
+   changes=changes.filter(x=>body.contains(x.result));changes.push({result,original});undo.hidden=false;status('已在預覽原位換成中文；原檔沒有更動。');
+  }catch{status('本機翻譯未完成，已保留原文，沒有傳出文件。');}
+  finally{busy=false;button.disabled=false;}
+ };
+}
 function notice(block,label){block.append(make('p','notice',label));}
 const officeCoverageLabels=Object.freeze({
  'word-blocks':'只顯示前 300 個正文區塊','word-graphics':'可能省略原稿的圖片與媒體',
@@ -405,6 +488,7 @@ async function makePanel(entry,panel){
     body.replaceChildren();
     if(x.encoding==='big5')notice(body,'以 Big5／CP950 顯示原文');
     body.append(make('pre','literal-text',x.text));
+    if(!panel.officeSelection){armOfficeSelection(panel,body,actions);panel.officeSelection=true;}
    }catch(e){
     body.replaceChildren();notice(body,e.message);
     if(e.big5&&!legacy){
@@ -455,6 +539,7 @@ async function makePanel(entry,panel){
    }
    if(!x.sheets.length)notice(view,'沒有可顯示的工作表。');
   }
+  armOfficeSelection(panel,body,actions);
  }catch(e){body.replaceChildren();notice(body,e.message);}
 }
 function openDoc(entry){
@@ -495,12 +580,15 @@ function syncPreview(){
 }
 // Office and PDF keep separate drawers while sharing the same local actions.
 const officeOverflow=$('office-overflow'),pdfOverflow=$('reader-overflow');
+officeOverflow.querySelector('summary').addEventListener('pointerdown',()=>{
+ state.open.get(state.active)?.panel.officeCaptureSelection?.();
+});
 function rebuildReaderOverflow(activeDrawer,pdf){
  const item=state.open.get(state.active);
  if(!item||(item.entry.kind==='pdf')!==pdf)return;
  const prefix=pdf?'reader-overflow':'office-overflow';
  const title=make('div',prefix+'-title',item.entry.name);
- const docSelector=pdf?'.reader-region-action,.source,.reader-page-translation,.reader-page-step':'.source';
+ const docSelector=pdf?'.reader-region-action,.source,.reader-page-translation,.reader-page-step':'.source,.office-selection-action';
  const toolNodes=[...$('preview-doc-tools').querySelectorAll(docSelector),$('zoom-fit'),...(pdf?[$('reader-workspace-translate')]:[]),$('close')];
  const drawer=[title];
  for(const node of toolNodes){
@@ -510,7 +598,10 @@ function rebuildReaderOverflow(activeDrawer,pdf){
   }
   const proxy=make('button',prefix+'-action',node.getAttribute('aria-label')||node.textContent);
   proxy.type='button';proxy.disabled=node.disabled;
-  proxy.onclick=()=>{activeDrawer.open=false;activeDrawer.querySelector('summary').focus({preventScroll:true});node.click();};
+  if(node.classList.contains('office-selection-action')){
+   proxy.addEventListener('pointerdown',event=>event.preventDefault());
+   proxy.onclick=()=>{node.click();activeDrawer.open=false;};
+  }else proxy.onclick=()=>{activeDrawer.open=false;activeDrawer.querySelector('summary').focus({preventScroll:true});node.click();};
   drawer.push(proxy);
  }
  $(prefix+'-actions').replaceChildren(...drawer);
