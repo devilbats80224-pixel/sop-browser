@@ -197,3 +197,13 @@ body[data-reading=true].with-workspace .shell.has-preview .preview{inset:0;borde
 @media(max-width:360px){
  .preview[data-document-kind=pdf] .reader-page-step{display:none}
 }
+
+/* The opt-in overlay does not replace the scroll surface or alter page geometry. */
+.reader-region[data-same-paper]{inset:auto .5rem .5rem auto;max-width:min(24rem,calc(100% - 1rem));border:1px solid #777a80;border-radius:6px;overflow:hidden}
+.reader-region[data-same-paper]>header{gap:6px;padding:4px;font-size:12px}
+.reader-region[data-same-paper]>header button{min-height:32px}
+.reader-region[data-same-paper]>p{font-size:12px;margin:0;padding:2px 6px 6px}
+.reader-region[data-same-paper] #region-frame{display:none}
+.pdf-stage[data-region-picking=true] .pdf-paper{touch-action:none;cursor:crosshair;user-select:none}
+.pdf-paper .sop-region-rubberband{position:absolute;z-index:1;pointer-events:none;border:2px solid #008778;background:#0db7a524}
+.pdf-paper .sop-region-reading-overlay{position:absolute;z-index:1;max-width:none;max-height:none;box-sizing:border-box;pointer-events:none;object-fit:fill;margin:0;background:transparent}

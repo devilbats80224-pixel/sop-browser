@@ -24,7 +24,7 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
   resetReaderSize();
  }
  const observer=new ResizeObserver(sizePage);observer.observe(stage);
- panel.pdfSetZoom=(value,fitPage)=>{zoom=value;fit=!!fitPage;sizePage();};
+ panel.pdfSetZoom=(value,fitPage)=>{if(value!==zoom||!!fitPage!==fit)stopRegion();zoom=value;fit=!!fitPage;sizePage();};
  sizePage();
  let activeZh=false,port,frame,connectTimer,resultTimer,pendingPage=0,alive=false,problem='',startPage=1;
  const pagesZh=new Map();
@@ -101,7 +101,7 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
   // Only the fixed same-origin Pages bridge receives browser-local bytes.
   frame.src=translate.href;panel.append(frame);connectTimer=setTimeout(()=>failure('翻譯工具無法載入。'),45000);
  }
- if(chooser)chooser.onclick=()=>{activeZh=!activeZh;updateSide();if(activeZh)startBridge();};
+ if(chooser)chooser.onclick=()=>{stopRegion();activeZh=!activeZh;updateSide();if(activeZh)startBridge();};
  if(retry)retry.onclick=()=>{if(disposed||!activeZh||!problem)return;reset();startBridge();};
  panel.pdfReleaseBridge=()=>{
   const paused=port&&pagesZh.size<doc.numPages;reset();
@@ -110,11 +110,72 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
  let documentTask,doc,disposed=false,current=1,pendingFrame=null,jump=null,qualityTimer;
  panel.pdfCurrentPage=()=>!disposed&&doc?current:null;
  const slots=[],frames=new Map();
+ let region=null;
+ function stopRegion(){region?.abort();}
+ panel.pdfEnterRegion=({page,request,announce,changed,abort})=>{
+  const paper=slots[page-1];
+  if(region||page!==current||!paper||!frames.get(page)?.ready)return null;
+  activeZh=false;updateSide();
+  stage.dataset.regionPicking='true';
+  const token={abort};region=token;
+  let drag=null,busy=false,tile=null;
+  const sameGeometry=d=>{
+   if(region!==token||current!==page||!paper.isConnected||stage.scrollTop!==d.top||stage.scrollLeft!==d.left)return false;
+   const r=paper.getBoundingClientRect();
+   return r.x===d.rect.x&&r.y===d.rect.y&&r.width===d.rect.width&&r.height===d.rect.height;
+  };
+  const clear=()=>{drag?.box.remove();drag=null;};
+  const undo=()=>{if(tile){tile.image.remove();URL.revokeObjectURL(tile.url);tile=null;changed(false);}};
+  function positionBox(node,r){
+   Object.assign(node.style,{left:r.x*100+'%',top:r.y*100+'%',width:r.w*100+'%',height:r.h*100+'%'});
+  }
+  function selection(d,e){
+   const {x,y,width,height}=d.rect;
+   const l=Math.min(d.x,e.clientX)-x,t=Math.min(d.y,e.clientY)-y;
+   const w=Math.abs(d.x-e.clientX),h=Math.abs(d.y-e.clientY);
+   if(l<0||t<0||l+w>width||t+h>height)return null;
+   return {x:l/width,y:t/height,w:w/width,h:h/height};
+  }
+  function down(e){
+   if(!e.isPrimary||e.button!==0||busy||e.target.closest?.('.pdf-paper')!==paper)return;
+   const rect=paper.getBoundingClientRect();if(rect.width<=0||rect.height<=0)return;
+   clear();e.preventDefault();paper.setPointerCapture(e.pointerId);
+   const box=document.createElement('div');box.className='sop-region-rubberband';box.setAttribute('aria-hidden','true');paper.append(box);
+   drag={id:e.pointerId,rect,box,x:e.clientX,y:e.clientY,top:stage.scrollTop,left:stage.scrollLeft};
+  }
+  function move(e){
+   if(!drag||e.pointerId!==drag.id||!sameGeometry(drag)){clear();return;}
+   const r=selection(drag,e);if(r)positionBox(drag.box,r);
+  }
+  async function up(e){
+   const d=drag;if(!d||e.pointerId!==d.id)return;clear();
+   if(!sameGeometry(d))return;
+   const r=selection(d,e);if(!r||r.w*d.rect.width<4||r.h*d.rect.height<4)return;
+   busy=true;announce('正在本機核對框選譯圖，原頁不變。');
+   try{
+    const blob=await request(r);if(!sameGeometry(d))return;
+    if(!blob){announce('沒有取得可核對的框選譯圖，保留原頁。');return;}
+    const img=document.createElement('img'),url=URL.createObjectURL(blob);img.src=url;
+    try{await img.decode();}catch{URL.revokeObjectURL(url);if(sameGeometry(d))announce('框選譯圖無法顯示，保留原頁。');return;}
+    if(!sameGeometry(d)){URL.revokeObjectURL(url);return;}
+    undo();img.alt='第 '+page+' 頁框選繁中譯圖';img.className='sop-region-reading-overlay';positionBox(img,r);
+    paper.append(img);tile={image:img,url};changed(true);announce('已疊上框選譯圖；可撤銷，原檔未改動。');
+   }finally{busy=false;}
+  }
+  paper.addEventListener('pointerdown',down);paper.addEventListener('pointermove',move);paper.addEventListener('pointerup',up);
+  paper.addEventListener('pointercancel',clear);paper.addEventListener('lostpointercapture',clear);
+  return {undo(){undo();announce('已撤銷框選譯圖，現在顯示原頁。');},dispose(){
+   region=null;delete stage.dataset.regionPicking;clear();undo();
+   paper.removeEventListener('pointerdown',down);paper.removeEventListener('pointermove',move);paper.removeEventListener('pointerup',up);
+   paper.removeEventListener('pointercancel',clear);paper.removeEventListener('lostpointercapture',clear);
+  }};
+ };
+
  function discard(frame){
   frame.cancelled=true;frame.task?.cancel();frame.qualityTask?.cancel();frame.canvas?.remove();
  }
  panel.pdfCleanup=()=>{
-  observer.disconnect();delete panel.pdfSetZoom;delete panel.pdfCurrentPage;disposed=true;clearTimeout(qualityTimer);reset();
+  stopRegion();observer.disconnect();delete panel.pdfEnterRegion;delete panel.pdfSetZoom;delete panel.pdfCurrentPage;disposed=true;clearTimeout(qualityTimer);reset();
   if(pendingFrame!==null)cancelAnimationFrame(pendingFrame);
   for(const {previewUrl} of pagesZh.values())URL.revokeObjectURL(previewUrl);pagesZh.clear();
   for(const frame of frames.values())discard(frame);frames.clear();
@@ -208,12 +269,14 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
   if(current!==lo+1){setCurrent(lo+1);paintNear();if(activeZh)updateSide();}
  }
  stage.addEventListener('scroll',()=>{
+  stopRegion();
   if(pendingFrame!==null||disposed)return;
   pendingFrame=requestAnimationFrame(()=>{pendingFrame=null;syncScroll();});
  },{passive:true});
  async function go(wanted){
   if(disposed||!doc)return;
   const page=Math.max(1,Math.min(doc.numPages,Math.trunc(Number(wanted)||current)));
+  if(page!==current)stopRegion();
   setCurrent(page);updateSide();
   position(page);jump=stage.scrollTop;
   await paintNear();

@@ -13,6 +13,7 @@ const ios=process.argv.includes('--webkit');
 const avd=process.argv.includes('--android-avd');
 const android=avd||process.argv.includes('--android-profile');
 const mobile=ios||android;
+const roiWidth=Number(process.argv.find(x=>x.startsWith('--roi-width='))?.split('=')[1]??0);
 const output=resolve(process.argv.slice(2).find(x=>!x.startsWith('--'))||'pages-output');
 const tmp=await mkdtemp(join(tmpdir(),'sop-pages-'));
 const folder=join(tmp,'測試資料夾');
@@ -44,6 +45,32 @@ const childFixtures=new Map([
   });
  </script>`]
 ]);
+const fullBridgePath=translator+'sop-full.html';
+const roiFrames=()=>requests.filter(r=>r===fullBridgePath).length;
+let roiLegacy=false;
+childFixtures.set(fullBridgePath,`<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; connect-src 'none'"><script>
+ const nonce='a'.repeat(32),legacy=globalThis.oldPeer;
+ parent.postMessage({type:'sop:full-ready:v1',nonce,...(legacy?{}:{regions:'verified-region-render:v1'})},location.origin);
+ window.addEventListener('message',async e=>{
+  document.documentElement.dataset.opened='yes';
+  if(e.source!==parent||e.origin!==location.origin||e.data.nonce!==nonce||e.data.mode!=='region-only'||e.data.page!==1||
+    !(e.data.file instanceof File)||await e.data.file.slice(0,5).text()!=='%PDF-')throw Error('Expected authenticated, browser-local region-only File');
+  const {id}=e.data,port=e.ports[0];
+  port.postMessage({type:'sop:full-accepted:v1',id});
+  port.onmessage=({data})=>{
+   if(data.type!=='sop:region-render:v1'||data.id!==id||data.page!==1)throw Error('Bad request identity');
+   const c=document.createElement('canvas');c.width=c.height=40;
+   const x=c.getContext('2d');x.fillStyle='#ff0000';x.fillRect(15,15,8,8);
+   c.toBlob(tile=>{
+    const packet={type:'sop:region-render-result:v1',id,request:data.request,page:1,rect:data.rect,state:'verified-region-render',tile};
+    const root=document.documentElement,seq=Number(root.dataset.received??0)+1;root.dataset.received=seq;
+    port.postMessage({...packet,request:'mismatch'});port.postMessage({...packet,page:2});
+    port.postMessage({...packet,rect:{...data.rect,x:data.rect.x+.001}});
+    globalThis.releaseVerifiedTile=()=>port.postMessage(packet);
+   });
+  };
+ });
+</script>`);
 let server,browser,context,device,reverse,phase='load built Pages files';
 try{
  const gen=spawnSync(process.env.PYTHON||'python3',['tests/make_demo.py',join(folder,'設備商','機型','腔室')],{encoding:'utf8'});
@@ -59,7 +86,8 @@ try{
      requests.push(path);
      const markup=childFixtures.get(path);
      return res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'})
-      .end(path.endsWith('/sop-pdf.html')&&holdTranslationResponse?
+      .end(path===fullBridgePath&&roiLegacy?markup.replace('<script>','<script>globalThis.oldPeer=true;'):
+       path.endsWith('/sop-pdf.html')&&holdTranslationResponse?
        markup.replace('<script>','<script>globalThis.__holdReply=true;'):markup);
    }
    const file=path.startsWith(prefix)?path.slice(prefix.length):null;
@@ -92,7 +120,7 @@ try{
    context=await device.launchBrowser({serviceWorkers:'block',args:['--no-first-run','--no-default-browser-check','--disable-fre']});
  }else{
    browser=await (ios?webkit:chromium).launch(!ios&&process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{});
-   context=await browser.newContext({... (ios?devices['iPhone 13']:android?devices['Pixel 7']:{viewport:{width:1440,height:650}}),serviceWorkers:'block'});
+   context=await browser.newContext({... (ios?devices['iPhone 13']:android?devices['Pixel 7']:{viewport:{width:1440,height:650}}),...(roiWidth?{viewport:{width:roiWidth,height:740}}:{}),serviceWorkers:'block'});
  }
  await context.addInitScript(()=>Object.defineProperty(window,'showDirectoryPicker',{value:undefined,configurable:true}));
  await context.route(/^https?:/,route=>{
@@ -303,7 +331,10 @@ try{
      const last=page.locator('.pdf-viewer[data-rendered-page="3"] .pdf-paper[data-page="3"] canvas');
      await last.waitFor();await requireFullPage(last);
      assert.notEqual(await last.evaluate(canvas=>canvas.toDataURL()),rendered,'Expected output pixels to change across actual pages');
-     assert.equal(await (await pdfTool(page,'button','下一頁')).isDisabled(),true);
+     const lastNext=await pdfTool(page,'button','下一頁');
+     // The mobile drawer rebuilds its proxy on the asynchronous details toggle.
+     await page.getByRole('button',{name:'下一頁',exact:true,disabled:true}).waitFor();
+     assert.equal(await lastNext.isDisabled(),true);
      assert.match(await (await pdfTool(page,'link','另開 PDF ↗')).getAttribute('href'),/^blob:/,'the actual original PDF remains a local Blob');
      await closePdfTools(page);
    }
@@ -447,6 +478,70 @@ try{
  assert.equal(await page.getByRole('spinbutton',{name:'PDF 頁碼'}).inputValue(),'2','Zoom retains the active page');
  assert.ok(fitRead.fits&&sharper,'expected portrait to fit and zoom to allocate finer pixels, actual '+JSON.stringify({fitRead,sourcePixels,sharper}));
  await page.locator('#minimize').click();
+ phase='opt-in verified region overlays the same page without replacing the reading surface';
+ await page.goto(address+prefix);
+ await page.locator('#single-files').setInputFiles({name:'same-paper.pdf',mimeType:'application/pdf',buffer:await readFile(join(fixture,'demo-sop.pdf'))});
+ await card('pdf').locator('button.open').click();
+ const paper=page.locator('.pdf-paper[data-page="1"]'),sourceCanvas=paper.locator('canvas:not([hidden])');
+ await sourceCanvas.waitFor();
+ const originalPaper=await paper.boundingBox();
+ const toolbarRow=await page.locator('.preview-head').evaluate(e=>e.getBoundingClientRect().height);
+ assert.ok(toolbarRow<=45,'Same-paper mode must keep the single-row toolbar');
+ const beforeRequest=roiFrames();
+ await (await pdfTool(page,'button','框選翻譯')).click();
+ await page.locator('#reader-region[data-same-paper]').waitFor();
+ assert.equal(roiFrames(),beforeRequest,'No peer load or file transfer before a valid selection');
+ assert.equal(await page.locator('#frames').evaluate(el=>el.inert),false,'Source stays interactive and in its original slot');
+ const drag=async()=>{
+  const rect=await paper.boundingBox();
+  const x=rect.x+20,y=rect.y+30;
+  await page.mouse.move(x,y);await page.mouse.down();
+  await page.mouse.move(x+76,y+52,{steps:4});
+  await paper.locator('.sop-region-rubberband').waitFor();
+  await page.mouse.up();
+ };
+ await drag();
+ const samePaperPeer=page.frameLocator('iframe[title="離線框選翻譯"]');
+ await samePaperPeer.locator('html[data-received="1"]').waitFor({state:'attached'});
+ assert.equal(await paper.locator('.sop-region-reading-overlay').count(),0,'Wrong request/page/rectangle results must not paint');
+ await samePaperPeer.locator('html').evaluate(()=>globalThis.releaseVerifiedTile());
+ const tile=paper.locator('.sop-region-reading-overlay');await tile.waitFor();
+ const tileProof=await tile.evaluate(async el=>{
+  await el.decode();const b=el.getBoundingClientRect(),p=el.parentElement.getBoundingClientRect();
+  const c=document.createElement('canvas');c.width=c.height=40;
+  const ctx=c.getContext('2d');ctx.drawImage(el,0,0);
+  return {width:Math.round(b.width),height:Math.round(b.height),x:Math.round(b.x-p.x),y:Math.round(b.y-p.y),
+   untouched:ctx.getImageData(0,0,1,1).data[3],painted:ctx.getImageData(16,16,1,1).data[3]};
+ });
+ assert.deepEqual(tileProof,{width:76,height:52,x:20,y:30,untouched:0,painted:255});
+ assert.deepEqual(await paper.boundingBox(),originalPaper);
+ assert.equal(await page.locator('.pdf-rail .pdf-paper').count(),3);
+ assert.equal(roiFrames(),beforeRequest+1,'Exactly one same-origin peer per region session');
+ await page.getByRole('button',{name:'撤銷譯圖'}).click();assert.equal(await tile.count(),0);
+ await drag();
+ await samePaperPeer.locator('html[data-received="2"]').waitFor({state:'attached'});
+ await page.locator('#zoom-in').click();
+ await page.locator('#reader-region').waitFor({state:'hidden'});
+ assert.equal(await page.locator('iframe[title="離線框選翻譯"]').count(),0,'Zoom invalidates in-flight region and releases port');
+ assert.equal(await tile.count(),0);
+ await (await pdfTool(page,'button','適合整頁')).click();
+ await (await pdfTool(page,'button','框選翻譯')).click();
+ await drag();
+ await samePaperPeer.locator('html[data-received="1"]').waitFor({state:'attached'});
+ const regionPage=page.getByRole('spinbutton',{name:'PDF 頁碼'});
+ await regionPage.fill('2');await regionPage.press('Enter');
+ await page.locator('#reader-region').waitFor({state:'hidden'});
+ assert.equal(await page.locator('iframe[title="離線框選翻譯"]').count(),0,'Navigating aborts in-flight region results');
+ await regionPage.fill('1');await regionPage.press('Enter');await sourceCanvas.waitFor();
+ roiLegacy=true;
+ await (await pdfTool(page,'button','框選翻譯')).click();
+ await drag();
+ const older=page.frameLocator('iframe[title="離線框選翻譯"]');
+ await older.locator('html').waitFor({state:'attached'});
+ assert.equal(await older.locator('html').getAttribute('data-opened'),null,'Without the capability, no File is sent to the old peer');
+ await page.keyboard.press('Escape');await page.locator('#reader-region').waitFor({state:'hidden'});
+ assert.equal(await tile.count(),0);
+ console.log('SAME_PAPER_ROI '+JSON.stringify({...tileProof,onePeer:true,oldPeerFileTransfers:0,originalGeometry:true,toolbarRow}));
  phase='verify no external traffic or document requests';
  assert.deepEqual(browserErrors,[]);
  assert.deepEqual(unexpected,[]);
