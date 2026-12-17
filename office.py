@@ -5,7 +5,37 @@ from xml.etree import ElementTree as X
 
 XML_LIMIT = 24 * 1024 * 1024
 CELL_LIMIT = 32
-ROW_LIMIT = 200
+ROW_LIMIT = 240
+SHEET_LIMIT = 24
+SLIDE_LINE_LIMIT = 100
+CHAR_LIMIT = 3000
+
+class Coverage:
+    """Bound output across an entire file, not just one worksheet."""
+    def __init__(self):
+        self.flags = set()
+        self.items = 0
+        self.characters = 0
+
+    def reached(self):
+        if self.items >= 16000 or self.characters >= 1000000:
+            self.flags.add("document-budget")
+            return True
+        return False
+
+    def value(self, s):
+        if self.reached(): return ""
+        self.items += 1
+        limit = min(CHAR_LIMIT, 1000000-self.characters)
+        if len(s) > limit:
+            self.flags.add("document-budget" if limit < CHAR_LIMIT else "text-length")
+        value = s[:limit]
+        self.characters += len(value)
+        return value
+
+    def done(self, **data):
+        return {**data, "coverage":sorted(self.flags), "limited":bool(self.flags)}
+
 
 def xml(z, name):
     i = z.getinfo(name)
@@ -26,30 +56,49 @@ def word(z):
     root = xml(z, "word/document.xml")
     body = root.find("{*}body")
     if body is None: raise ValueError("找不到文件正文")
+    c = Coverage()
+    if len(body)>300: c.flags.add("word-blocks")
+    if any(root.find(".//{*}"+name) is not None for name in ("drawing","pict","altChunk")):
+        c.flags.add("word-graphics")
     blocks = []
     for n in list(body)[:300]:
+        if c.reached(): break
         tag = n.tag.split("}")[-1]
         if tag == "p":
             content = text(n).strip()
-            if content: blocks.append({"type":"p","text":content})
+            if content: blocks.append({"type":"p","text":c.value(content)})
         if tag == "tbl":
-            blocks.append({"type":"table","rows":[[text(c," ") for c in r.findall("{*}tc")[:CELL_LIMIT]]
-                                                   for r in n.findall("{*}tr")[:ROW_LIMIT]]})
-    return {"blocks":blocks,"limited":len(body)>300 or root.find(".//{*}drawing") is not None}
+            rows=n.findall("{*}tr")
+            if len(rows)>ROW_LIMIT: c.flags.add("table-rows")
+            selected=[]
+            for row in rows[:ROW_LIMIT]:
+                if c.reached(): break
+                cells=row.findall("{*}tc")
+                if len(cells)>CELL_LIMIT: c.flags.add("table-columns")
+                selected.append([c.value(text(cell," ")) for cell in cells[:CELL_LIMIT]])
+            blocks.append({"type":"table","rows":selected})
+    return c.done(blocks=blocks)
 
 def slides(z):
     names = sorted((s for s in set(z.namelist()) if re.fullmatch(r"ppt/slides/slide\d+\.xml", s)), key=number)
+    c=Coverage()
+    if len(names)>80: c.flags.add("slide-count")
     output = []
     for name in names[:80]:
+        if c.reached(): break
         doc = xml(z, name)
-        txt = []
+        if doc.find(".//{*}pic") is not None or doc.find(".//{*}graphicFrame") is not None:
+            c.flags.add("slide-graphics")
+        lines=[]
         for para in doc.iter():
-            if para.tag.split("}")[-1] == "p":
-                t = text(para).strip()
-                if t: txt.append(t[:3000])
-                if len(txt) >= 80: break
-        output.append({"number":number(name),"lines":txt})
-    return {"slides":output,"limited":len(names)>80}
+            if para.tag.split("}")[-1] != "p": continue
+            t=text(para).strip()
+            if not t: continue
+            if len(lines)>=SLIDE_LINE_LIMIT: c.flags.add("slide-lines");break
+            if c.reached(): break
+            lines.append(c.value(t))
+        output.append({"number":number(name),"lines":lines})
+    return c.done(slides=output)
 
 def col(ref):
     m=re.match(r"[A-Z]{1,3}",ref.upper())
@@ -78,30 +127,39 @@ def sheets(z):
             labels[rel[rid]]=t.attrib.get("name","")
             ordered.append(rel[rid])
     names=list(dict.fromkeys([*ordered,*names]))
+    coverage=Coverage()
+    if len(names)>SHEET_LIMIT: coverage.flags.add("sheet-count")
     shared=[text(n) for n in xml(z,"xl/sharedStrings.xml")][:25000] if "xl/sharedStrings.xml" in z.namelist() else []
     out=[]
-    for name in names[:20]:
+    for name in names[:SHEET_LIMIT]:
+        if coverage.reached(): break
         root=xml(z,name)
-        cells=[]; trimmed=False
-        for row in root.findall(".//{*}sheetData/{*}row")[:ROW_LIMIT]:
+        cells=[]; sheet_flags=set()
+        rows=root.findall(".//{*}sheetData/{*}row")
+        if len(rows)>ROW_LIMIT: sheet_flags.add("sheet-rows")
+        for row in rows[:ROW_LIMIT]:
+            if coverage.reached(): break
             line=[]
-            for offset,c in enumerate(row.findall("{*}c")[:120]):
-                j=col(c.attrib["r"]) if "r" in c.attrib else offset
+            allcells=row.findall("{*}c")
+            if len(allcells)>120: sheet_flags.add("sheet-columns")
+            for offset,cell in enumerate(allcells[:120]):
+                j=col(cell.attrib["r"]) if "r" in cell.attrib else offset
                 if j>=CELL_LIMIT:
-                    trimmed=True
+                    sheet_flags.add("sheet-columns")
                     continue
                 while len(line)<=j: line.append("")
-                v=c.find("{*}v"); value=v.text or "" if v is not None else ""
-                if c.attrib.get("t")=="s":
+                v=cell.find("{*}v"); value=v.text or "" if v is not None else ""
+                if cell.attrib.get("t")=="s":
                     try: value=shared[int(value)] if int(value)>=0 else ""
-                    except (ValueError, IndexError): value=""
-                elif c.attrib.get("t")=="inlineStr": value=text(c)
-                elif c.find("{*}f") is not None and not value: value="（未儲存計算結果）"
-                line[j]=value[:3000]
+                    except (ValueError, IndexError): value="";sheet_flags.add("shared-string")
+                elif cell.attrib.get("t")=="inlineStr": value=text(cell)
+                elif cell.find("{*}f") is not None and not value: value="（未儲存計算結果）"
+                if len(value)>CHAR_LIMIT: sheet_flags.add("text-length")
+                line[j]=coverage.value(value)
             cells.append(line)
-        if len(root.findall(".//{*}sheetData/{*}row"))>ROW_LIMIT: trimmed=True
-        out.append({"name":labels.get(name) or ("工作表 "+str(number(name))),"rows":cells,"limited":trimmed})
-    return {"sheets":out,"limited":len(names)>20 or any(t["limited"] for t in out)}
+        coverage.flags.update(sheet_flags)
+        out.append({"name":labels.get(name) or ("工作表 "+str(number(name))),"rows":cells,"limited":bool(sheet_flags),"coverage":sorted(sheet_flags)})
+    return coverage.done(sheets=out)
 
 def preview(path, suffix=None):
     with ZipFile(path) as z:

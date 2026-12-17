@@ -338,6 +338,22 @@ function renderTable(host,rows){
  wrap.append(table);host.append(wrap);
 }
 function notice(block,label){block.append(make('p','notice',label));}
+const officeCoverageLabels=Object.freeze({
+ 'word-blocks':'只顯示前 300 個正文區塊','word-graphics':'可能省略原稿的圖片與媒體',
+ 'table-rows':'個別表格只顯示前 240 列','table-columns':'個別表格只顯示前 32 欄',
+ 'slide-count':'只顯示前 80 張投影片','slide-lines':'個別投影片只顯示前 100 段文字',
+ 'slide-graphics':'不重現投影片內的圖片或內嵌圖表',
+ 'sheet-count':'只顯示前 24 個工作表','sheet-rows':'個別工作表只顯示前 240 列',
+ 'sheet-columns':'個別工作表只顯示前 32 欄','shared-string':'個別儲存格的索引文字未載入',
+ 'text-length':'個別長文字只顯示前 3,000 字元','document-budget':'已到單檔預覽資源上限',
+});
+function showOfficeCoverage(body,result,subject='這份檔案'){
+ const facts=Array.isArray(result.coverage)?[...new Set(result.coverage)].map(k=>
+  Object.hasOwn(officeCoverageLabels,k)?officeCoverageLabels[k]:null).filter(Boolean):[];
+ if(!result.limited&&!facts.length)return;
+ const message=make('p','notice office-coverage',`部分預覽：${subject}${facts.length?'（'+facts.join('；')+'）':'有內容未顯示'}。完整內容請從原資料夾開啟原檔。`);
+ body.append(message);
+}
 function safeHttps(u){try{const x=new URL(u);return x.protocol==='https:'&&!x.username&&!x.password;}catch{return false;}}
 async function makePanel(entry,panel){
  const id=encodeURIComponent(entry.id);
@@ -421,17 +437,20 @@ async function makePanel(entry,panel){
   body.replaceChildren();
   if(entry.kind==='docx'){
    notice(body,'Word 閱讀預覽 · 顯示正文與表格，非原樣排版');
+   showOfficeCoverage(body,x);
    for(const b of x.blocks){if(b.type==='table')renderTable(body,b.rows);else body.append(make('p','paragraph',b.text));}
-   if(!x.blocks.length||x.limited)notice(body,'部分圖文、頁面樣式或後續內容可能未顯示。');
+   if(!x.blocks.length)notice(body,'沒有可顯示的正文。');
   } else if(entry.kind==='pptx'){
    notice(body,'PowerPoint 閱讀預覽 · 依投影片顯示文字，非完整投影片畫面');
+   showOfficeCoverage(body,x);
    for(const s of x.slides){const slide=make('article','slide');slide.append(make('small','eyebrow','投影片 '+s.number));for(const line of s.lines)slide.append(make('p','paragraph',line));body.append(slide);}
-   if(!x.slides.length||x.limited)notice(body,'可能只有圖片或已超出預覽頁數。');
+   if(!x.slides.length)notice(body,'沒有可顯示的投影片文字。');
   } else {
    notice(body,'Excel 閱讀預覽 · 使用檔案內儲存的值，不執行公式或巨集');
+   showOfficeCoverage(body,x);
    const choices=make('div','sheet-tabs'),view=make('div','sheet-data');body.append(choices,view);
    for(const [idx,s] of x.sheets.entries()){
-    const bt=make('button','outline',s.name);bt.type='button';bt.onclick=()=>{for(const b of choices.children)b.classList.remove('selected');bt.classList.add('selected');view.replaceChildren();renderTable(view,s.rows);if(s.limited)notice(view,'限前 200 列、32 欄。');};
+    const bt=make('button','outline',s.name);bt.type='button';bt.onclick=()=>{for(const b of choices.children)b.classList.remove('selected');bt.classList.add('selected');view.replaceChildren();showOfficeCoverage(view,s,'目前工作表');renderTable(view,s.rows);};
     choices.append(bt);if(!idx)bt.click();
    }
    if(!x.sheets.length)notice(view,'沒有可顯示的工作表。');
