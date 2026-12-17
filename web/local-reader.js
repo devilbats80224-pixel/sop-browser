@@ -92,25 +92,68 @@ window.SopLocal=(()=>{
  const pageNo=s=>Number(s.match(/(\d+)\.xml$/)?.[1]||0);
  const names=(z,rule)=>z.names.filter(s=>rule.test(s)).sort((a,b)=>pageNo(a)-pageNo(b));
  const col=ref=>[...(ref.match(/^[A-Z]{1,3}/)?.[0]||'A')].reduce((a,c)=>a*26+c.charCodeAt(0)-64,0)-1;
+ const ROW_LIMIT=240,CELL_LIMIT=32,SHEET_LIMIT=24,SLIDE_LINE_LIMIT=100,CHAR_LIMIT=3000;
+ function officeCoverage(){
+  const flags=new Set();let items=0,characters=0;
+  const reached=()=>{
+   if(items<16000&&characters<1000000)return false;
+   flags.add('document-budget');return true;
+  };
+  return {flags,reached,value(s){
+   if(reached())return '';
+   items++;
+   const max=Math.min(CHAR_LIMIT,1000000-characters);
+   if(s.length>max)flags.add(max<CHAR_LIMIT?'document-budget':'text-length');
+   const value=s.slice(0,max).replace(/[\ud800-\udbff]$/u,'');
+   characters+=value.length;
+   return value;
+  },done(data){return {...data,coverage:[...flags].sort(),limited:!!flags.size};}};
+ }
  async function office(file,kind){
-  const z=await zip(file);
+  const z=await zip(file),check=officeCoverage();
   if(kind==='docx'){
    const body=desc(await z.xml('word/document.xml'),'body');
    if(!body)throw Error('找不到文件正文');
+   if(body.children.length>300)check.flags.add('word-blocks');
+   if(['drawing','pict','altChunk'].some(key=>desc(body,key)))check.flags.add('word-graphics');
    const blocks=[];
    for(const n of children(body).slice(0,300)){
-    if(n.localName==='p'&&txt(n).trim())blocks.push({type:'p',text:txt(n)});
-    if(n.localName==='tbl')blocks.push({type:'table',rows:children(n,'tr').slice(0,200).map(tr=>children(tr,'tc').slice(0,32).map(td=>txt(td,' ')))});
+    if(check.reached())break;
+    if(n.localName==='p'){
+     const t=txt(n);
+     if(t.trim())blocks.push({type:'p',text:check.value(t)});
+    }
+    if(n.localName==='tbl'){
+     const rows=children(n,'tr'),keep=[];
+     if(rows.length>ROW_LIMIT)check.flags.add('table-rows');
+     for(const tr of rows.slice(0,ROW_LIMIT)){
+      if(check.reached())break;
+      const cells=children(tr,'tc');
+      if(cells.length>CELL_LIMIT)check.flags.add('table-columns');
+      keep.push(cells.slice(0,CELL_LIMIT).map(td=>check.value(txt(td,' '))));
+     }
+     blocks.push({type:'table',rows:keep});
+    }
    }
-   return {blocks,limited:body.children.length>300||!!desc(body,'drawing')};
+   return check.done({blocks});
   }
   if(kind==='pptx'){
    const files=names(z,/^ppt\/slides\/slide\d+\.xml$/),slides=[];
+   if(files.length>80)check.flags.add('slide-count');
    for(const source of files.slice(0,80)){
-    const lines=matches(await z.xml(source),'p').map(p=>txt(p).trim().slice(0,3000)).filter(Boolean).slice(0,80);
+    if(check.reached())break;
+    const doc=await z.xml(source),lines=[];
+    if(desc(doc,'pic')||desc(doc,'graphicFrame'))check.flags.add('slide-graphics');
+    for(const para of matches(doc,'p')){
+     const text=txt(para).trim();
+     if(!text)continue;
+     if(lines.length>=SLIDE_LINE_LIMIT){check.flags.add('slide-lines');break;}
+     if(check.reached())break;
+     lines.push(check.value(text));
+    }
     slides.push({number:pageNo(source),lines});
    }
-   return {slides,limited:files.length>80};
+   return check.done({slides});
   }
   const sheetFiles=names(z,/^xl\/worksheets\/sheet\d+\.xml$/),book=await z.xml('xl/workbook.xml');
   const relations=new Map();
@@ -129,26 +172,35 @@ window.SopLocal=(()=>{
   const ordered=[...new Set([...tabs.keys(),...sheetFiles])];
   const shared=z.names.includes('xl/sharedStrings.xml')?matches(await z.xml('xl/sharedStrings.xml'),'si').slice(0,25000).map(x=>txt(x)):[];
   const sheets=[];
-  for(const path of ordered.slice(0,20)){
-   const full=matches(desc(await z.xml(path),'sheetData'),'row');
-   let limited=full.length>200;
+  if(ordered.length>SHEET_LIMIT)check.flags.add('sheet-count');
+  for(const path of ordered.slice(0,SHEET_LIMIT)){
+   if(check.reached())break;
+   const full=matches(desc(await z.xml(path),'sheetData'),'row'),sheetFlags=new Set();
+   if(full.length>ROW_LIMIT)sheetFlags.add('sheet-rows');
    const rows=[];
-   for(const r of full.slice(0,200)){
-    const line=[];
-    for(const [i,c] of children(r,'c').slice(0,120).entries()){
+   for(const r of full.slice(0,ROW_LIMIT)){
+    if(check.reached())break;
+    const line=[],cells=children(r,'c');
+    if(cells.length>120)sheetFlags.add('sheet-columns');
+    for(const [i,c] of cells.slice(0,120).entries()){
      const j=c.getAttribute('r')?col(c.getAttribute('r')):i;
-     if(j>=32){limited=true;continue;}
+     if(j>=CELL_LIMIT){sheetFlags.add('sheet-columns');continue;}
      let v=desc(c,'v')?.textContent||'';
-     if(c.getAttribute('t')==='s')v=shared[Number(v)]||'';
-     else if(c.getAttribute('t')==='inlineStr')v=txt(c);
+     if(c.getAttribute('t')==='s'){
+      const idx=Number(v);
+      if(!v.trim()||!Number.isSafeInteger(idx)||idx<0||idx>=shared.length){sheetFlags.add('shared-string');v='';}
+      else v=shared[idx];
+     }else if(c.getAttribute('t')==='inlineStr')v=txt(c);
      else if(desc(c,'f')&&!v)v='（未儲存計算結果）';
-     while(line.length<=j)line.push('');line[j]=v.slice(0,3000);
+     if(v.length>CHAR_LIMIT)sheetFlags.add('text-length');
+     while(line.length<=j)line.push('');line[j]=check.value(v);
     }
     rows.push(line);
    }
-   sheets.push({name:tabs.get(path)||'工作表 '+pageNo(path),rows,limited});
+   for(const flag of sheetFlags)check.flags.add(flag);
+   sheets.push({name:tabs.get(path)||'工作表 '+pageNo(path),rows,limited:!!sheetFlags.size,coverage:[...sheetFlags].sort()});
   }
-  return {sheets,limited:ordered.length>20||sheets.some(x=>x.limited)};
+  return check.done({sheets});
  }
  async function text(file,legacy=false){
   if(file.size>MAX_TEXT)throw Error('純文字預覽上限為 2 MiB');

@@ -111,6 +111,8 @@ jobs:
           set -o pipefail
           node tests/pages-browser.mjs 2>&1 | tee pages-browser.log
           node tests/pages-browser.mjs --webkit 2>&1 | tee -a pages-browser.log
+          node tests/office-coverage-browser.mjs pages-output 2>&1 | tee -a pages-browser.log
+          node tests/office-coverage-browser.mjs pages-output --webkit 2>&1 | tee -a pages-browser.log
           node tests/lan-browser.mjs webkit 2>&1 | tee -a pages-browser.log
 
       - name: Report first failed Pages step
@@ -120,7 +122,7 @@ jobs:
           BROWSER: ${{ steps.browser.outcome }}
         run: |
           {
-            printf 'Expected exact bundle and Chrome folder, preview, no-egress cases pass. Actual package/driver=%s Chrome=%s.\n' "$PREPARE" "$BROWSER"
+            printf 'Expected exact bundle, Chrome/WebKit Office end-of-content and cap cases, and zero egress. Actual package/driver=%s Chrome=%s.\n' "$PREPARE" "$BROWSER"
             if test -f pages-browser.log; then tail -30 pages-browser.log; fi
           } >> "$GITHUB_STEP_SUMMARY"
 
