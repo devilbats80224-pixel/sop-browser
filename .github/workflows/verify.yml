@@ -7,13 +7,15 @@ permissions:
   contents: read
 jobs:
   check:
+    # Keep the established check context while routing the native macOS lane.
+    name: check (${{ matrix.os }}, ${{ matrix.browser }}, ${{ matrix.profile }}, ${{ matrix.python_cmd }})
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {os: macos-latest, browser: chromium, profile: desktop, python_cmd: python3}
-          - {os: ubuntu-24.04, browser: chromium, profile: desktop, python_cmd: python3}
-    runs-on: ${{ matrix.os }}
+          - {os: macos-latest, runner: macos-26-intel, browser: chromium, profile: desktop, python_cmd: python3}
+          - {os: ubuntu-24.04, runner: ubuntu-24.04, browser: chromium, profile: desktop, python_cmd: python3}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 12
     defaults:
       run:
@@ -27,6 +29,13 @@ jobs:
         with:
           node-version: '24'
           cache: npm
+      - name: Verify the native macOS runner platform
+        id: host
+        if: matrix.os == 'macos-latest'
+        run: |
+          actual="$(uname -s)/$(uname -m)"
+          printf 'Native macOS lane: expected Darwin/x86_64, actual %s\n' "$actual"
+          test "$actual" = Darwin/x86_64
       - name: Python cases and bytecode checks
         id: python
         run: |
@@ -48,12 +57,13 @@ jobs:
       - name: Report failure boundary
         if: failure()
         env:
+          HOST_STATE: ${{ steps.host.outcome }}
           PYTHON_STATE: ${{ steps.python.outcome }}
           DRIVER_STATE: ${{ steps.driver.outcome }}
           BROWSER_STATE: ${{ steps.browser.outcome }}
         run: |
           {
-            printf 'Expected: Python cases, pinned browser installation, and UI cases pass. Actual: Python=%s, driver=%s, browser=%s. The first non-successful step is the failure boundary.\n' "$PYTHON_STATE" "$DRIVER_STATE" "$BROWSER_STATE"
+            printf 'Expected: native host (macOS lane), Python cases, pinned browser installation and UI cases pass. Actual: host=%s, Python=%s, driver=%s, browser=%s. The first non-successful step is the failure boundary.\n' "$HOST_STATE" "$PYTHON_STATE" "$DRIVER_STATE" "$BROWSER_STATE"
             if [[ -f python.log ]]; then tail -25 python.log; fi
             if [[ -f browser.log ]]; then tail -25 browser.log; fi
           } >> "$GITHUB_STEP_SUMMARY"
