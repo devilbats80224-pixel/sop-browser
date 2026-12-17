@@ -46,13 +46,14 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
   status.hidden=!activeZh;
   if(!activeZh)return;
   const count=pagesZh.size,total=doc?.numPages??0;
-  const unfinished=[...pagesZh.values()].reduce((sum,page)=>sum+page.unfinished,0);
-  const english=unfinished?' 剩有至少 '+unfinished+' 段英文。':'';
+  const warnings=[...pagesZh.entries()].filter(([,page])=>page.unfinished>0).sort(([a],[b])=>a-b);
+  const warnedPages=warnings.map(([number,data])=>'第 '+number+' 頁（至少 '+data.unfinished+' 段）').join('、');
+  const reported=warnedPages?' 翻譯引擎回報仍有英文：'+warnedPages+'。未列出的頁面不代表已驗證譯文。':'';
   status.textContent=problem
-   ? problem+' 已收到 '+count+' / '+total+' 頁；未取得的頁面顯示原文。'
+   ? problem+' 已收到 '+count+' / '+total+' 頁；未取得的頁面顯示原文。'+reported
    : count===total
-    ? '中文草稿：已取得全冊 '+count+' 頁；維修步驟與圖中文字仍須核對。'+english+' 檔案庫快捷翻譯不連網查詞。'
-    : '正在這台裝置準備全冊中文草稿：'+count+' / '+total+' 頁；未取得的頁面顯示原文。'+english;
+    ? '中文草稿：已取得全冊 '+count+' 頁。'+(reported||' 沒有收到逐頁殘留英文標記，不能據此判定沒有漏翻。')+' 這次使用離線快捷翻譯，未連網查詞。'
+    : '正在這台裝置準備全冊中文草稿：'+count+' / '+total+' 頁；未取得的頁面顯示原文。'+reported;
  };
  const failure=message=>{reset();problem=message;updateSide();};
  function requestNext(){
