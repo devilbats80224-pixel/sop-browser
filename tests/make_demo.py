@@ -31,7 +31,7 @@ def office(out, parts, main, extra=()):
 
 def docx(out):
     rows = ''.join(f'<w:p><w:r><w:t>{s}</w:t></w:r></w:p>' for s in
-                   ('設備保養 SOP', '步驟一：確認腔室已冷卻。', '步驟二：使用無塵布擦拭。',
+                   ('設備保養 SOP', '步驟一：確認腔室已冷卻。', '步驟二：使用無塵布擦拭。', 'Text Recovery Time remains.',
                     *(f'作業紀錄第 {i} 項' for i in range(1, 33)), '文件末尾：復歸點檢已完成。'))
     office(out, {'word/document.xml':
                  f'<w:document xmlns:w="{PART}wordprocessingml/2006/main"><w:body>{rows}'
@@ -46,6 +46,7 @@ def pptx(out):
              '<a:xfrm><a:off x="400000" y="400000"/><a:ext cx="7000000" cy="900000"/></a:xfrm>'
              '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr><p:txBody>'
              '<a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>腔室保養：確認安全狀態</a:t></a:r></a:p>'
+             '<a:p><a:r><a:t>Text Recovery Time remains.</a:t></a:r></a:p>'
              '</p:txBody></p:sp></p:spTree></p:cSld></p:slide>')
     slide = slide.replace('<p:slide>', f'<p:slide xmlns:p="{PML}" xmlns:a="{DRAW}">', 1)
     titles = ['腔室保養：確認安全狀態', '拆卸前的準備', '第三張：復歸前確認']
@@ -70,7 +71,7 @@ def xlsx(out):
         'xl/worksheets/sheet1.xml': f'<worksheet xmlns="{ns}"><dimension ref="A1:B2"/>'
         '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>點檢項目</t></is></c>'
         '<c r="B1" t="inlineStr"><is><t>合格數量</t></is></c></row>'
-        '<row r="2"><c r="A2" t="inlineStr"><is><t>腔室清潔</t></is></c>'
+        '<row r="2"><c r="A2" t="inlineStr"><is><t>Text Recovery Time remains.</t></is></c>'
         '<c r="B2"><v>3</v></c></row></sheetData></worksheet>',
         'xl/worksheets/sheet2.xml': f'<worksheet xmlns="{ns}"><dimension ref="A1:B36"/>'
         '<sheetData>' + ''.join(
