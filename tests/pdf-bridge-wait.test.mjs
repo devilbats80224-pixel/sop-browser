@@ -80,3 +80,21 @@ test('closing a queued translation leaves no retry work or stale output',async()
  assert.equal(h.observations[0].disconnected,true);
  assert.equal(h.find('img'),undefined);
 });
+
+test('finished draft reports the exact warned pages and never equates an absent signal with review',async()=>{
+ const h=await harness(),{port}=h.handshake();
+ const a=h.png(1);a.data.note='至少 2 段保留英文';port.onmessage(a);
+ port.onmessage(h.png(2));
+ const c=h.png(3);c.data.note='至少 1 段保留英文';port.onmessage(c);
+ const status=h.find('p').textContent;
+ assert.match(status,/已取得全冊 3 頁/u);
+ assert.match(status,/第 1 頁（至少 2 段）、第 3 頁（至少 1 段）/u);
+ assert.match(status,/未列出的頁面不代表已驗證譯文/u);
+ assert.match(status,/這次使用離線快捷翻譯，未連網查詞/u);
+});
+
+test('no reported warning is not displayed as a verified translation',async()=>{
+ const h=await harness(),{port}=h.handshake();
+ for(let n=1;n<=3;n++)port.onmessage(h.png(n));
+ assert.match(h.find('p').textContent,/沒有收到逐頁殘留英文標記，不能據此判定沒有漏翻/u);
+});

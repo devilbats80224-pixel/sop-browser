@@ -105,8 +105,11 @@ try{
  const deadline=Date.now()+70000;
  let source='',zh='';
  do{
-  source=await frame.locator('#region-source').inputValue();zh=await frame.locator('#region-translation').inputValue();
-  if(/除氣加熱器/u.test(zh))break;
+  // Read both fields from one browser turn. The crop handler updates them
+  // together; separate awaits can mix the empty pre-OCR source with the new result.
+  [source,zh]=await frame.locator('html').evaluate(()=>[
+   document.getElementById('region-source').value,document.getElementById('region-translation').value]);
+  if(source.trim()&&/除氣加熱器/u.test(zh))break;
   await new Promise(ok=>setTimeout(ok,250));
  }while(Date.now()<deadline);
  assert.match(source,/DEGAS HEATER/iu);

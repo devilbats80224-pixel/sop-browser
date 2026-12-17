@@ -33,7 +33,7 @@ const childFixtures=new Map([
    const port=e.ports[0];
    const render=page=>{const canvas=document.createElement('canvas');canvas.width=600;canvas.height=800;
     const ctx=canvas.getContext('2d');ctx.fillStyle='#04765'+page;ctx.fillRect(0,0,600,800);
-    canvas.toBlob(blob=>port.postMessage({type:'sop:preview:v1',page,blob,note:'第 3 頁至少 2 段保留英文'}));};
+    canvas.toBlob(blob=>port.postMessage({type:'sop:preview:v1',page,blob,note:page===3?'第 3 頁至少 2 段保留英文':''}));};
    const reply=page=>{
     document.documentElement.dataset.bridgeRequest=String(page);
     if(!globalThis.__holdReply)render(page);
@@ -354,7 +354,7 @@ try{
  assert.ok(zoom.top>0&&zoom.scrollHeight-zoom.height-zoom.top<=2,'Magnified page bottom must remain reachable: '+JSON.stringify(zoom));
  await (await pdfTool(page,'button','適合整頁')).click();assert.equal(await scale.inputValue(),'100');await requireFullPage(translatedPage);
  const drafts=page.locator('.pdf-rail .pdf-page-translation-image');
- await page.getByText(/已取得全冊 3 頁.*仍須核對/).waitFor({timeout:2500});
+ await page.getByText(/已取得全冊 3 頁.*第 3 頁（至少 2 段）.*未列出的頁面不代表已驗證譯文/).waitFor({timeout:2500});
  assert.equal(await drafts.count(),3,'All translated sheets share the original continuous scroll rail');
  const wholeBridge=page.frameLocator('iframe[title="離線 PDF 翻譯引擎"]');
  assert.equal(await wholeBridge.locator('html').getAttribute('data-requests'),'312','Only one preview request per page, beginning at the current page');

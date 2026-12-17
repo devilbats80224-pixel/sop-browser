@@ -69,7 +69,7 @@ try{
  if(isDps){
   const bridge=p.frameLocator('iframe[title="離線 PDF 翻譯引擎"]');
   assertDpsP2(await bridge.locator('#results section').nth(1).locator('[data-side=translation]').innerText());
-  await p.getByText(/檔案庫快捷翻譯不連網查詞/).waitFor();
+  await p.getByText(/這次使用離線快捷翻譯，未連網查詞/).waitFor();
  }
  await (await pdfTool(p,'button','看原文')).click();
  await p.locator('.pdf-viewer[data-rendered-page="2"] .pdf-paper[data-page="2"] canvas').waitFor();
