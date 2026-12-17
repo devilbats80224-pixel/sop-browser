@@ -113,12 +113,10 @@ if(process.env.SOP_REAL_RECEIVER_SMOKE==='1'){
  const peer=JSON.parse(await readFile(join(root,'peer-build.json'),'utf8'));
  const pinned=peer.sop_full_sha256;
  assert.match(pinned??'',/^[a-f0-9]{64}$/u,'Published translator manifest lacks the exact ROI receiver; do not release the SOP button');
- const reply=await fetch('https://devilbats80224-pixel.github.io/offline-manual-translator/sop-full.html?v='+peer.commit,{redirect:'error',signal:AbortSignal.timeout(110_000)});
- assert.ok(reply.ok,'Published ROI receiver failed to load: '+reply.status);
- const bytes=Buffer.from(await reply.arrayBuffer());
- assert.equal(createHash('sha256').update(bytes).digest('hex'),pinned,'Unexpected exact published ROI receiver bytes');
- const {writeFile}=await import('node:fs/promises');
- await writeFile(join(root,'offline-manual-translator','sop-full.html'),bytes,{flag:'wx'});
+ // CI has already fetched all three manifest-pinned peers. Verify the
+ // exact staged receiver and use it for both real region runs, without refetch.
+ const bytes=await readFile(join(root,'offline-manual-translator','sop-full.html'));
+ assert.equal(createHash('sha256').update(bytes).digest('hex'),pinned,'Unexpected exact staged ROI receiver bytes');
  const {execFileSync}=await import('node:child_process');
  for(const phone of ['0','1'])execFileSync(process.execPath,['tests/region-bridge-browser.mjs',root],{stdio:'inherit',env:{...process.env,ROI_MOBILE:phone}});
 }

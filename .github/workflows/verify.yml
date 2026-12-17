@@ -197,14 +197,14 @@ jobs:
           mkdir pair-proof/offline-manual-translator
           curl --fail --silent --show-error --retry 2 --max-time 25 "$base/build.json" -o pair-proof/peer-build.json
           commit="$(jq -er '.commit | select(test("^[a-f0-9]{40}$"))' pair-proof/peer-build.json)"
-          for record in "index.html:index_sha256" "sop-pdf.html:sop_pdf_sha256"; do
+          for record in "index.html:index_sha256" "sop-pdf.html:sop_pdf_sha256" "sop-full.html:sop_full_sha256"; do
             asset="${record%%:*}"; field="${record#*:}"
             expected="$(jq -er --arg field "$field" '.[$field] | select(test("^[a-f0-9]{64}$"))' pair-proof/peer-build.json)"
             path="pair-proof/offline-manual-translator/$asset"
             curl --fail --silent --show-error --retry 2 --max-time 110 "$base/$asset?v=$commit" -o "$path"
             echo "$expected  $path" | sha256sum --check --strict
           done
-      - name: Actual receiver translates a synthetic PDF without egress
+      - name: Actual receiver renders whole-page and same-paper crop without egress
         id: receiver
         env:
           SOP_REAL_RECEIVER_SMOKE: '1'
@@ -217,7 +217,7 @@ jobs:
       - name: Report production-peer failure boundary
         if: failure()
         run: |
-          echo "Expected real PDF receiver of the same published translation release. Actual: package fingerprint=${{ steps.pair.outcome }}, original/Chinese page flow=${{ steps.receiver.outcome }}. If the fingerprint step failed, the browser case did not run." >> "$GITHUB_STEP_SUMMARY"
+          echo "Expected real PDF receiver of the same published translation release. Actual: package fingerprint=${{ steps.pair.outcome }}, original/Chinese page + same-paper mouse/touch flow=${{ steps.receiver.outcome }}. If the fingerprint step failed, the browser case did not run." >> "$GITHUB_STEP_SUMMARY"
           if test -f real-translator.log; then tail -15 real-translator.log >> "$GITHUB_STEP_SUMMARY"; fi
 
   deploy-pages:

@@ -39,7 +39,8 @@ let regionSession=null;
 function closeRegion({restoreFocus=false}={}){
  const s=regionSession;
  if(!s)return;
- regionSession=null;clearTimeout(s.timer);s.port?.close();s.frame.remove();
+ regionSession=null;clearTimeout(s.timer);s.pending?.resolve(null);s.cleanup?.();s.port?.close();s.frame?.remove();
+ $('reader-region').removeAttribute('data-same-paper');$('region-undo').hidden=true;
  $('reader-region').hidden=true;$('frames').inert=false;
  if(restoreFocus&&state.active===s.entry.id){
   const target=s.button.getClientRects().length?s.button:$('reader-overflow').querySelector('summary');
@@ -51,34 +52,55 @@ function openRegion(entry,file,panel,button){
  if(!staticPages||!file||state.active!==entry.id||!Number.isSafeInteger(page)||page<1)return;
  const endpoint=new URL('../offline-manual-translator/sop-full.html',scriptBase);
  if(endpoint.origin!==location.origin||endpoint.pathname!=='/offline-manual-translator/sop-full.html')return;
+ endpoint.searchParams.set('sopRegion','1');
+ openSamePaperRegion(entry,file,panel,button,page,endpoint);
+}
+function openSamePaperRegion(entry,file,panel,button,page,endpoint){
+ if(regionSession?.panel===panel){closeRegion({restoreFocus:true});return;}
  closeRegion();
- panel.pdfReleaseBridge?.();
- const frame=make('iframe','region-tool');frame.title='離線框選翻譯';frame.referrerPolicy='no-referrer';
+ const frame=make('iframe','region-tool');frame.title='離線框選翻譯';frame.referrerPolicy='no-referrer';frame.hidden=true;
  const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
- const progress=$('region-progress');progress.hidden=false;progress.textContent='正在開啟原檔第 '+page+' 頁的框選工具…';
- const session={id,entry,file,page,button,panel,frame,endpoint,sent:false};
- regionSession=session;$('reader-region').hidden=false;$('frames').inert=true;
- const fail=()=>{
-  if(regionSession!==session)return;
-  session.port?.close();session.frame.remove();progress.hidden=false;
-  progress.textContent='框選工具未能開啟。原檔沒有上傳，請返回原頁再試。';
+ const dialog=$('reader-region'),progress=$('region-progress'),undo=$('region-undo');
+ const s={id,entry,file,page,button,panel,frame,endpoint,sent:false,accepted:false,pending:null};
+ const announce=message=>{if(regionSession===s){progress.hidden=false;progress.textContent=message;}};
+ const fail=()=>{if(regionSession!==s)return;clearTimeout(s.timer);s.port?.close();s.frame.remove();s.failed=true;s.pending?.resolve(null);s.pending=null;};
+ const send=()=>{if(s.pending&&s.accepted)s.port.postMessage(s.pending.packet);};
+ const request=rect=>{
+  if(regionSession!==s||s.pending||s.failed)return Promise.resolve(null);
+  const requestId=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
+  return new Promise(resolve=>{
+   s.pending={packet:{type:'sop:region-render:v1',id,request:requestId,page,rect},resolve};
+   clearTimeout(s.timer);s.timer=setTimeout(fail,90000);
+   if(!s.frame.isConnected){frame.src=endpoint.href;$('region-frame').replaceChildren(frame);}
+   send();
+  });
  };
- session.fail=fail;session.timer=setTimeout(fail,45000);
- frame.src=endpoint.href;$('region-frame').replaceChildren(frame);$('region-back').focus({preventScroll:true});
+ regionSession=s;s.fail=fail;s.send=send;
+ const controls=panel.pdfEnterRegion?.({page,request,announce,changed:hasTile=>{undo.hidden=!hasTile;},abort:()=>closeRegion()});
+ if(!controls){closeRegion();return;}
+ s.cleanup=controls.dispose;undo.onclick=controls.undo;
+ dialog.dataset.samePaper='';dialog.hidden=false;announce('在原頁拖曳框住要翻譯的文字。');
 }
 window.addEventListener('message',e=>{
  const s=regionSession,d=e.data;
  if(!s||s.sent||!s.frame.isConnected||e.source!==s.frame.contentWindow||e.origin!==s.endpoint.origin||
   state.active!==s.entry.id||state.localFiles.get(s.entry.id)!==s.file||s.panel.pdfCurrentPage?.()!==s.page||
-  !d||typeof d!=='object'||Object.keys(d).sort().join()!=='nonce,type'||d.type!=='sop:full-ready:v1'||!(/^[a-f0-9]{32}$/u.test(d.nonce??'')))return;
+  !d||typeof d!=='object'||Object.keys(d).sort().join()!=='nonce,regions,type'||
+  d.regions!=='verified-region-render:v1'||d.type!=='sop:full-ready:v1'||!(/^[a-f0-9]{32}$/u.test(d.nonce??'')))return;
  const channel=new MessageChannel();s.port=channel.port1;s.sent=true;
  s.port.onmessage=({data})=>{
   if(regionSession!==s||data?.id!==s.id)return;
-  if(data.type==='sop:full-accepted:v1'){clearTimeout(s.timer);$('region-progress').hidden=true;}
-  else if(data.type==='sop:full-error:v1'){clearTimeout(s.timer);s.fail();}
+   if(data.type==='sop:full-accepted:v1'&&!s.accepted){s.accepted=true;s.send();return;}
+   if(data.type==='sop:full-error:v1'){s.fail();return;}
+   const p=s.pending;
+   if(data.type!=='sop:region-render-result:v1'||!p||data.request!==p.packet.request||data.page!==s.page||
+    !['x','y','w','h'].every(k=>data.rect?.[k]===p.packet.rect[k]))return;
+   clearTimeout(s.timer);s.pending=null;
+   p.resolve(data.state==='verified-region-render'&&data.tile instanceof Blob&&data.tile.type==='image/png'&&data.tile.size>0&&data.tile.size<=8*1024*1024?data.tile:null);
+
  };
  const file=s.file.type==='application/pdf'?s.file:new File([s.file],s.file.name,{type:'application/pdf'});
- s.frame.contentWindow.postMessage({type:'sop:full-open:v1',nonce:d.nonce,id:s.id,file,page:s.page},s.endpoint.origin,[channel.port2]);
+ s.frame.contentWindow.postMessage({type:'sop:full-open:v1',nonce:d.nonce,id:s.id,file,page:s.page,mode:'region-only'},s.endpoint.origin,[channel.port2]);
 });
 $('region-back').onclick=()=>closeRegion({restoreFocus:true});
 function signal(s){$('summary').textContent=s}
