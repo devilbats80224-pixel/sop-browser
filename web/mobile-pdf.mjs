@@ -15,102 +15,97 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
  const status=document.createElement('p');status.role='status';status.textContent='正在讀取 PDF…';root.append(status);
  const stage=document.createElement('div');stage.className='pdf-stage';stage.tabIndex=0;stage.setAttribute('role','region');stage.setAttribute('aria-label','PDF 頁面');root.append(stage);
  const rail=document.createElement('div');rail.className='pdf-rail';stage.append(rail);
- const zh=document.createElement('img');zh.hidden=true;zh.alt='同頁繁體中文翻譯預覽';if(translate)stage.append(zh);
  stage.addEventListener('click',event=>{if(event.target===stage||event.target===rail)minimize?.();});
  let zoom=panel.previewZoom??100, fit=panel.previewFit??false;
  let resetReaderSize=()=>{};
  function sizePage(){
   root.dataset.zoom=String(zoom);
   root.classList.toggle('pdf-custom-zoom',zoom!==100);
-  const w=zh.naturalWidth,h=zh.naturalHeight;
-  if(w&&h&&stage.clientWidth&&stage.clientHeight&&zoom!==100){
-   zh.style.width=Math.floor(Math.min(stage.clientWidth,stage.clientHeight*w/h)*zoom/100)+'px';
-  }else zh.style.width='';
   resetReaderSize();
  }
  const observer=new ResizeObserver(sizePage);observer.observe(stage);
- zh.addEventListener('load',sizePage);
  panel.pdfSetZoom=(value,fitPage)=>{zoom=value;fit=!!fitPage;sizePage();};
  sizePage();
- let activeZh=false, port, frame, previewUrl, connectTimer, resultTimer, pendingPage=0, slowPage=0, shownPage=0, alive=false, translationNote='';
+ let activeZh=false,port,frame,connectTimer,resultTimer,pendingPage=0,alive=false,problem='',startPage=1;
+ const pagesZh=new Map();
  const chooser=translate?button('翻成中文'):null;
  const retry=translate?button('重試翻譯'):null;
  for(const x of [chooser,retry])if(x)x.className='reader-page-translation';
  if(retry)retry.hidden=true;
- const clearResultWait=()=>{clearTimeout(resultTimer);resultTimer=null;pendingPage=0;slowPage=0;};
+ const clearResultWait=()=>{clearTimeout(resultTimer);resultTimer=null;pendingPage=0;};
  const reset=()=>{clearTimeout(connectTimer);clearResultWait();port?.close();port=null;frame?.remove();frame=null;alive=false;};
- let originalTop=0,originalLeft=0;
  const updateSide=()=>{
-  const showing=activeZh&&shownPage===current;
-  if(showing!==rail.hidden){
-   if(showing){originalTop=stage.scrollTop;originalLeft=stage.scrollLeft;}
-   rail.hidden=showing;stage.dataset.translation=String(showing);
-   if(showing){stage.scrollTop=0;stage.scrollLeft=0;}
-   else{stage.scrollTop=originalTop;stage.scrollLeft=originalLeft;}
-  }
-  zh.hidden=!showing;
-  if(chooser){
-   chooser.textContent=activeZh?'看原文':'翻成中文';chooser.setAttribute('aria-pressed',String(activeZh));
-   retry.hidden=!(activeZh&&slowPage===current&&shownPage!==current);retry.disabled=retry.hidden;
-   if(activeZh&&shownPage===current){
-    const unfinished=translationNote.match(/至少\s*(\d+)\s*段保留英文/u)?.[1];
-    status.textContent=(unfinished?'中文草稿：本頁仍有至少 '+unfinished+' 段英文。':'中文預覽：圖中文字與維修步驟仍需核對原文。')+' 檔案庫快捷翻譯不連網查詞。';
-    status.hidden=false;
-   }else if(activeZh){
-    status.textContent=retry.hidden?'正在這台裝置翻譯第 '+current+' 頁…':'還沒收到第 '+current+' 頁的翻譯預覽。原文仍可瀏覽，可繼續等待或重試。';
-    status.hidden=false;
-   }
-   else status.hidden=true;
-  }else status.hidden=true;
+  const showing=activeZh&&pagesZh.has(current);
+  stage.dataset.translation=String(activeZh);
+  root.classList.toggle('pdf-translated-reader',activeZh);
+  if(showing)root.dataset.translatedPage=String(current);
+  else delete root.dataset.translatedPage;
+  if(!chooser){status.hidden=true;return;}
+  chooser.textContent=activeZh?'看原文':'翻成中文';chooser.setAttribute('aria-pressed',String(activeZh));
+  retry.hidden=!(activeZh&&problem);retry.disabled=retry.hidden;
+  status.hidden=!activeZh;
+  if(!activeZh)return;
+  const count=pagesZh.size,total=doc?.numPages??0;
+  const unfinished=[...pagesZh.values()].reduce((sum,page)=>sum+page.unfinished,0);
+  const english=unfinished?' 剩有至少 '+unfinished+' 段英文。':'';
+  status.textContent=problem
+   ? problem+' 已收到 '+count+' / '+total+' 頁；未取得的頁面顯示原文。'
+   : count===total
+    ? '中文草稿：已取得全冊 '+count+' 頁；維修步驟與圖中文字仍須核對。'+english+' 檔案庫快捷翻譯不連網查詞。'
+    : '正在這台裝置準備全冊中文草稿：'+count+' / '+total+' 頁；未取得的頁面顯示原文。'+english;
  };
- const failure=()=>{reset();activeZh=false;updateSide();status.hidden=false;status.textContent='翻譯工具無法載入。原文仍可瀏覽，也可再試。';};
- function requestPage(page){
-  if(!alive||pendingPage===page)return;
-  clearResultWait();
-  const ownedPort=port;
-  pendingPage=page;
-  ownedPort.postMessage({type:'sop:page:v1',page});
-  // Receiving ready acknowledges the channel, not a completed translation.
-  // Give a reversible choice while allowing the current worker to finish.
-  resultTimer=setTimeout(()=>{
-   if(port!==ownedPort||pendingPage!==page||shownPage===page)return;
-   slowPage=page;
-   if(current===page)updateSide();
-  },90000);
+ const failure=message=>{reset();problem=message;updateSide();};
+ function requestNext(){
+  if(!alive||pendingPage)return;
+  for(let offset=0;offset<doc.numPages;offset++){
+   const page=(startPage-1+offset)%doc.numPages+1;
+   if(pagesZh.has(page))continue;
+   const ownedPort=port;pendingPage=page;
+   ownedPort.postMessage({type:'sop:page:v1',page});
+   resultTimer=setTimeout(()=>{
+    if(port!==ownedPort||pendingPage!==page)return;
+    // Keep the same worker alive for a late response; retry is user-initiated.
+    problem='還沒收到第 '+page+' 頁的翻譯預覽。';updateSide();
+   },90000);
+   return;
+  }
  }
  function startBridge(){
-  if(!translate)return;
-  if(shownPage===current){clearResultWait();return;}
-  if(port){requestPage(current);return;}
-  if(translate.origin!==location.origin){failure();return;}
+  if(!translate||port||pagesZh.size===doc.numPages)return;
+  if(translate.origin!==location.origin){failure('翻譯工具無法載入。');return;}
+  problem='';startPage=current;updateSide();
   frame=document.createElement('iframe');
   frame.hidden=true;frame.title='離線 PDF 翻譯引擎';frame.referrerPolicy='no-referrer';
   const token=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
   const channel=new MessageChannel(),ownedPort=channel.port1;port=ownedPort;
   ownedPort.onmessage=({data})=>{
    if(port!==ownedPort)return;
-   if(!alive&&data?.type==='sop:ready:v1'&&data.nonce===token){alive=true;clearTimeout(connectTimer);requestPage(current);return;}
+   if(!alive&&data?.type==='sop:ready:v1'&&data.nonce===token){alive=true;clearTimeout(connectTimer);requestNext();return;}
    if(!alive)return;
-   if(data?.type==='sop:error:v1'){failure();return;}
-   if(data?.type!=='sop:preview:v1'||data.page!==current||!(data.blob instanceof Blob)||data.blob.type!=='image/png')return;
-   clearResultWait();
-   if(previewUrl)URL.revokeObjectURL(previewUrl);
-   previewUrl=URL.createObjectURL(data.blob);zh.src=previewUrl;shownPage=data.page;translationNote=String(data.note??'');
-   root.dataset.translatedPage=String(shownPage);
-   updateSide();
+   if(data?.type==='sop:error:v1'){failure('翻譯工具無法產生預覽。');return;}
+   if(data?.type!=='sop:preview:v1'||data.page!==pendingPage||!(data.blob instanceof Blob)||data.blob.type!=='image/png'||!data.blob.size)return;
+   const page=pendingPage,paper=slots[page-1];
+   if(!paper||pagesZh.has(page))return;
+   const img=document.createElement('img'),previewUrl=URL.createObjectURL(data.blob);
+   img.className='pdf-page-translation-image';img.loading='lazy';img.decoding='async';img.alt='第 '+page+' 頁繁體中文草稿';
+   const unfinished=Number(String(data.note??'').match(/至少\s*(\d+)\s*段保留英文/u)?.[1]??0);
+   // Reading slots never move or collapse when a draft arrives.
+   pagesZh.set(page,{img,previewUrl,unfinished});
+   img.addEventListener('error',()=>{if(pagesZh.get(page)?.img!==img)return;pagesZh.delete(page);img.remove();URL.revokeObjectURL(previewUrl);delete paper.dataset.translationAvailable;failure('第 '+page+' 頁的預覽圖無法顯示。');},{once:true});
+   img.src=previewUrl;paper.append(img);paper.dataset.translationAvailable='true';
+   clearResultWait();problem='';updateSide();requestNext();
   };
   const ownedFrame=frame;
-  frame.addEventListener('load',()=>{if(frame!==ownedFrame)return;ownedFrame.contentWindow.postMessage({type:'sop:open-pdf:v1',nonce:token,file:file.slice(0,file.size,'application/pdf'),page:current},translate.origin,[channel.port2]);},{once:true});
-  // Only the fixed same-origin Pages bridge receives bytes. The route uses a
-  // separate restrictive CSP, and the file never becomes a URL or form body.
-  frame.src=translate.href;panel.append(frame);connectTimer=setTimeout(failure,45000);
+  frame.addEventListener('load',()=>{if(frame!==ownedFrame)return;ownedFrame.contentWindow.postMessage({type:'sop:open-pdf:v1',nonce:token,file:file.slice(0,file.size,'application/pdf'),page:startPage},translate.origin,[channel.port2]);},{once:true});
+  // Only the fixed same-origin Pages bridge receives browser-local bytes.
+  frame.src=translate.href;panel.append(frame);connectTimer=setTimeout(()=>failure('翻譯工具無法載入。'),45000);
  }
  if(chooser)chooser.onclick=()=>{activeZh=!activeZh;updateSide();if(activeZh)startBridge();};
- if(retry)retry.onclick=()=>{
-  if(disposed||!activeZh||slowPage!==current||shownPage===current)return;
-  reset();updateSide();startBridge();
+ if(retry)retry.onclick=()=>{if(disposed||!activeZh||!problem)return;reset();startBridge();};
+ panel.pdfReleaseBridge=()=>{
+  const paused=port&&pagesZh.size<doc.numPages;reset();
+  if(paused){problem='全冊預覽已暫停，可從未收到的頁面繼續。';updateSide();}
  };
- panel.pdfReleaseBridge=reset;
  let documentTask,doc,disposed=false,current=1,pendingFrame=null,jump=null,qualityTimer;
  panel.pdfCurrentPage=()=>!disposed&&doc?current:null;
  const slots=[],frames=new Map();
@@ -120,7 +115,7 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
  panel.pdfCleanup=()=>{
   observer.disconnect();delete panel.pdfSetZoom;delete panel.pdfCurrentPage;disposed=true;clearTimeout(qualityTimer);reset();
   if(pendingFrame!==null)cancelAnimationFrame(pendingFrame);
-  if(previewUrl)URL.revokeObjectURL(previewUrl);
+  for(const {previewUrl} of pagesZh.values())URL.revokeObjectURL(previewUrl);pagesZh.clear();
   for(const frame of frames.values())discard(frame);frames.clear();
   const quit=documentTask?.destroy();quit?.catch(()=>{});
  };
@@ -209,7 +204,7 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
    const mid=Math.floor((lo+hi+1)/2);
    if(slots[mid].offsetTop<=y)lo=mid;else hi=mid-1;
   }
-  if(current!==lo+1){setCurrent(lo+1);paintNear();if(activeZh){updateSide();startBridge();}}
+  if(current!==lo+1){setCurrent(lo+1);paintNear();if(activeZh)updateSide();}
  }
  stage.addEventListener('scroll',()=>{
   if(pendingFrame!==null||disposed)return;
@@ -220,7 +215,6 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
   const page=Math.max(1,Math.min(doc.numPages,Math.trunc(Number(wanted)||current)));
   setCurrent(page);updateSide();
   position(page);jump=stage.scrollTop;
-  if(activeZh)startBridge();
   await paintNear();
  }
  try{

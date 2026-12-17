@@ -41,7 +41,10 @@ function closeRegion({restoreFocus=false}={}){
  if(!s)return;
  regionSession=null;clearTimeout(s.timer);s.port?.close();s.frame.remove();
  $('reader-region').hidden=true;$('frames').inert=false;
- if(restoreFocus&&state.active===s.entry.id)s.button.focus({preventScroll:true});
+ if(restoreFocus&&state.active===s.entry.id){
+  const target=s.button.getClientRects().length?s.button:$('reader-overflow').querySelector('summary');
+  target?.focus({preventScroll:true});
+ }
 }
 function openRegion(entry,file,panel,button){
  const page=panel.pdfCurrentPage?.();
@@ -456,7 +459,7 @@ function rebuildReaderOverflow(activeDrawer,pdf){
  if(!item||(item.entry.kind==='pdf')!==pdf)return;
  const prefix=pdf?'reader-overflow':'office-overflow';
  const title=make('div',prefix+'-title',item.entry.name);
- const docSelector=pdf?'.source,.reader-page-translation,.reader-page-step':'.source';
+ const docSelector=pdf?'.reader-region-action,.source,.reader-page-translation,.reader-page-step':'.source';
  const toolNodes=[...$('preview-doc-tools').querySelectorAll(docSelector),$('zoom-fit'),...(pdf?[$('reader-workspace-translate')]:[]),$('close')];
  const drawer=[title];
  for(const node of toolNodes){
