@@ -40,6 +40,7 @@ const childFixtures=new Map([
     if(!globalThis.__holdReply)render(page);
    };
    globalThis.sendFixturePreview=render;
+   globalThis.sendMalformedPreview=page=>port.postMessage({type:'sop:preview:v1',page,blob:new Blob(['broken synthetic PNG'],{type:'image/png'})});
    port.onmessage=({data})=>{if(data.type==='sop:page:v1'){const root=document.documentElement;root.dataset.requests=(root.dataset.requests??'')+data.page;reply(data.page);}};
    port.postMessage({type:'sop:ready:v1',nonce:e.data.nonce});
   });
@@ -430,6 +431,12 @@ try{
  await previewBridge.locator('html').evaluate(()=>globalThis.sendFixturePreview(1));
  await page.locator('.pdf-viewer[data-translated-page="1"] .pdf-paper[data-page="1"] img').waitFor();
  assert.equal(await page.getByRole('button',{name:'重試翻譯'}).isVisible(),false);
+ phase='invalid preview bytes cannot count as a translated page or erase an existing valid draft';
+ await previewBridge.locator('[data-bridge-request="2"]').waitFor({state:'attached'});
+ await previewBridge.locator('html').evaluate(()=>globalThis.sendMalformedPreview(2));
+ await page.getByText(/第 2 頁的預覽圖無法顯示.*1 \/ 3.*原文/u).waitFor();
+ assert.equal(await page.locator('.pdf-paper[data-page="2"] img').count(),0);
+ assert.equal(await page.locator('.pdf-paper[data-page="1"] img').evaluate(img=>img.naturalWidth),600);
  await page.locator('#minimize').click();
  assert.equal(await page.locator('#query').evaluate(el=>el===document.activeElement),false,
   'minimizing a document must not open the Android on-screen keyboard');

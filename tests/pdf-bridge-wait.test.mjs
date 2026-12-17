@@ -8,11 +8,11 @@ const program=readFileSync(new URL('../web/mobile-pdf.mjs',import.meta.url),'utf
  .replace(/^GlobalWorkerOptions[^\n]+\n/mu,'')
  .replace('export async function mountPdf','async function mountPdf')+'\nmountPdf;';
 
-async function harness(){
+async function harness({decode=()=>Promise.resolve()}={}){
  const widgets=[],channels=[],cbs=new Map();let clock=0,id=0;
  function element(tag){
   const o={tag,dataset:{},events:{},hidden:false,clientWidth:360,clientHeight:640,style:{setProperty(){}},offsetTop:0,classList:{toggle(){}},append(){},prepend(){},setAttribute(k,v){this[k]=v;},
-   addEventListener(type,cb){this.events[type]=cb;},remove(){this.removed=true;},
+   decode,addEventListener(type,cb){this.events[type]=cb;},remove(){this.removed=true;},
    contentWindow:{postMessage(packet){o.open=packet;}}};widgets.push(o);return o;
  }
  const getDocument=()=>({destroy:async()=>{},promise:Promise.resolve({numPages:3,getPage:async()=>({getViewport:()=>({width:500,height:800}),
@@ -49,7 +49,7 @@ test('valid ACK without PNG becomes actionable while preserving original and acc
  assert.match(h.find('p').textContent,/還沒收到.*原文/u);
  assert.equal(h.find('button','重試翻譯').hidden,false);
  assert.ok(!frame.removed&&!port.closed,'acknowledged healthy work is not cancelled by a clock');
- port.onmessage(h.png(1));
+ await port.onmessage(h.png(1));
  assert.equal(h.find('img').hidden,false);
  assert.equal(h.find('button','重試翻譯').hidden,true);
 });
@@ -60,13 +60,13 @@ test('explicit retry replaces only that bridge and ignores stale old page or old
  const fresh=h.handshake().port;
  assert.equal(old.closed,true);
  assert.notEqual(fresh,old);
- old.onmessage(h.png(1));fresh.onmessage(h.png(2));
+ old.onmessage(h.png(1));await fresh.onmessage(h.png(2));
  assert.equal(h.find('img'),undefined);
  await h.find('button','下一頁').onclick();
  assert.equal(fresh.lastRequest.page,1,'page jumps do not interrupt the pending request');
- fresh.onmessage(h.png(1));
+ await fresh.onmessage(h.png(1));
  assert.equal(fresh.lastRequest.page,2);
- fresh.onmessage(h.png(2));
+ await fresh.onmessage(h.png(2));
  assert.equal(fresh.lastRequest.page,3);
  assert.equal(h.find('img').hidden,false);
 });
@@ -74,7 +74,7 @@ test('explicit retry replaces only that bridge and ignores stale old page or old
 test('closing a queued translation leaves no retry work or stale output',async()=>{
  const h=await harness(),{port}=h.handshake();
  h.panel.pdfCleanup();
- h.advance(91_000);port.onmessage(h.png(1));
+ h.advance(91_000);await port.onmessage(h.png(1));
  assert.equal(port.closed,true);
  assert.equal(h.observations[0].target.className,'pdf-stage');
  assert.equal(h.observations[0].disconnected,true);
@@ -83,9 +83,9 @@ test('closing a queued translation leaves no retry work or stale output',async()
 
 test('finished draft reports the exact warned pages and never equates an absent signal with review',async()=>{
  const h=await harness(),{port}=h.handshake();
- const a=h.png(1);a.data.note='至少 2 段保留英文';port.onmessage(a);
- port.onmessage(h.png(2));
- const c=h.png(3);c.data.note='至少 1 段保留英文';port.onmessage(c);
+ const a=h.png(1);a.data.note='至少 2 段保留英文';await port.onmessage(a);
+ await port.onmessage(h.png(2));
+ const c=h.png(3);c.data.note='至少 1 段保留英文';await port.onmessage(c);
  const status=h.find('p').textContent;
  assert.match(status,/已取得全冊 3 頁/u);
  assert.match(status,/第 1 頁（至少 2 段）、第 3 頁（至少 1 段）/u);
@@ -95,6 +95,41 @@ test('finished draft reports the exact warned pages and never equates an absent 
 
 test('no reported warning is not displayed as a verified translation',async()=>{
  const h=await harness(),{port}=h.handshake();
- for(let n=1;n<=3;n++)port.onmessage(h.png(n));
+ for(let n=1;n<=3;n++)await port.onmessage(h.png(n));
  assert.match(h.find('p').textContent,/沒有收到逐頁殘留英文標記，不能據此判定沒有漏翻/u);
+});
+
+
+test('advertises a translated page only after successful image decode',async()=>{
+ let resolve;const gate=new Promise(r=>{resolve=r;});
+ const h=await harness({decode:()=>gate}),{port}=h.handshake();
+ const receipt=port.onmessage(h.png(1));
+ assert.equal(port.lastRequest.page,1);
+ assert.equal(h.find('div').dataset.translatedPage,undefined);
+ assert.match(h.find('p').textContent,/0 \/ 3.*原文/u);
+ resolve();await receipt;
+ assert.equal(port.lastRequest.page,2);
+ assert.match(h.find('p').textContent,/1 \/ 3/u);
+});
+
+test('an undecodable PNG stays an original page and makes retry actionable',async()=>{
+ const h=await harness({decode:()=>Promise.reject(Error('synthetic malformed image'))}),{port}=h.handshake();
+ await port.onmessage(h.png(1));
+ assert.match(h.find('p').textContent,/無法顯示.*0 \/ 3.*原文/u);
+ assert.equal(h.find('button','重試翻譯').hidden,false);
+ assert.equal(port.lastRequest.page,1);
+});
+
+test('a decoded old-port page cannot publish after explicit retry',async()=>{
+ const resolvers=[];
+ const h=await harness({decode:()=>new Promise(r=>resolvers.push(r))});
+ const old=h.handshake().port;
+ const stale=old.onmessage(h.png(1));
+ h.advance(91_000);h.find('button','重試翻譯').onclick();
+ const fresh=h.handshake().port;
+ resolvers[0]();await stale;
+ assert.match(h.find('p').textContent,/0 \/ 3/u);
+ const current=fresh.onmessage(h.png(1));
+ resolvers[1]();await current;
+ assert.match(h.find('p').textContent,/1 \/ 3/u);
 });

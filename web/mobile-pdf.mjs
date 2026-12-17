@@ -79,21 +79,29 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
   frame.hidden=true;frame.title='離線 PDF 翻譯引擎';frame.referrerPolicy='no-referrer';
   const token=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
   const channel=new MessageChannel(),ownedPort=channel.port1;port=ownedPort;
-  ownedPort.onmessage=({data})=>{
+  let decoding=false;
+  ownedPort.onmessage=async({data})=>{
    if(port!==ownedPort)return;
    if(!alive&&data?.type==='sop:ready:v1'&&data.nonce===token){alive=true;clearTimeout(connectTimer);requestNext();return;}
    if(!alive)return;
    if(data?.type==='sop:error:v1'){failure('翻譯工具無法產生預覽。');return;}
    if(data?.type!=='sop:preview:v1'||data.page!==pendingPage||!(data.blob instanceof Blob)||data.blob.type!=='image/png'||!data.blob.size)return;
    const page=pendingPage,paper=slots[page-1];
-   if(!paper||pagesZh.has(page))return;
+   if(!paper||pagesZh.has(page)||decoding)return;
+   decoding=true;
    const img=document.createElement('img'),previewUrl=URL.createObjectURL(data.blob);
-   img.className='pdf-page-translation-image';img.loading='lazy';img.decoding='async';img.alt='第 '+page+' 頁繁體中文草稿';
+   img.className='pdf-page-translation-image';img.decoding='async';img.alt='第 '+page+' 頁繁體中文草稿';
    const unfinished=Number(String(data.note??'').match(/至少\s*(\d+)\s*段保留英文/u)?.[1]??0);
-   // Reading slots never move or collapse when a draft arrives.
+   img.src=previewUrl;
+   try{await img.decode();}catch{
+    URL.revokeObjectURL(previewUrl);
+    if(port===ownedPort&&pendingPage===page)failure('第 '+page+' 頁的預覽圖無法顯示。');
+    return;
+   }finally{decoding=false;}
+   if(port!==ownedPort||pendingPage!==page||disposed){URL.revokeObjectURL(previewUrl);return;}
+   // Publish and count a page only after its actual pixels can be displayed.
    pagesZh.set(page,{img,previewUrl,unfinished});
-   img.addEventListener('error',()=>{if(pagesZh.get(page)?.img!==img)return;pagesZh.delete(page);img.remove();URL.revokeObjectURL(previewUrl);delete paper.dataset.translationAvailable;failure('第 '+page+' 頁的預覽圖無法顯示。');},{once:true});
-   img.src=previewUrl;paper.append(img);paper.dataset.translationAvailable='true';
+   paper.append(img);paper.dataset.translationAvailable='true';
    clearResultWait();problem='';updateSide();requestNext();
   };
   const ownedFrame=frame;
