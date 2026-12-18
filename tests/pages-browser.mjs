@@ -405,7 +405,16 @@ try{
  assert.equal(await translatedPage.evaluate(el=>getComputedStyle(el).clipPath),'inset(0px 100% 0px 0px)');
  if(mobile){
    const rect=await compare.boundingBox();
-   await page.touchscreen.tap(rect.x+rect.width/2,rect.y+rect.height/2);
+   const point={x:rect.x+rect.width/2,y:rect.y+rect.height/2};
+   // Android's CDP-attached Chrome reports hasTouch=false to Playwright even on
+   // the emulator. Send the real browser touch event at CSS viewport coordinates.
+   if(android){
+     const touch=await context.newCDPSession(page);
+     try{
+       await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+       await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+     }finally{await touch.detach();}
+   }else await page.touchscreen.tap(point.x,point.y);
    assert.ok(Number(await compare.inputValue())>=35&&Number(await compare.inputValue())<=65,'Native slider responds to a touch press');
  }
  await compare.fill('50');
