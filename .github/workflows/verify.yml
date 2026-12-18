@@ -217,7 +217,7 @@ jobs:
             curl --fail --silent --show-error --retry 2 --max-time 110 "$base/$asset?v=$commit" -o "$path"
             echo "$expected  $path" | sha256sum --check --strict
           done
-      - name: Actual receiver renders whole-page and same-paper crop without egress
+      - name: Actual receiver renders selected whole-page with a local mask and no egress
         id: receiver
         env:
           SOP_REAL_RECEIVER_SMOKE: '1'
