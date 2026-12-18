@@ -133,7 +133,12 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
    return r.x===d.rect.x&&r.y===d.rect.y&&r.width===d.rect.width&&r.height===d.rect.height;
   };
   const clear=()=>{drag?.box.remove();drag=null;};
-  const undo=()=>{if(tile){tile.image.remove();URL.revokeObjectURL(tile.url);tile=null;changed(false);}};
+  const undo=()=>{
+   if(!tile)return;
+   if(tile.existing){tile.image.classList.remove('pdf-existing-translation-mask');tile.image.style.removeProperty('clip-path');}
+   else{tile.image.remove();URL.revokeObjectURL(tile.url);}
+   tile=null;changed(false);
+  };
   function positionBox(node,r){
    Object.assign(node.style,{left:r.x*100+'%',top:r.y*100+'%',width:r.w*100+'%',height:r.h*100+'%'});
   }
@@ -159,6 +164,16 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
    const d=drag;if(!d||e.pointerId!==d.id)return;clear();
    if(!sameGeometry(d))return;
    const r=selection(d,e);if(!r||r.w*d.rect.width<4||r.h*d.rect.height<4)return;
+   const existing=pagesZh.get(page);
+   if(existing?.img.parentNode===paper&&existing.img.complete&&existing.img.naturalWidth>0){
+    undo();
+    const inset=[r.y,Math.max(0,1-r.x-r.w),Math.max(0,1-r.y-r.h),r.x].map(n=>100*n+'%').join(' ');
+    existing.img.style.clipPath='inset('+inset+')';
+    existing.img.classList.add('pdf-existing-translation-mask');
+    tile={image:existing.img,existing:true};changed(true);
+    announce('框內顯示本頁既有中文草稿，未重新翻譯。草稿保留的原文也會照原樣顯示。');
+    return;
+   }
    busy=true;announce('正在本機核對框選譯圖，原頁不變。');
    try{
     const blob=await request(r);if(!sameGeometry(d))return;

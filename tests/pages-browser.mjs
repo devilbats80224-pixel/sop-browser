@@ -549,6 +549,27 @@ try{
  await page.keyboard.press('Escape');await page.locator('#reader-region').waitFor({state:'hidden'});
  assert.equal(await tile.count(),0);
  console.log('SAME_PAPER_ROI '+JSON.stringify({...tileProof,onePeer:true,oldPeerFileTransfers:0,originalGeometry:true,toolbarRow}));
+ if(!mobile){
+  phase='already displayed page is locally clipped, with no extra translation request';
+  holdTranslationResponse=false;
+  await (await pdfTool(page,'button','翻成中文')).click();
+  const existing=paper.locator('.pdf-page-translation-image');
+  await existing.waitFor();
+  const source=await existing.evaluate(el=>{window.existingSopDraft=el;return el.currentSrc;});
+  await (await pdfTool(page,'button','看原文')).click();
+  await (await pdfTool(page,'button','框選翻譯')).click();
+  const count=roiFrames();
+  await drag();
+  await existing.waitFor();
+  assert.equal(await existing.evaluate(el=>el===window.existingSopDraft&&el.style.clipPath.startsWith('inset(')),true);
+  assert.equal(await existing.evaluate(el=>el.currentSrc),source);
+  assert.equal(roiFrames(),count,'The same decoded page must not open another iframe');
+  assert.equal(await page.getByRole('spinbutton',{name:'PDF 頁碼'}).inputValue(),'1');
+  assert.match(await page.locator('#region-progress').textContent(),/草稿.*未重新翻譯/u);
+  await page.getByRole('button',{name:'撤銷譯圖'}).click();
+  assert.equal(await existing.isVisible(),false);
+  assert.equal(await existing.evaluate(el=>el.currentSrc),source);
+ }
  phase='verify no external traffic or document requests';
  assert.deepEqual(browserErrors,[]);
  assert.deepEqual(unexpected,[]);
