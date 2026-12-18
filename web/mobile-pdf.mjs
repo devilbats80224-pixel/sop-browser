@@ -26,7 +26,7 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
  const observer=new ResizeObserver(sizePage);observer.observe(stage);
  panel.pdfSetZoom=(value,fitPage)=>{if(value!==zoom||!!fitPage!==fit)stopRegion();zoom=value;fit=!!fitPage;sizePage();};
  sizePage();
- let activeZh=false,port,frame,connectTimer,resultTimer,pendingPage=0,alive=false,problem='',startPage=1;
+ let activeZh=false,focusViewOnly=false,port,frame,connectTimer,resultTimer,pendingPage=0,alive=false,problem='',startPage=1;
  const pagesZh=new Map();
  const chooser=translate?button('翻成中文'):null;
  const retry=translate?button('重試翻譯'):null;
@@ -41,10 +41,12 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
   if(showing)root.dataset.translatedPage=String(current);
   else delete root.dataset.translatedPage;
   if(!chooser){status.hidden=true;return;}
-  chooser.textContent=activeZh?'看原文':'翻成中文';chooser.setAttribute('aria-pressed',String(activeZh));
-  retry.hidden=!(activeZh&&problem);retry.disabled=retry.hidden;
+  chooser.textContent=activeZh?'看原文':pagesZh.get(current)?.fromFocus?'顯示本頁中文':'翻成中文';chooser.setAttribute('aria-pressed',String(activeZh));
+  retry.textContent=focusViewOnly?'翻整份':'重試翻譯';
+  retry.hidden=!(activeZh&&(focusViewOnly||problem));retry.disabled=retry.hidden;
   status.hidden=!activeZh;
   if(!activeZh)return;
+  if(focusViewOnly){status.textContent=showing?'顯示本頁既有中文草稿，沒有啟動全冊翻譯。':'這頁尚無中文草稿，顯示原文。';return;}
   const count=pagesZh.size,total=doc?.numPages??0;
   const warnings=[...pagesZh.entries()].filter(([,page])=>page.unfinished>0).sort(([a],[b])=>a-b);
   const warnedPages=warnings.map(([number,data])=>'第 '+number+' 頁（至少 '+data.unfinished+' 段）').join('、');
@@ -109,8 +111,8 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
   // Only the fixed same-origin Pages bridge receives browser-local bytes.
   frame.src=translate.href;panel.append(frame);connectTimer=setTimeout(()=>failure('翻譯工具無法載入。'),45000);
  }
- if(chooser)chooser.onclick=()=>{stopRegion();activeZh=!activeZh;updateSide();if(activeZh)startBridge();};
- if(retry)retry.onclick=()=>{if(disposed||!activeZh||!problem)return;reset();startBridge();};
+ if(chooser)chooser.onclick=()=>{stopRegion();activeZh=!activeZh;focusViewOnly=activeZh&&pagesZh.get(current)?.fromFocus===true;updateSide();if(activeZh&&!focusViewOnly)startBridge();};
+ if(retry)retry.onclick=()=>{if(disposed||!activeZh||!(problem||focusViewOnly))return;focusViewOnly=false;reset();startBridge();};
  panel.pdfReleaseBridge=()=>{
   const paused=port&&pagesZh.size<doc.numPages;reset();
   if(paused){problem='全冊預覽已暫停，可從未收到的頁面繼續。';updateSide();}
@@ -123,7 +125,7 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
  panel.pdfEnterRegion=({page,request,announce,changed,abort})=>{
   const paper=slots[page-1];
   if(region||page!==current||!paper||!frames.get(page)?.ready)return null;
-  activeZh=false;updateSide();
+  reset();activeZh=false;focusViewOnly=false;updateSide();
   stage.dataset.regionPicking='true';
   const token={abort};region=token;
   let drag=null,busy=false,tile=null;
@@ -164,27 +166,36 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
    const d=drag;if(!d||e.pointerId!==d.id)return;clear();
    if(!sameGeometry(d))return;
    const r=selection(d,e);if(!r||r.w*d.rect.width<4||r.h*d.rect.height<4)return;
-   const existing=pagesZh.get(page);
-   if(existing?.img.parentNode===paper&&existing.img.complete&&existing.img.naturalWidth>0){
+   const mask=(image,reused)=>{
     undo();
     const inset=[r.y,Math.max(0,1-r.x-r.w),Math.max(0,1-r.y-r.h),r.x].map(n=>100*n+'%').join(' ');
-    existing.img.style.clipPath='inset('+inset+')';
-    existing.img.classList.add('pdf-existing-translation-mask');
-    tile={image:existing.img,existing:true};changed(true);
-    announce('框內顯示本頁既有中文草稿，未重新翻譯。草稿保留的原文也會照原樣顯示。');
-    return;
+    image.style.clipPath='inset('+inset+')';
+    image.classList.add('pdf-existing-translation-mask');
+    tile={image,existing:true};changed(true);
+    announce(reused?'框內顯示本頁既有中文草稿，未重新翻譯。草稿保留的原文也會照原樣顯示。':
+     '已將本頁中文草稿原位套在框內，可撤銷；原檔未改動。'+(pagesZh.get(page).unfinished?'本頁仍有未完成片段。':''));
+   };
+   const existing=pagesZh.get(page);
+   if(existing?.img.parentNode===paper&&existing.img.complete&&existing.img.naturalWidth>0){
+    mask(existing.img,true);return;
    }
-   busy=true;announce('正在本機核對框選譯圖，原頁不變。');
+   busy=true;announce('正在本機準備所選整頁，原頁不變。');
    try{
-    const blob=await request(r);if(!sameGeometry(d))return;
-    if(!blob){announce('沒有取得可核對的框選譯圖，保留原頁。');return;}
-    const img=document.createElement('img'),url=URL.createObjectURL(blob);img.src=url;
-    try{await img.decode();}catch{URL.revokeObjectURL(url);if(sameGeometry(d))announce('框選譯圖無法顯示，保留原頁。');return;}
-    if(!sameGeometry(d)){URL.revokeObjectURL(url);return;}
-    undo();img.alt='第 '+page+' 頁框選繁中譯圖';img.className='sop-region-reading-overlay';positionBox(img,r);
-    paper.append(img);tile={image:img,url};changed(true);announce('已疊上框選譯圖；可撤銷，原檔未改動。');
+    const result=await request();if(!sameGeometry(d))return;
+    if(!result){announce('沒有取得所選整頁的譯圖，保留原頁。');return;}
+    const img=document.createElement('img'),previewUrl=URL.createObjectURL(result.blob);
+    img.className='pdf-page-translation-image';img.decoding='async';img.alt='第 '+page+' 頁繁體中文草稿';img.src=previewUrl;
+    try{await img.decode();}catch{URL.revokeObjectURL(previewUrl);if(sameGeometry(d))announce('整頁譯圖無法顯示，保留原頁。');return;}
+    if(!sameGeometry(d)){URL.revokeObjectURL(previewUrl);return;}
+    const base=frames.get(page)?.base;
+    if(!base||!img.naturalWidth||!img.naturalHeight||Math.abs(img.naturalWidth-img.naturalHeight*base.width/base.height)>2.5){
+     URL.revokeObjectURL(previewUrl);announce('譯圖尺寸與所選原頁不符，保留原頁。');return;
+    }
+    pagesZh.set(page,{img,previewUrl,unfinished:result.incomplete?1:0,fromFocus:true});
+    paper.append(img);paper.dataset.translationAvailable='true';updateSide();mask(img,false);
    }finally{busy=false;}
   }
+
   paper.addEventListener('pointerdown',down);paper.addEventListener('pointermove',move);paper.addEventListener('pointerup',up);
   paper.addEventListener('pointercancel',clear);paper.addEventListener('lostpointercapture',clear);
   return {undo(){undo();announce('已撤銷框選譯圖，現在顯示原頁。');},dispose(){

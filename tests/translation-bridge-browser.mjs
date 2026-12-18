@@ -107,16 +107,17 @@ try{
  console.log(JSON.stringify({profile,...rendered,translatedPageMs:p2ReadyMs,fullPagesMs,outsideRequests:outside.length}));
 }finally{await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r));await rm(mount,{recursive:true,force:true});}
 
-// The checked-out sender may ship the ROI button only when the deployed peer
-// exposes the exact offline-only receiver and a real crop round-trip passes.
+// The checked-out sender may ship its cold rectangle workflow only when the
+// deployed peer supports the pinned exact selected whole-page receiver.
 if(process.env.SOP_REAL_RECEIVER_SMOKE==='1'){
  const peer=JSON.parse(await readFile(join(root,'peer-build.json'),'utf8'));
  const pinned=peer.sop_full_sha256;
  assert.match(pinned??'',/^[a-f0-9]{64}$/u,'Published translator manifest lacks the exact ROI receiver; do not release the SOP button');
  // CI has already fetched all three manifest-pinned peers. Verify the
- // exact staged receiver and use it for both real region runs, without refetch.
+ // exact staged receiver and use it for the real selected-page run, without refetch.
  const bytes=await readFile(join(root,'offline-manual-translator','sop-full.html'));
  assert.equal(createHash('sha256').update(bytes).digest('hex'),pinned,'Unexpected exact staged ROI receiver bytes');
  const {execFileSync}=await import('node:child_process');
- for(const phone of ['0','1'])execFileSync(process.execPath,['tests/region-bridge-browser.mjs',root],{stdio:'inherit',env:{...process.env,ROI_MOBILE:phone}});
+ for(const phone of ['0','1'])execFileSync(process.execPath,['tests/page-focus-pair.mjs',join(root,'sop-browser'),join(root,'offline-manual-translator'),source],
+  {stdio:'inherit',env:{...process.env,SOP_PAIR_PAGE:'2',SOP_PAIR_PAGES:'3',SOP_PAIR_MOBILE:phone}});
 }

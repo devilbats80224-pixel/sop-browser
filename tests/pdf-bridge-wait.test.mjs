@@ -133,3 +133,33 @@ test('a decoded old-port page cannot publish after explicit retry',async()=>{
  resolvers[1]();await current;
  assert.match(h.find('p').textContent,/1 \/ 3/u);
 });
+
+test('cold whole-page sender requires trusted capability, current file, and exact terminal result',()=>{
+ const full=readFileSync(process.env.SOP_PAGE_FOCUS_APP_SOURCE??new URL('../web/app.js',import.meta.url),'utf8');
+ const a=full.includes('const ownsPageFocus=')?full.indexOf('const ownsPageFocus='):full.indexOf("window.addEventListener('message',e=>{");
+ let handle,payload,result;
+ const source={postMessage(...x){payload=x;}},file={type:'application/pdf'},port1={close(){}};
+ const state={active:'e',localFiles:new Map([['e',file]])};
+ const s={entry:{id:'e'},id:'c'.repeat(32),file,page:2,panel:{pdfCurrentPage:()=>2},
+  frame:{isConnected:true,contentWindow:source},endpoint:{origin:'https://site.test'},pending:{},
+  announce(){},finish(x){result=x;this.pending=null;}};
+ vm.runInNewContext(full.slice(a,full.indexOf("$('region-back').onclick",a)),{
+  Blob,regionSession:s,state,MessageChannel:class {constructor(){this.port1=port1;this.port2={};}},
+  window:{addEventListener(type,cb){handle=cb;}}});
+ const ready={type:'sop:full-ready:v1',nonce:'a'.repeat(32),pageFocus:'whole-page-focus:v1'};
+ handle({source,origin:'https://else.test',data:ready});
+ handle({source:{},origin:'https://site.test',data:ready});
+ assert.equal(payload,undefined);
+ handle({source,origin:'https://site.test',data:ready});
+ assert.ok(payload,'Actual sender must accept whole-page-focus capability');
+ assert.deepEqual(Object.keys(payload[0]).sort(),['file','id','mode','nonce','page','type']);
+ assert.equal(payload[0].file,file);assert.equal(payload[0].page,2);assert.equal(payload[0].mode,'page-focus');
+ const blob=new Blob(['synthetic'],{type:'image/png'});
+ const preview={type:'sop:page-focus:v1',id:s.id,page:2,phase:'preview',blob,incomplete:false};
+ port1.onmessage({data:{...preview,id:'stale'}});port1.onmessage({data:{...preview,page:1}});
+ port1.onmessage({data:{...preview,phase:'render'}});
+ state.localFiles.set('e',{});port1.onmessage({data:preview});
+ assert.equal(result,undefined);
+ state.localFiles.set('e',file);port1.onmessage({data:preview});assert.equal(result.blob,blob);
+ port1.onmessage({data:{...preview,blob:null}});assert.equal(result.blob,blob);
+});
