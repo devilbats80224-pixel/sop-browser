@@ -121,7 +121,13 @@ window.SopLocal=(()=>{
     if(check.reached())break;
     if(n.localName==='p'){
      const t=txt(n);
-     if(t.trim())blocks.push({type:'p',text:check.value(t)});
+     if(t.trim()){
+      const value=check.value(t), runs=children(n,'r').slice(0,100).map(run=>{
+       const b=children(children(run,'rPr')[0]??run,'b')[0];
+       return {text:txt(run),bold:!!b&&![...b.attributes].some(a=>a.localName==='val'&&/^(false|0|off)$/i.test(a.value))};
+      });
+      blocks.push({type:'p',text:value,...(runs.some(r=>r.bold)&&runs.map(r=>r.text).join('')===value?{runs}:{})});
+     }
     }
     if(n.localName==='tbl'){
      const rows=children(n,'tr'),keep=[];

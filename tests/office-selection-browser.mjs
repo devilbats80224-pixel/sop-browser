@@ -1,11 +1,38 @@
 import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
 import {chromium} from 'playwright';
 import {mkdtemp,writeFile,rm,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawn,spawnSync} from 'node:child_process';
 const root=await mkdtemp(join(tmpdir(),'sop-office-selection-'));
-let server,browser;
+let server,browser,staticServer;
+async function checkBold(page,body){
+   const mixed=body.locator('.paragraph').filter({hasText:/^Before /});
+   await mixed.evaluate(el=>{
+    const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT), ns=[];
+    while(w.nextNode())ns.push(w.currentNode);
+    const start=ns.find(n=>n.data==='Cotton'),end=ns.find(n=>n.data.includes('swab'));
+    const range=document.createRange();range.setStart(start,0);range.setEnd(end,end.data.indexOf('swab')+4);
+    getSelection().removeAllRanges();getSelection().addRange(range);
+   });
+   await page.getByRole('button',{name:'翻譯選取文字',exact:true}).click();
+   assert.equal(await mixed.textContent(),'Before 棉花棒 after.');
+   const runs=await mixed.locator('.office-inline-translation').evaluateAll(es=>es.map(e=>[e.textContent,Number(getComputedStyle(e).fontWeight)>=600]));
+   assert.deepEqual(runs,[['棉花',true],['棒',false]]);
+   await page.getByRole('button',{name:'復原翻譯',exact:true}).click();
+   assert.equal(await mixed.textContent(),'Before Cotton swab after.');
+   assert.equal(await mixed.locator('strong').textContent(),'Cotton');
+   await mixed.evaluate(el=>{
+    const r=document.createRange();r.setStart(el.previousElementSibling.firstChild,0);r.setEnd(el.querySelector('strong').firstChild,3);
+    getSelection().removeAllRanges();getSelection().addRange(r);
+   });
+   await page.getByRole('button',{name:'翻譯選取文字',exact:true}).click();
+   await page.getByRole('status').filter({hasText:'請一次選同一段文字'}).waitFor();
+   assert.equal(await mixed.textContent(),'Before Cotton swab after.');
+   assert.equal(await mixed.locator('.office-inline-translation').count(),0);
+}
 try{
  const gen=spawnSync('python3',['tests/make_demo.py',root],{encoding:'utf8'});
  assert.equal(gen.status,0,gen.stderr);
@@ -42,6 +69,7 @@ try{
   await page.getByRole('button',{name:'翻譯選取文字',exact:true}).click();
   await page.getByRole('status').filter({hasText:'已保留原文'}).waitFor();
   await box.waitFor();
+  if(kind==='docx')await checkBold(page,body);
   await page.locator('#minimize').click();
  }
  const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
@@ -89,9 +117,30 @@ try{
   assert.equal(await literal.textContent(),ok?output:source,source);
  }
  assert.equal(await model.evaluate(()=>window.localModelChecks),cases.length);
+ const build=join(root,'pages');
+ const packageResult=spawnSync('python3',['scripts/build-pages.py',build],{encoding:'utf8'});
+ assert.equal(packageResult.status,0,packageResult.stderr);
+ const staticAssets={'':'index.html','app.js':'app.js','local-reader.js':'local-reader.js','style.css':'style.css'};
+ const unexpected=[];
+ staticServer=createServer(async(req,res)=>{
+  const key=req.url.replace(/^\/sop-browser\//,'');
+  if(!Object.hasOwn(staticAssets,key)){if(req.url!=='/favicon.ico')unexpected.push(req.url);res.writeHead(404).end();return;}
+  const type=key.endsWith('.js')?'text/javascript':key.endsWith('.css')?'text/css':'text/html';
+  res.writeHead(200,{'Content-Type':type});res.end(await readFile(join(build,staticAssets[key])));
+ });
+ staticServer.listen(0,'127.0.0.1');await once(staticServer,'listening');
+ const staticOrigin='http://127.0.0.1:'+staticServer.address().port;
+ const staticPage=await browser.newPage({viewport:{width:1440,height:900}});
+ await staticPage.route(/^https?:/u,r=>r.request().url().startsWith(staticOrigin+'/')?r.continue():(external.push(r.request().url()),r.abort()));
+ await staticPage.addInitScript(()=>Object.defineProperty(window,'Translator',{value:undefined}));
+ await staticPage.goto(staticOrigin+'/sop-browser/');
+ await staticPage.locator('#single-files').setInputFiles(join(root,'demo-sop.docx'));
+ await staticPage.locator('.card').filter({has:staticPage.locator('.badge.docx')}).locator('button.open').click();
+ await checkBold(staticPage,staticPage.locator('.document-panel:visible .office-content'));
+ assert.deepEqual(unexpected,[]);
  for(const [name,bytes] of originals)assert.deepEqual(await readFile(join(root,name)),bytes,name);
  assert.deepEqual(external,[]);
- console.log('Office local selection: txt/docx/pptx/xlsx exact selection, undo, no detached view or network fallback.');
+ console.log('Office local selection: LAN and packaged Pages; cross-bold known term, cross-block hold, undo, technical literals, zero external requests.');
 }finally{
- await browser?.close();if(server)server.kill();await rm(root,{recursive:true,force:true});
+ await browser?.close();staticServer?.close();if(server)server.kill();await rm(root,{recursive:true,force:true});
 }

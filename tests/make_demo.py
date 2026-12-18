@@ -33,6 +33,7 @@ def docx(out):
     rows = ''.join(f'<w:p><w:r><w:t>{s}</w:t></w:r></w:p>' for s in
                    ('設備保養 SOP', '步驟一：確認腔室已冷卻。', '步驟二：使用無塵布擦拭。', 'Text Recovery Time remains.',
                     *(f'作業紀錄第 {i} 項' for i in range(1, 33)), '文件末尾：復歸點檢已完成。'))
+    rows += '<w:p><w:r><w:t xml:space="preserve">Before </w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>Cotton</w:t></w:r><w:r><w:t xml:space="preserve"> swab after.</w:t></w:r></w:p>'
     office(out, {'word/document.xml':
                  f'<w:document xmlns:w="{PART}wordprocessingml/2006/main"><w:body>{rows}'
                  '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr></w:body></w:document>'},
