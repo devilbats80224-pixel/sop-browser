@@ -338,6 +338,11 @@ function renderTable(host,rows){
  wrap.append(table);host.append(wrap);
 }
 // Office previews use rendered text runs, never PDF coordinates or network fallback.
+// Cross-run reuse requires explicit source/Chinese alignment, never character-proportional guesses.
+const officeAlignedTerms=Object.freeze({
+ 'cotton swab':[['cotton','swab'],['棉花','棒']],
+ 'recovery time':[['recovery','time'],['恢復','時間']],
+});
 const officeLocalTerms=Object.freeze({
  'recovery time':'恢復時間','interval':'間隔','vacuum chamber':'真空腔室',
  'degas heater':'除氣加熱器','wafer':'晶圓','chamber':'腔室','mirawipe':'高纖無塵布',
@@ -357,6 +362,7 @@ function officeProtectedLiterals(text){
 }
 async function translateOfficeSelection(source){
  const key=source.trim().toLowerCase();
+ if(Object.hasOwn(officeAlignedTerms,key))return source.replace(source.trim(),officeAlignedTerms[key][1].join(''));
  if(Object.hasOwn(officeLocalTerms,key))return source.replace(source.trim(),officeLocalTerms[key]);
  if(!globalThis.Translator?.availability||!globalThis.Translator?.create)return null;
  const options={sourceLanguage:'en',targetLanguage:'zh-Hant'};
@@ -380,14 +386,13 @@ function armOfficeSelection(panel,body,actions){
  const pane=body.parentElement;
  const status=message=>{progress.hidden=false;progress.textContent=message;};
  undo.onclick=()=>{
-  while(changes.length&&!body.contains(changes.at(-1).result))changes.pop();
+  while(changes.length&&!changes.at(-1).every(x=>body.contains(x.result)))changes.pop();
   const change=changes.pop();
   if(!change){undo.hidden=true;return;}
-  if(change.result.parentNode&&body.contains(change.result)){
-   const t=change.result.parentNode;
-   change.result.replaceWith(document.createTextNode(change.original));t.normalize();
+  for(const {result,original} of change){
+   const parent=result.parentNode;result.replaceWith(document.createTextNode(original));parent.normalize();
   }
-  undo.hidden=!changes.some(x=>body.contains(x.result));status('已復原選取文字。');
+  undo.hidden=!changes.some(group=>group.every(x=>body.contains(x.result)));status('已復原選取文字。');
  };
  button.addEventListener('pointerdown',event=>event.preventDefault());
  button.onclick=async()=>{
@@ -396,26 +401,45 @@ function armOfficeSelection(panel,body,actions){
   const r=selection.rangeCount===1&&!selection.isCollapsed?selection.getRangeAt(0):saved;
   saved=null;
   if(!r||r.collapsed){status('請先選取預覽中的英文，再按「翻譯選取文字」。');return;}
-  const node=r.startContainer;
-  const block=node.parentElement?.closest('.literal-text,.paragraph,.data-table td');
-  if(node.nodeType!==Node.TEXT_NODE||r.endContainer!==node||!block||!body.contains(block)||
-    node.parentElement.closest('.office-inline-translation')){
+  const first=r.startContainer,last=r.endContainer;
+  const enclosing=n=>n.parentElement?.closest('.literal-text,.paragraph,.data-table td');
+  const block=enclosing(first);
+  if(first.nodeType!==Node.TEXT_NODE||last.nodeType!==Node.TEXT_NODE||!block||!body.contains(block)||enclosing(last)!==block){
    status('請一次選同一段文字或同一個儲存格中的一段英文。');return;
   }
-  const begin=r.startOffset,end=r.endOffset,original=node.data.slice(begin,end),snapshot=node.data;
-  if(!/[a-z]/i.test(original)||original.length>1200){status('請選取 1,200 字元內的英文。');return;}
+  const walker=document.createTreeWalker(block,NodeFilter.SHOW_TEXT);
+  const ranges=[];let inside=false;
+  while(walker.nextNode()){
+   const n=walker.currentNode;
+   if(n===first)inside=true;
+   if(!inside)continue;
+   if(enclosing(n)!==block||n.parentElement.closest('.office-inline-translation'))break;
+   const begin=n===first?r.startOffset:0,end=n===last?r.endOffset:n.length;
+   if(begin<end)ranges.push({node:n,begin,end,original:n.data.slice(begin,end),snapshot:n.data});
+   if(n===last)break;
+  }
+  if(!ranges.length||walker.currentNode!==last){status('請選取未翻譯的同一段英文。');return;}
+  const source=ranges.map(x=>x.original).join('');
+  if(!/[a-z]/i.test(source)||source.length>1200){status('請選取 1,200 字元內的英文。');return;}
   busy=true;button.disabled=true;status('正在本機翻譯選取文字…');
   try{
-   const value=await translateOfficeSelection(original);
-   if(!panel.isConnected||panel.hidden||!body.contains(node)||node.data!==snapshot)return;
-   if(!value){status('找不到可用本機譯文，或譯文未保留數值、單位及比較符號。已保留原文，沒有傳出文件。');return;}
+   const keys=source.trim().toLowerCase().replace(/\s+/g,' ');
+   const aligned=Object.hasOwn(officeAlignedTerms,keys)?officeAlignedTerms[keys]:null;
+   let values;
+   if(ranges.length===1)values=[await translateOfficeSelection(source)];
+   else if(aligned&&ranges.length===aligned[0].length&&ranges.every((x,i)=>x.original.trim().toLowerCase()===aligned[0][i])){
+    values=aligned[1].map((v,i)=>(i===0?source.match(/^\s*/)[0]:'')+v+(i===ranges.length-1?source.match(/\s*$/)[0]:''));
+   }
+   if(!panel.isConnected||panel.hidden||ranges.some(x=>!block.contains(x.node)||x.node.data!==x.snapshot))return;
+   if(!values?.every(Boolean)){status('找不到可保留格式的本機譯文，或譯文未保留數值、單位及比較符號。已保留原文，沒有傳出文件。');return;}
    const top=pane.scrollTop,left=pane.scrollLeft;
-   const rc=document.createRange();rc.setStart(node,begin);rc.setEnd(node,end);
-   rc.deleteContents();
-   const result=make('span','office-inline-translation',value);
-   rc.insertNode(result);selection.removeAllRanges();
+   const group=ranges.map(({node,begin,end,original},i)=>{
+    const rc=document.createRange();rc.setStart(node,begin);rc.setEnd(node,end);rc.deleteContents();
+    const result=make('span','office-inline-translation',values[i]);rc.insertNode(result);return {result,original};
+   });
+   selection.removeAllRanges();
    pane.scrollTop=top;pane.scrollLeft=left;
-   changes=changes.filter(x=>body.contains(x.result));changes.push({result,original});undo.hidden=false;status('已在預覽原位換成中文；原檔沒有更動。');
+   changes=changes.filter(group=>group.every(x=>body.contains(x.result)));changes.push(group);undo.hidden=false;status('已在預覽原位換成中文；原檔沒有更動。');
   }catch{status('本機翻譯未完成，已保留原文，沒有傳出文件。');}
   finally{busy=false;button.disabled=false;}
  };
@@ -522,7 +546,13 @@ async function makePanel(entry,panel){
   if(entry.kind==='docx'){
    notice(body,'Word 閱讀預覽 · 顯示正文與表格，非原樣排版');
    showOfficeCoverage(body,x);
-   for(const b of x.blocks){if(b.type==='table')renderTable(body,b.rows);else body.append(make('p','paragraph',b.text));}
+   for(const b of x.blocks){if(b.type==='table')renderTable(body,b.rows);else{
+    const p=make('p','paragraph');
+    if(Array.isArray(b.runs)&&b.runs.every(r=>typeof r.text==='string')&&b.runs.map(r=>r.text).join('')===b.text){
+     for(const r of b.runs)p.append(r.bold?make('strong','',r.text):document.createTextNode(r.text));
+    }else p.textContent=b.text;
+    body.append(p);
+   }}
    if(!x.blocks.length)notice(body,'沒有可顯示的正文。');
   } else if(entry.kind==='pptx'){
    notice(body,'PowerPoint 閱讀預覽 · 依投影片顯示文字，非完整投影片畫面');

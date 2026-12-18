@@ -66,7 +66,17 @@ def word(z):
         tag = n.tag.split("}")[-1]
         if tag == "p":
             content = text(n).strip()
-            if content: blocks.append({"type":"p","text":c.value(content)})
+            if content:
+                value = c.value(content)
+                runs = []
+                for run in n.findall("{*}r")[:100]:
+                    bold = run.find("{*}rPr/{*}b")
+                    enabled = bold is not None and not any(k.split("}")[-1] == "val" and v.lower() in {"false","0","off"} for k,v in bold.attrib.items())
+                    runs.append({"text":text(run),"bold":enabled})
+                block = {"type":"p","text":value}
+                if any(r["bold"] for r in runs) and "".join(r["text"] for r in runs) == value:
+                    block["runs"] = runs
+                blocks.append(block)
         if tag == "tbl":
             rows=n.findall("{*}tr")
             if len(rows)>ROW_LIMIT: c.flags.add("table-rows")
