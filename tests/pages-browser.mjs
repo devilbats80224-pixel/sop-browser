@@ -32,8 +32,8 @@ const childFixtures=new Map([
    if(e.source!==parent||e.origin!==location.origin||e.data.type!=='sop:open-pdf:v1'||e.data.file instanceof File||
       await e.data.file.slice(0,5).text()!=='%PDF-')throw Error('Expected anonymous, browser-only PDF bytes');
    const port=e.ports[0];
-   const render=page=>{const canvas=document.createElement('canvas');canvas.width=600;canvas.height=800;
-    const ctx=canvas.getContext('2d');ctx.fillStyle='#04765'+page;ctx.fillRect(0,0,600,800);
+   const render=page=>{const canvas=document.createElement('canvas');canvas.width=595;canvas.height=842;
+    const ctx=canvas.getContext('2d');ctx.fillStyle='#04765'+page;ctx.fillRect(0,0,595,842);
     canvas.toBlob(blob=>port.postMessage({type:'sop:preview:v1',page,blob,note:page===3?'第 3 頁至少 2 段保留英文':''}));};
    const reply=page=>{
     document.documentElement.dataset.bridgeRequest=String(page);
@@ -299,6 +299,7 @@ try{
    }else{
      const first=page.locator('.pdf-viewer[data-rendered-page="1"] .pdf-paper[data-page="1"] canvas');
      await first.waitFor();
+     assert.equal(await page.getByRole('slider',{name:'原文與中文草稿對照'}).count(),0,'The original-only surface has no compare slider');
      assert.equal(await page.locator('.pdf-paper').count(),3,'Open the complete PDF as one continuous scroll surface');
      const toolbar=await page.locator('.preview-head').evaluate(head=>{
        const h=head.getBoundingClientRect(),stage=document.querySelector('.document-panel:not([hidden]) .pdf-stage').getBoundingClientRect();
@@ -391,6 +392,31 @@ try{
    const draft=drafts.nth(i-1);assert.equal(await draft.locator('..').getAttribute('data-page'),String(i));
    assert.ok(await draft.evaluate(el=>el.src.startsWith('blob:')));
  }
+ phase='paired original/Chinese wipe reuses the same ready draft, keyboard and range input';
+ const compare=page.getByRole('slider',{name:'原文與中文草稿對照'});
+ await compare.waitFor({timeout:2500});
+ assert.equal(await compare.inputValue(),'100');
+ const compareStage=page.locator('.pdf-stage');
+ const beforeCompare=await compareStage.evaluate(el=>[el.scrollTop,el.scrollLeft]);
+ const pageBefore=await page.getByRole('spinbutton',{name:'PDF 頁碼'}).inputValue();
+ const draftBefore=await translatedPage.getAttribute('src');
+ await compare.press('Home');
+ assert.equal(await compare.inputValue(),'0');
+ assert.equal(await translatedPage.evaluate(el=>getComputedStyle(el).clipPath),'inset(0px 100% 0px 0px)');
+ if(mobile){
+   const rect=await compare.boundingBox();
+   await page.touchscreen.tap(rect.x+rect.width/2,rect.y+rect.height/2);
+   assert.ok(Number(await compare.inputValue())>=35&&Number(await compare.inputValue())<=65,'Native slider responds to a touch press');
+ }
+ await compare.fill('50');
+ assert.equal(await translatedPage.evaluate(el=>getComputedStyle(el).clipPath),'inset(0px 50% 0px 0px)');
+ await compare.press('End');
+ assert.equal(await compare.inputValue(),'100');
+ assert.equal(await translatedPage.evaluate(el=>getComputedStyle(el).clipPath),'none');
+ assert.equal(await translatedPage.getAttribute('src'),draftBefore);
+ assert.deepEqual(await compareStage.evaluate(el=>[el.scrollTop,el.scrollLeft]),beforeCompare);
+ assert.equal(await page.getByRole('spinbutton',{name:'PDF 頁碼'}).inputValue(),pageBefore);
+ assert.equal(await wholeBridge.locator('html').getAttribute('data-requests'),'312');
  const first=page.locator('.pdf-paper[data-page="1"] img');
  await page.locator('.pdf-stage').evaluate(el=>{el.scrollTop=0;});
  await page.locator('.pdf-viewer[data-translated-page="1"]').waitFor();
@@ -400,6 +426,7 @@ try{
  const beforeSwitch=await page.locator('.pdf-stage').evaluate(el=>el.scrollTop);
  assert.equal(await wholeBridge.locator('html').getAttribute('data-requests'),'312','Scrolling never asks the worker to translate again');
  await (await pdfTool(page,'button','看原文')).click();
+ assert.equal(await compare.isVisible(),false);
  await page.locator('.pdf-viewer[data-rendered-page="3"] .pdf-paper[data-page="3"] canvas').waitFor();
  assert.equal(await page.locator('.pdf-stage').evaluate(el=>el.scrollTop),beforeSwitch);
  await (await pdfTool(page,'button','翻成中文')).click();
@@ -420,20 +447,23 @@ try{
  await previewBridge.locator('[data-bridge-request="1"]').waitFor({state:'attached'});
  await page.clock.fastForward(91_000);
  await page.getByText(/還沒收到第 1 頁的翻譯預覽.*原文/u).waitFor();
+ assert.equal(await compare.isDisabled(),true,'No ready current-page pair: no compare');
  await pdfTool(page,'button','重試翻譯');
  await closePdfTools(page);
  await page.locator('.pdf-viewer[data-rendered-page="1"] .pdf-paper[data-page="1"] canvas').waitFor();
  await previewBridge.locator('html').evaluate(()=>globalThis.sendFixturePreview(3));
+ assert.equal(await compare.isDisabled(),true,'Wrong page cannot enable compare for the current page');
  await page.locator('.pdf-viewer[data-rendered-page="1"] .pdf-paper[data-page="1"] canvas').waitFor();
  await previewBridge.locator('html').evaluate(()=>globalThis.sendFixturePreview(1));
  await page.locator('.pdf-viewer[data-translated-page="1"] .pdf-paper[data-page="1"] img').waitFor();
+ assert.equal(await compare.isEnabled(),true,'Matching rendered page activates the slider');
  assert.equal(await page.getByRole('button',{name:'重試翻譯'}).isVisible(),false);
  phase='invalid preview bytes cannot count as a translated page or erase an existing valid draft';
  await previewBridge.locator('[data-bridge-request="2"]').waitFor({state:'attached'});
  await previewBridge.locator('html').evaluate(()=>globalThis.sendMalformedPreview(2));
  await page.getByText(/第 2 頁的預覽圖無法顯示.*1 \/ 3.*原文/u).waitFor();
  assert.equal(await page.locator('.pdf-paper[data-page="2"] img').count(),0);
- assert.equal(await page.locator('.pdf-paper[data-page="1"] img').evaluate(img=>img.naturalWidth),600);
+ assert.equal(await page.locator('.pdf-paper[data-page="1"] img').evaluate(img=>img.naturalWidth),595);
  await page.locator('#minimize').click();
  assert.equal(await page.locator('#query').evaluate(el=>el===document.activeElement),false,
   'minimizing a document must not open the Android on-screen keyboard');
@@ -442,7 +472,7 @@ try{
  phase='list unsupported documents and large text without reading their contents';
  for(const [name,msg] of [['unsupported',/目前不能在網頁內預覽/],['oversize',/2 MiB/]]){
    await page.locator('.card').filter({hasText:name}).locator('button.open').click();
-   await page.getByText(msg).last().waitFor();await page.locator('#minimize').click();
+   await page.getByText(msg).last().waitFor();assert.equal(await page.getByRole('slider',{name:'原文與中文草稿對照'}).count(),0);await page.locator('#minimize').click();
  }
  phase='structured text renders as literal text';
  await page.locator('#single-files').setInputFiles({name:'settings.yaml',mimeType:'text/yaml',buffer:Buffer.from('enabled: true\n項目: 點檢')});
