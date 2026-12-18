@@ -32,6 +32,31 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
  const retry=translate?button('重試翻譯'):null;
  for(const x of [chooser,retry])if(x)x.className='reader-page-translation';
  if(retry)retry.hidden=true;
+ const compare=document.createElement('label');
+ compare.className='pdf-compare';compare.hidden=true;
+ const range=document.createElement('input');
+ range.type='range';range.min='0';range.max='100';range.step='1';range.value='100';range.disabled=true;
+ range.setAttribute('aria-label','原文與中文草稿對照');
+ const left=document.createElement('span');left.textContent='原文';
+ const right=document.createElement('span');right.textContent='中文草稿';
+ compare.append(left,range,right);
+ if(translate)root.insertBefore(compare,stage);
+ range.addEventListener('input',()=>{
+  const value=Number(range.value);
+  stage.dataset.compare=String(value<100);
+  stage.style.setProperty('--pdf-compare-cut',100-value+'%');
+  range.setAttribute('aria-valuetext',value===0?'全原文':value===100?'全中文草稿':'中文草稿 '+value+'%，其餘顯示原文');
+ });
+ range.dispatchEvent(new Event('input'));
+ function markComparable(page){
+  const paper=slots[page-1],source=frames.get(page),draft=pagesZh.get(page)?.img;
+  // A decodable raster alone is not proof it aligns with the source viewport.
+  // Permit integer rounding already allowed when mounting the same-page ROI raster.
+  const aligned=!!(source?.ready&&draft?.parentNode===paper&&draft.complete&&draft.naturalWidth>0&&draft.naturalHeight>0
+   &&Math.abs(draft.naturalWidth-draft.naturalHeight*source.base.width/source.base.height)<=2.5);
+  if(paper)paper.toggleAttribute('data-compare-ready',aligned);
+  return aligned;
+ }
  const clearResultWait=()=>{clearTimeout(resultTimer);resultTimer=null;pendingPage=0;};
  const reset=()=>{clearTimeout(connectTimer);clearResultWait();port?.close();port=null;frame?.remove();frame=null;alive=false;};
  const updateSide=()=>{
@@ -41,6 +66,10 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
   if(showing)root.dataset.translatedPage=String(current);
   else delete root.dataset.translatedPage;
   if(!chooser){status.hidden=true;return;}
+  compare.hidden=!activeZh;
+  range.disabled=!markComparable(current);
+  right.textContent=range.disabled?'暫不可對照':'中文草稿';
+  compare.title=range.disabled?'此頁需同時取得尺寸相符的原頁與中文草稿，才能對照。':'';
   chooser.textContent=activeZh?'看原文':pagesZh.get(current)?.fromFocus?'顯示本頁中文':'翻成中文';chooser.setAttribute('aria-pressed',String(activeZh));
   retry.textContent=focusViewOnly?'翻整份':'重試翻譯';
   retry.hidden=!(activeZh&&(focusViewOnly||problem));retry.disabled=retry.hidden;
@@ -103,7 +132,7 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
    if(port!==ownedPort||pendingPage!==page||disposed){URL.revokeObjectURL(previewUrl);return;}
    // Publish and count a page only after its actual pixels can be displayed.
    pagesZh.set(page,{img,previewUrl,unfinished});
-   paper.append(img);paper.dataset.translationAvailable='true';
+   paper.append(img);paper.dataset.translationAvailable='true';markComparable(page);
    clearResultWait();problem='';updateSide();requestNext();
   };
   const ownedFrame=frame;
@@ -206,6 +235,7 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
  };
 
  function discard(frame){
+   frame.canvas?.parentNode?.removeAttribute('data-compare-ready');
   frame.cancelled=true;frame.task?.cancel();frame.qualityTask?.cancel();frame.canvas?.remove();
  }
  panel.pdfCleanup=()=>{
@@ -272,7 +302,7 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
     canvas.width=Math.ceil(v.width);canvas.height=Math.ceil(v.height);paper.append(canvas);
     frame.task=p.render({canvas,viewport:v});await frame.task.promise;
     if(disposed||frame.cancelled)return;
-    frame.ready=true;canvas.hidden=false;
+    frame.ready=true;canvas.hidden=false;markComparable(index);
     if(index===current){root.dataset.renderedPage=String(index);updateSide();queueSharp();}
    }catch(error){
     if(!disposed&&!frame.cancelled&&error.name!=='RenderingCancelledException'&&index===current){

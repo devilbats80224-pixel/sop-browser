@@ -214,3 +214,10 @@ body[data-reading=true].with-workspace .shell.has-preview .preview{inset:0;borde
 .office-selection-status.notice{position:absolute;inset-inline:1rem;inset-block-end:.5rem;z-index:2;margin:0;padding:.35rem .65rem;color:#0d5346;background:#eefbf6;border-radius:5px;pointer-events:none}
 .office-inline-translation{text-decoration:underline;text-decoration-color:#287c6a;text-underline-offset:.12em}
 @media(max-width:700px){.reader-tools-content .office-selection-action{display:none}}
+
+.pdf-compare{position:absolute;z-index:2;inset:.4rem auto auto 50%;transform:translateX(-50%);white-space:nowrap;border-radius:6px;display:flex;align-items:center;justify-content:center;gap:.55rem;padding:0 .6rem;color:#f1f3f4;background:#303134;font-size:.8rem}
+.pdf-compare[hidden]{display:none}
+.pdf-compare input{width:min(35vw,13rem);min-height:32px;accent-color:#58c1ac;cursor:ew-resize}
+.pdf-compare input:disabled{opacity:.45;cursor:default}
+.pdf-stage[data-translation=true][data-compare=true] .pdf-paper[data-compare-ready] .pdf-page-translation-image{clip-path:inset(0 var(--pdf-compare-cut) 0 0)}
+.pdf-stage[data-translation=true][data-compare=true] .pdf-paper:not([data-compare-ready]) .pdf-page-translation-image{visibility:hidden}

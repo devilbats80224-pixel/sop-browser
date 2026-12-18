@@ -11,8 +11,28 @@ const program=readFileSync(new URL('../web/mobile-pdf.mjs',import.meta.url),'utf
 async function harness({decode=()=>Promise.resolve()}={}){
  const widgets=[],channels=[],cbs=new Map();let clock=0,id=0;
  function element(tag){
-  const o={tag,dataset:{},events:{},hidden:false,clientWidth:360,clientHeight:640,style:{setProperty(){}},offsetTop:0,classList:{toggle(){}},append(){},prepend(){},setAttribute(k,v){this[k]=v;},
-   decode,addEventListener(type,cb){this.events[type]=cb;},remove(){this.removed=true;},
+  const o={tag,dataset:{},events:{},children:[],parentNode:null,hidden:false,clientWidth:360,clientHeight:640,
+   style:{setProperty(name,value){this[name]=String(value);}},offsetTop:0,classList:{toggle(){}},
+   append(...nodes){for(const node of nodes)this.insertBefore(node,null);},
+   prepend(node){this.insertBefore(node,this.children[0]??null);},
+   insertBefore(node,anchor){
+    if(anchor===node)return node;
+    if(anchor!==null&&!this.children.includes(anchor))throw Error('Not a child of this element');
+    if(node.parentNode)node.remove();
+    this.children.splice(anchor===null?this.children.length:this.children.indexOf(anchor),0,node);
+    node.parentNode=this;node.removed=false;return node;
+   },
+   setAttribute(k,v){this[k]=String(v);},
+   toggleAttribute(k,force=!Object.hasOwn(this,k)){
+    if(force)this.setAttribute(k,'');
+    else this.removeAttribute(k);
+    return force;
+   },
+   removeAttribute(k){delete this[k];},
+   complete:tag==='img',naturalWidth:tag==='img'?500:0,naturalHeight:tag==='img'?800:0,
+   decode,addEventListener(type,cb){this.events[type]=cb;},
+   dispatchEvent(event){this.events[event.type]?.call(this,event);return true;},
+   remove(){if(this.parentNode){const children=this.parentNode.children;children.splice(children.indexOf(this),1);this.parentNode=null;}this.removed=true;},
    contentWindow:{postMessage(packet){o.open=packet;}}};widgets.push(o);return o;
  }
  const getDocument=()=>({destroy:async()=>{},promise:Promise.resolve({numPages:3,getPage:async()=>({getViewport:()=>({width:500,height:800}),
@@ -26,7 +46,7 @@ async function harness({decode=()=>Promise.resolve()}={}){
   observe(target){this.target=target;this.cb();}
   disconnect(){this.disconnected=true;}
  }
- const context={ResizeObserver,document:{createElement:element},getDocument,devicePixelRatio:1,crypto:globalThis.crypto,MessageChannel:Channel,Blob,
+ const context={ResizeObserver,Event,document:{createElement:element},getDocument,devicePixelRatio:1,crypto:globalThis.crypto,MessageChannel:Channel,Blob,
   URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},location:{origin:'https://test.invalid'},
   setTimeout(fn,ms){cbs.set(++id,{at:clock+ms,fn});return id;},
   clearTimeout(key){cbs.delete(key);}};
