@@ -15,7 +15,7 @@ if(staticPages&&workspace){
   $('workspace-sop').setAttribute('aria-pressed',String(active==='sop'));
   $('workspace-translate').setAttribute('aria-pressed',String(active==='translation'));
   const area=$('translation-workspace');area.hidden=active!=='translation';
-  if(active==='translation'){closeRegion();for(const doc of state.open.values())doc.panel.pdfReleaseBridge?.();}
+  if(active==='translation'){closeRegion();for(const {panel} of state.open.values()){panel.pdfReleaseBridge?.();panel.officeInvalidateSelection?.();}}
   if(active==='translation'&&!translator){
    translator=make('iframe','translation-app');
    translator.title='翻譯翻譯完整工作區';
@@ -385,22 +385,29 @@ function armOfficeSelection(panel,body,actions){
  progress.setAttribute('role','status');progress.hidden=true;
  button.type=undo.type='button';undo.hidden=true;
  actions.append(button,undo);panel.append(progress);panel.classList.add('has-office-selection');
- let changes=[],busy=false,saved=null;
+ let changes=[],pending=null,saved=null,epoch=0;
  panel.officeCaptureSelection=()=>{const s=getSelection();saved=s.rangeCount===1&&!s.isCollapsed&&body.contains(s.getRangeAt(0).startContainer)?s.getRangeAt(0).cloneRange():null;};
  const pane=body.parentElement;
  const status=message=>{progress.hidden=false;progress.textContent=message;};
+ const visibleGroup=()=>changes.findLastIndex(group=>group.every(x=>body.contains(x.result)));
+ const updateUndo=()=>{undo.hidden=visibleGroup()<0;};
+ panel.officeInvalidateSelection=()=>{
+  epoch++;pending=null;saved=null;button.disabled=false;
+  progress.hidden=true;progress.textContent='';updateUndo();
+ };
  undo.onclick=()=>{
-  while(changes.length&&!changes.at(-1).every(x=>body.contains(x.result)))changes.pop();
-  const change=changes.pop();
-  if(!change){undo.hidden=true;return;}
+  if(pending||panel.hidden||!panel.isConnected)return;
+  const index=visibleGroup();
+  if(index<0){updateUndo();return;}
+  const [change]=changes.splice(index,1);
   for(const {result,original} of change){
    const parent=result.parentNode;result.replaceWith(document.createTextNode(original));parent.normalize();
   }
-  undo.hidden=!changes.some(group=>group.every(x=>body.contains(x.result)));status('已復原選取文字。');
+  updateUndo();status('已復原選取文字。');
  };
  button.addEventListener('pointerdown',event=>event.preventDefault());
  button.onclick=async()=>{
-  if(busy||panel.hidden||!panel.isConnected)return;
+  if(pending||panel.hidden||!panel.isConnected)return;
   const selection=getSelection();
   const r=selection.rangeCount===1&&!selection.isCollapsed?selection.getRangeAt(0):saved;
   saved=null;
@@ -425,7 +432,8 @@ function armOfficeSelection(panel,body,actions){
   if(!ranges.length||walker.currentNode!==last){status('請選取未翻譯的同一段英文。');return;}
   const source=ranges.map(x=>x.original).join('');
   if(!/[a-z]/i.test(source)||source.length>1200){status('請選取 1,200 字元內的英文。');return;}
-  busy=true;button.disabled=true;status('正在本機翻譯選取文字…');
+  const currentEpoch=epoch,token={};pending=token;button.disabled=true;status('正在本機翻譯選取文字…');
+  const owns=()=>pending===token&&epoch===currentEpoch&&panel.isConnected&&!panel.hidden&&body.contains(block);
   try{
    const keys=source.trim().toLowerCase().replace(/\s+/g,' ');
    const aligned=Object.hasOwn(officeAlignedTerms,keys)?officeAlignedTerms[keys]:null;
@@ -434,7 +442,7 @@ function armOfficeSelection(panel,body,actions){
    else if(aligned&&ranges.length===aligned[0].length&&ranges.every((x,i)=>x.original.trim().toLowerCase()===aligned[0][i])){
     values=aligned[1].map((v,i)=>(i===0?source.match(/^\s*/)[0]:'')+v+(i===ranges.length-1?source.match(/\s*$/)[0]:''));
    }
-   if(!panel.isConnected||panel.hidden||ranges.some(x=>!block.contains(x.node)||x.node.data!==x.snapshot))return;
+   if(!owns()||ranges.some(x=>!block.contains(x.node)||x.node.data!==x.snapshot))return;
    if(!values?.every(Boolean)){status('找不到可保留格式的本機譯文，或譯文未保留數值、單位及比較符號。已保留原文，沒有傳出文件。');return;}
    const top=pane.scrollTop,left=pane.scrollLeft;
    const group=ranges.map(({node,begin,end,original},i)=>{
@@ -443,9 +451,9 @@ function armOfficeSelection(panel,body,actions){
    });
    selection.removeAllRanges();
    pane.scrollTop=top;pane.scrollLeft=left;
-   changes=changes.filter(group=>group.every(x=>body.contains(x.result)));changes.push(group);undo.hidden=false;status('已在預覽原位換成中文；原檔沒有更動。');
-  }catch{status('本機翻譯未完成，已保留原文，沒有傳出文件。');}
-  finally{busy=false;button.disabled=false;}
+   changes.push(group);if(changes.length>100)changes.shift();updateUndo();status('已在預覽原位換成中文；原檔沒有更動。');
+  }catch{if(owns())status('本機翻譯未完成，已保留原文，沒有傳出文件。');}
+  finally{if(pending===token){pending=null;button.disabled=false;}}
  };
 }
 function notice(block,label){block.append(make('p','notice',label));}
@@ -513,7 +521,7 @@ async function makePanel(entry,panel){
      try{x=await response.json();}catch{throw Error('電腦回傳的預覽資料不完整。');}
      if(!response.ok)throw Object.assign(Error(x.error||'無法開啟文件'),{big5:x.big5});
     }
-    body.replaceChildren();
+    body.replaceChildren();panel.officeInvalidateSelection?.();
     if(x.encoding==='big5')notice(body,'以 Big5／CP950 顯示原文');
     body.append(make('pre','literal-text',x.text));
     if(!panel.officeSelection){armOfficeSelection(panel,body,actions);panel.officeSelection=true;}
@@ -568,7 +576,13 @@ async function makePanel(entry,panel){
    showOfficeCoverage(body,x);
    const choices=make('div','sheet-tabs'),view=make('div','sheet-data');body.append(choices,view);
    for(const [idx,s] of x.sheets.entries()){
-    const bt=make('button','outline',s.name);bt.type='button';bt.onclick=()=>{for(const b of choices.children)b.classList.remove('selected');bt.classList.add('selected');view.replaceChildren();showOfficeCoverage(view,s,'目前工作表');renderTable(view,s.rows);};
+    let rendered;
+    const bt=make('button','outline',s.name);bt.type='button';bt.onclick=()=>{
+     if(bt.classList.contains('selected'))return;
+     for(const b of choices.children)b.classList.remove('selected');bt.classList.add('selected');
+     if(!rendered){rendered=make('div','sheet-content');showOfficeCoverage(rendered,s,'目前工作表');renderTable(rendered,s.rows);}
+     view.replaceChildren(rendered);panel.officeInvalidateSelection?.();
+    };
     choices.append(bt);if(!idx)bt.click();
    }
    if(!x.sheets.length)notice(view,'沒有可顯示的工作表。');
@@ -602,7 +616,7 @@ function syncPreview(){
  if(tools.firstChild!==docTools)tools.replaceChildren(...(docTools?[docTools]:[]));
  if(item){$('preview-title').textContent=item.entry.name;$('preview-title').title=item.entry.path;paintPreviewZoom(item);}
  $('items').querySelectorAll('.card').forEach(n=>n.classList.toggle('viewing',n.dataset.card===state.active));
- for(const [id,doc] of state.open)doc.panel.hidden=id!==state.active;
+ for(const [id,{panel}] of state.open){const hidden=id!==state.active;if(hidden&&!panel.hidden)panel.officeInvalidateSelection?.();panel.hidden=hidden;}
  const dock=$('dock');dock.hidden=!state.open.size;$('dock-count').textContent=state.open.size;const tabs=$('tabs');tabs.replaceChildren();
  for(const [id,doc] of state.open){
   const tab=make('span','dock-tab'+(state.active===id?' current':'')); const open=make('button','tab-open');open.append(make('span','tab-kind',suffix[doc.entry.kind]||doc.entry.kind.toUpperCase()),document.createTextNode(doc.entry.name));open.type='button';open.setAttribute('aria-label','切換到 '+doc.entry.name);open.onclick=()=>{state.active=id;syncPreview();};
@@ -644,7 +658,7 @@ for(const [drawer,pdf] of [[officeOverflow,false],[pdfOverflow,true]]){
  drawer.addEventListener('toggle',()=>{if(drawer.open)rebuildReaderOverflow(drawer,pdf);});
  document.addEventListener('pointerdown',e=>{if(drawer.open&&!drawer.contains(e.target))drawer.open=false;});
 }
-function closeTab(id){const p=state.open.get(id)?.panel;p?.pdfCleanup?.();if(p?.dataset.blob)URL.revokeObjectURL(p.dataset.blob);p?.remove();state.open.delete(id);if(state.active===id)state.active=[...state.open.keys()].at(-1)||null;syncPreview();}
+function closeTab(id){const p=state.open.get(id)?.panel;p?.officeInvalidateSelection?.();p?.pdfCleanup?.();if(p?.dataset.blob)URL.revokeObjectURL(p.dataset.blob);p?.remove();state.open.delete(id);if(state.active===id)state.active=[...state.open.keys()].at(-1)||null;syncPreview();}
 function paintPreviewZoom(item){
  const value=item.zoom;item.panel.previewZoom=value;item.panel.previewFit=!!item.fit;
  item.panel.style.setProperty('--preview-zoom',String(value/100));

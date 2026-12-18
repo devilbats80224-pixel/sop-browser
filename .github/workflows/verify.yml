@@ -53,7 +53,7 @@ jobs:
           set -o pipefail
           node --check web/app.js
           node --check web/local-reader.js
-          (node --test tests/pdf-bridge-wait.test.mjs && npm run test:browser -- ${{ matrix.profile }} && node tests/chrome-folder.mjs && node tests/office-selection-browser.mjs) 2>&1 | tee browser.log
+          (node --test tests/pdf-bridge-wait.test.mjs && npm run test:browser -- ${{ matrix.profile }} && node tests/chrome-folder.mjs && node tests/office-selection-browser.mjs && node tests/office-sheet-lifetime-local.mjs && node tests/office-sheet-lifetime-local.mjs --pages) 2>&1 | tee browser.log
       - name: Report failure boundary
         if: failure()
         env:
