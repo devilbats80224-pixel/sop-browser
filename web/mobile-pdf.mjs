@@ -2,6 +2,71 @@ import {getDocument, GlobalWorkerOptions} from './pdf.min.mjs';
 
 GlobalWorkerOptions.workerSrc=new URL('./pdf.worker.min.mjs',import.meta.url).href;
 
+// Already-open, byte-bound native document only. No OCR, provider, storage,
+// network requests, source names, or use of a different File object.
+async function extractLocalPdfTerms({documentNow,file,keep,subtle=globalThis.crypto?.subtle}){
+ if(!(file instanceof Blob)||file.size<1||file.size>64*1024*1024||!subtle||!keep())return null;
+ const doc=documentNow(),pageCount=doc?.numPages;
+ if(!doc||!Number.isSafeInteger(pageCount)||pageCount<1||pageCount>8000)return null;
+ const current=()=>keep()&&documentNow()===doc&&doc.numPages===pageCount;
+ const alive=()=>{if(!current())throw Error('aborted');};
+ const pages=[];let budget=24000,visited=0,limited=pageCount>160;
+ try{
+  alive();const bytes=await file.arrayBuffer();alive();
+  const raw=await subtle.digest('SHA-256',bytes);alive();
+  const sourceDigest=[...new Uint8Array(raw)].map(n=>n.toString(16).padStart(2,'0')).join('');
+  for(let page=1;page<=Math.min(pageCount,160);page++){
+   alive();const p=await doc.getPage(page);alive();
+   if(p.pageNumber!==page||typeof p.streamTextContent!=='function')return null;
+   const reader=p.streamTextContent({includeMarkedContent:false,disableNormalization:false}).getReader();
+   const terms=[];let text='',complete=false,units=0;const perPage=()=>{
+    const normalized=text.normalize('NFKC').toLowerCase().trim();text='';
+    if(normalized.length<2)return true;
+    // Keep bounded native segments without treating arbitrary model output
+    // or very long fragments as a single verified term.
+    const chunks=normalized.match(/.{1,96}(?:\s|$)|.{1,96}/gu)??[];
+    for(const chunk of chunks){
+     const term=chunk.trim();if(term.length<2)continue;
+     if(term.length>96||terms.length>=80||budget<term.length)return false;
+     terms.push(term);budget-=term.length;
+    }
+    return true;
+   };
+   try{
+    while(true){
+     alive();const {done,value}=await reader.read();alive();
+     if(done){complete=perPage();break;}
+     let exhausted=false;
+     for(const item of value?.items??[]){
+      if(typeof item.str!=='string')continue;
+      if(item.str.length>6000||(units+=item.str.length)>6000){exhausted=true;break;}
+      text+=(text?' ':'')+item.str;
+      if(item.hasEOL&&!perPage()){exhausted=true;break;}
+     }
+     if(exhausted){limited=true;break;}
+    }
+   }finally{try{await reader.cancel();}catch{}reader.releaseLock();}
+   visited++;
+   if(!complete)limited=true;
+   if(terms.length)pages.push({page,terms});
+   if(budget<96){if(page<pageCount)limited=true;break;}
+  }
+  alive();
+  return {packet:{sourceDigest,pageCount,pages},visited,limited};
+ }catch{return null;}
+}
+
+function approvedLocalPdfNavigation(sourceFile, documentNow, ready, go){
+ const count=file=>sourceFile&&file===sourceFile&&ready()?documentNow()?.numPages??null:null;
+ return {
+  pdfApprovedSourceCount:count,
+  async pdfVisitApprovedPage(file,page,expectedCount){
+   const actualCount=count(file);
+   if(!Number.isSafeInteger(actualCount)||actualCount!==expectedCount||!Number.isSafeInteger(page)||page<1||page>actualCount)return false;
+   await go(page);return true;
+  },
+ };
+}
 export async function mountPdf(panel,{file,url,translate,minimize,tools}){
  const root=document.createElement('section');root.className='pdf-viewer';panel.append(root);
  const bar=document.createElement('div');bar.className='pdf-page-bar';(tools||root).prepend(bar);
@@ -149,6 +214,9 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
  let documentTask,doc,disposed=false,current=1,pendingFrame=null,jump=null,qualityTimer;
  panel.pdfCurrentPage=()=>!disposed&&doc?current:null;
  const slots=[],frames=new Map();
+ Object.assign(panel,approvedLocalPdfNavigation(file,()=>doc,()=>!disposed&&!!doc&&slots.length===doc.numPages,go));
+ panel.pdfLocalSearchTerms=(claimed,keep)=>file&&claimed===file
+   ?extractLocalPdfTerms({documentNow:()=>!disposed&&panel.pdfApprovedSourceCount?.(claimed)?doc:null,file,keep}):null;
  let region=null;
  function stopRegion(){region?.abort();}
  panel.pdfEnterRegion=({page,request,announce,changed,abort})=>{
@@ -239,7 +307,7 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
   frame.cancelled=true;frame.task?.cancel();frame.qualityTask?.cancel();frame.canvas?.remove();
  }
  panel.pdfCleanup=()=>{
-  stopRegion();observer.disconnect();delete panel.pdfEnterRegion;delete panel.pdfSetZoom;delete panel.pdfCurrentPage;disposed=true;clearTimeout(qualityTimer);reset();
+  stopRegion();observer.disconnect();delete panel.pdfEnterRegion;delete panel.pdfSetZoom;delete panel.pdfCurrentPage;delete panel.pdfApprovedSourceCount;delete panel.pdfLocalSearchTerms;delete panel.pdfVisitApprovedPage;disposed=true;clearTimeout(qualityTimer);reset();
   if(pendingFrame!==null)cancelAnimationFrame(pendingFrame);
   for(const {previewUrl} of pagesZh.values())URL.revokeObjectURL(previewUrl);pagesZh.clear();
   for(const frame of frames.values())discard(frame);frames.clear();

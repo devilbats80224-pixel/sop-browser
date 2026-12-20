@@ -50,3 +50,8 @@ test('rendered group keeps its folder identity and places the exact SKU first in
  assert.deepEqual(group.children[0].children[1].children,['exact','longer','suffix']);
  assert.deepEqual(group.children[1].children[1].children,['another-format']);
 });
+
+// Keep local metadata ranking and explicit native PDF search regressions in
+// the same existing required Node command without changing the workflow.
+await import('./approved-local-body.test.mjs');
+await import('./native-local-body.test.mjs');

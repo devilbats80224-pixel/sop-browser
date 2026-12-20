@@ -114,6 +114,7 @@ function rawFolderSet(docs,folders){
  return [...new Set([...folders,...docs.flatMap(x=>parentPaths(x.path))])].filter(Boolean).sort(byName);
 }
 function selectFolder(path){
+ approvedSearchEpoch++;
  state.selectedFolder=path;state.mode='all';
  if(path){state.expanded.add(path);for(const p of parentPaths(path))state.expanded.add(p);}
  categories();render();
@@ -199,9 +200,104 @@ function orderExactSku(rows, rawQuery) {
  for(const row of rows)(hit(row)?exact:other).push(row);
  return exact.concat(other);
 }
+
+// The reviewed local-pack importer is intentionally not wired yet. The
+// browser exposes no message handler, global setter, or automatic OCR here.
+// This is called only after an explicit approval/import action. No raw PDF
+// text/OCR is indexed by searching. activate handles trusted local byte and PDF
+// metadata; only approved search terms (not body text or source paths) remain.
+function approvedBodyIndex({current, inScope, subtle}) {
+ const approvals=new WeakMap(), pending=new WeakMap(), anchors=new WeakMap();
+ const fold=v=>String(v??"").normalize("NFKC").toLowerCase().trim();
+ const hex=bytes=>[...new Uint8Array(bytes)].map(n=>n.toString(16).padStart(2,"0")).join("");
+ const validPageCount=n=>Number.isSafeInteger(n)&&n>=1&&n<=8000;
+ async function activate(id, packet, keepEpoch=()=>true) {
+  const active=current(id);
+  const file=active?.file, pageCount=active?.pageCount;
+  if(!(file instanceof Blob)||file.size<1||file.size>64*1024*1024||!validPageCount(pageCount)||
+     packet?.pageCount!==pageCount||!/^[a-f0-9]{64}$/u.test(packet?.sourceDigest??"")||
+     !Array.isArray(packet?.pages)||packet.pages.length<1||packet.pages.length>160||!keepEpoch())return false;
+  const prepared=new Map();
+  let characters=0;
+  for(const row of packet.pages){
+   if(!Number.isSafeInteger(row?.page)||row.page<1||row.page>pageCount||prepared.has(row.page)||
+      !Array.isArray(row.terms)||row.terms.length<1||row.terms.length>80)return false;
+   const terms=new Set();
+   for(const word of row.terms){
+    if(typeof word!=="string"||word.length<2||word.length>96)return false;
+    const norm=fold(word);
+    if(norm.length<2||norm.length>96||(characters+=norm.length)>24000)return false;
+    terms.add(norm);
+   }
+   prepared.set(row.page,[...terms]);
+  }
+  const expected=packet.sourceDigest, generation={};
+  pending.set(file,generation);
+  let digest;
+  try{digest=hex(await subtle()?.digest("SHA-256",await file.arrayBuffer()));}catch{return false;}
+  const live=current(id);
+  if(digest!==expected||pending.get(file)!==generation||live?.file!==file||live?.pageCount!==pageCount||!keepEpoch())return false;
+  approvals.set(file,{id,pageCount,pages:[...prepared].sort(([a],[b])=>a-b)});
+  return true;
+ }
+ function hit(id, rawQuery){
+  const active=current(id),file=active?.file, record=approvals.get(file);
+  if(record?.id!==id||active?.pageCount!==record.pageCount||!inScope(id))return null;
+  const q=fold(rawQuery);
+  if(q.length<2||q.length>128)return null;
+  const tokens=q.split(/\s+/u);
+  if(tokens.length>12)return null;
+  const page=record.pages.find(([_n,terms])=>tokens.every(key=>terms.some(term=>term.includes(key))))?.[0];
+  if(!page)return null;
+  const anchor=Object.freeze({id,page});
+  anchors.set(anchor,{file,record});
+  return anchor;
+ }
+ function confirm(anchor){
+  const m=anchors.get(anchor), live=m&&inScope(anchor.id)&&current(anchor.id);
+  return live?.file===m?.file&&m?.record===approvals.get(m?.file)&&validPageCount(live?.pageCount)&&
+    anchor.page<=live.pageCount?anchor.page:null;
+ }
+ function revoke(file){pending.delete(file);approvals.delete(file);}
+ return {activate,hit,confirm,revoke,has:(file,id)=>approvals.get(file)?.id===id};
+}
+
+let approvedSearchEpoch=0, approvedHitAnchors=new WeakMap();
+const currentApprovedInput=id=>{
+ const file=state.picked?state.localFiles.get(id):null;
+ const pageCount=state.open.get(id)?.panel.pdfApprovedSourceCount?.(file);
+ return file&&Number.isSafeInteger(pageCount)?{file,pageCount}:null;
+};
+// A previously verified immutable File may be opened again in this session.
+// Once bytes are rebound to another File object, a fresh proof is required.
+const approvedFileProofs=new WeakMap();
+function approvedCurrent(id){
+ const file=state.picked?state.localFiles.get(id):null;
+ const live=currentApprovedInput(id);
+ if(live)return live;
+ const prior=file&&approvedFileProofs.get(file);
+ return prior?.id===id?{file,pageCount:prior.pageCount}:null;
+}
+function inApprovedSearchScope(id){
+ const row=state.byId.get(id);
+ return !!(row&&state.picked&&state.mode==='all'&&row.kind==='pdf'&&
+  (!state.kind||state.kind==='pdf')&&(!state.selectedFolder||row.path.startsWith(state.selectedFolder+'/')));
+}
+const approvedLocalTerms=approvedBodyIndex({current:approvedCurrent,inScope:inApprovedSearchScope,subtle:()=>globalThis.crypto?.subtle});
+const activateApprovedLocalTerms=async(row,packet,keep=()=>true)=>{
+ const live=currentApprovedInput(row.id),epoch=approvedSearchEpoch;
+ if(!live||!inApprovedSearchScope(row.id))return false;
+ const valid=await approvedLocalTerms.activate(row.id,packet,()=>keep()&&epoch===approvedSearchEpoch&&inApprovedSearchScope(row.id));
+ if(valid)approvedFileProofs.set(live.file,{id:row.id,pageCount:live.pageCount});
+ return valid;
+};
+const approvedLocalBodyAnchor=row=>approvedHitAnchors.get(row)??null;
+
 function visibleDocs(){
  const folder=state.selectedFolder;
- const tokens=normalized($('query').value).trim().split(/\s+/u).filter(Boolean).map(word=>[word,compact(word),splitChineseSearch(word)]);
+ const rawQuery=$('query').value;
+ approvedHitAnchors=new WeakMap();
+ const tokens=normalized(rawQuery).trim().split(/\s+/u).filter(Boolean).map(word=>[word,compact(word),splitChineseSearch(word)]);
  const subset=state.mode==='all'?null:read(state.mode);
  let docs=state.docs.filter(r=>(!folder||r.path.startsWith(folder+'/'))&&
   (!state.kind||(state.kind==='text'?SopLocal.isText(r.kind):r.kind===state.kind))&&
@@ -209,9 +305,13 @@ function visibleDocs(){
    const labels=labelsFor(r);
    const has=term=>labels.some(label=>label.includes(term));
    return has(word)||(joined&&has(joined))||(parts.length&&parts.every(has));
-  })));
+  })||(!subset&&state.picked&&r.kind==='pdf'&&(()=>{
+   const anchor=approvedLocalTerms.hit(r.id,rawQuery);
+   if(anchor)approvedHitAnchors.set(r,anchor);
+   return !!anchor;
+  })())));
  if(subset)docs=docs.sort((a,b)=>subset.indexOf(a.id)-subset.indexOf(b.id));
- return subset?docs:orderExactSku(docs,$('query').value);
+ return subset?docs:orderExactSku(docs,rawQuery);
 }
 function toggle(id){
  const rows=read('favorites');save('favorites',rows.includes(id)?rows.filter(x=>x!==id):[id,...rows]);render();
@@ -234,7 +334,12 @@ function fileCard(row,favs){
  const txt=make('span','card-text');txt.append(make('strong','',row.name),make('small','',row.path.split('/').slice(0,-1).join('  ›  ')||'根資料夾'));
  if(row.preview&&row.preview!=='ready')txt.append(make('small','preview-unavailable','僅列名 · 無法預覽'));
  b.append(make('span','badge '+row.kind,suffix[row.kind]||row.kind.toUpperCase()),txt,make('span','arrow','›'));
- b.onclick=()=>openDoc(row);
+ const approved=approvedLocalBodyAnchor(row),query=$('query').value;
+ if(approved){
+  txt.append(make('small','approved-body-hit','已核對內文 · 第 '+approved.page+' 頁'));
+  b.setAttribute('aria-label','預覽 '+row.name+' 第 '+approved.page+' 頁（已核對內文）');
+ }
+ b.onclick=()=>approved?openApprovedLocalBodyResult(row,approved,query):openDoc(row);
  const star=make('button','star',favs.has(row.id)?'★':'☆');star.type='button';star.setAttribute('aria-label',(favs.has(row.id)?'取消收藏 ':'收藏 ')+row.name);star.setAttribute('aria-pressed',favs.has(row.id));star.onclick=()=>toggle(row.id);
  card.append(b,star);return card;
 }
@@ -513,6 +618,7 @@ async function makePanel(entry,panel){
   try{
    const {mountPdf}=await import(new URL('./mobile-pdf.mjs',scriptBase));
    if(panel.isConnected)await mountPdf(panel,{file,url,tools:actions,minimize:minimizePreview,translate:canTranslate?new URL('../offline-manual-translator/sop-pdf.html',scriptBase):null});
+   if(file&&panel.isConnected&&panel.pdfApprovedSourceCount?.(file))mountLocalSearch(entry,file,panel,actions);
   }catch{if(panel.isConnected)notice(panel,'PDF 預覽元件無法載入。請重新整理後再試。');}
   return;
  }
@@ -605,10 +711,50 @@ function openDoc(entry){
  const id=entry.id;
  if(!state.open.has(id)){
   const panel=make('section','document-panel');panel.dataset.doc=id;panel.hidden=true;panel.previewTools=make('div','reader-tools-content');$('frames').append(panel);
-  state.open.set(id,{entry,panel,zoom:100});makePanel(entry,panel).catch(e=>notice(panel,e.message));
+  const item={entry,panel,zoom:100,localSourceFile:state.localFiles.get(id)};
+  state.open.set(id,item);item.ready=makePanel(entry,panel).catch(e=>notice(panel,e.message));
  }
  state.active=id;save('recent',[id,...read('recent').filter(x=>x!==id)].slice(0,50));syncPreview();
+ return state.open.get(id);
 }
+function mountLocalSearch(entry,file,panel,actions){
+ let revision=0,running=false,approved=approvedLocalTerms.has(file,entry.id);
+ const add=make('button','outline','加入本機內文搜尋'),remove=make('button','outline','取消／移除本機內文搜尋');
+ const status=make('span','local-search-status');status.setAttribute('role','status');
+ add.type=remove.type='button';remove.hidden=!approved;add.disabled=approved;actions.append(add,remove,status);
+ remove.onclick=()=>{
+  revision++;running=false;approved=false;approvedLocalTerms.revoke(file);approvedFileProofs.delete(file);
+  remove.hidden=true;add.disabled=false;status.textContent='已取消，搜尋不再包含這份內文。';render();
+ };
+ add.onclick=async()=>{
+  if(running||approved||!panel.isConnected||state.active!==entry.id||!inApprovedSearchScope(entry.id))return;
+  const token=++revision,epoch=approvedSearchEpoch;
+  const keep=()=>revision===token&&approvedSearchEpoch===epoch&&panel.isConnected&&state.active===entry.id&&
+   inApprovedSearchScope(entry.id)&&state.localFiles.get(entry.id)===file;
+  running=true;add.disabled=true;remove.hidden=false;
+  status.textContent='正在讀取這份 PDF 的原文。只在此瀏覽器使用，不會上傳。';
+  const result=await panel.pdfLocalSearchTerms(file,keep);
+  const valid=result?.packet.pages.length&&keep()&&await activateApprovedLocalTerms(entry,result.packet,keep);
+  if(revision!==token)return;
+  running=false;approved=!!valid;remove.hidden=!valid;add.disabled=!!valid;
+  if(!valid){status.textContent=!keep()?'已停止，未加入搜尋。':'沒有可加入的原生 PDF 文字；未執行 OCR。';return;}
+  status.textContent=result.limited?'已加入可讀原文（有頁數或內容上限）。':'已加入可讀原文；掃描圖像不在搜尋內。';
+  render();
+ };
+}
+const openApprovedLocalBodyResult=async(entry,anchor,query)=>{
+ const epoch=approvedSearchEpoch, captured=approvedCurrent(entry.id);
+ const valid=()=>approvedSearchEpoch===epoch&&$('query').value===query&&
+  inApprovedSearchScope(entry.id)&&approvedLocalTerms.confirm(anchor)===anchor.page&&
+  captured?.file===state.localFiles.get(entry.id);
+ if(anchor?.id!==entry.id||!captured||!valid())return false;
+ const existing=state.open.get(entry.id);
+ if(existing&&existing.localSourceFile!==captured.file)return false;
+ const item=openDoc(entry);
+ await item.ready;
+ if(!valid()||state.active!==entry.id||state.open.get(entry.id)!==item||!item.panel.isConnected)return false;
+ return await item.panel.pdfVisitApprovedPage?.(captured.file,anchor.page,captured.pageCount)??false;
+};
 function syncPreview(){
  const item=state.open.get(state.active);
  const preview=$('preview'),previous=preview.dataset.activeDocument;
@@ -753,10 +899,10 @@ for(const input of [$('folder-files'),$('single-files')]){
  };
 }
 $('refresh').onclick=()=>state.picked&&!state.root?$('pick-folder').click():load();
-$('query').oninput=render;
+$('query').oninput=()=>{approvedSearchEpoch++;render();};
 $('folder-select').onchange=()=>selectFolder($('folder-select').value);
-$('quick').onclick=e=>{const b=e.target.closest('button');if(!b)return;state.mode=b.dataset.mode;state.selectedFolder='';categories();render();};
-$('formats').onclick=e=>{const b=e.target.closest('button');if(!b)return;state.kind=b.dataset.kind;for(const tab of $('formats').children)tab.classList.toggle('selected',tab===b);render();};
+$('quick').onclick=e=>{const b=e.target.closest('button');if(!b)return;approvedSearchEpoch++;state.mode=b.dataset.mode;state.selectedFolder='';categories();render();};
+$('formats').onclick=e=>{const b=e.target.closest('button');if(!b)return;approvedSearchEpoch++;state.kind=b.dataset.kind;for(const tab of $('formats').children)tab.classList.toggle('selected',tab===b);render();};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.active){if(regionSession){closeRegion({restoreFocus:true});e.preventDefault();return;}const drawer=[officeOverflow,pdfOverflow].find(x=>x.open);if(drawer){drawer.open=false;drawer.querySelector('summary').focus({preventScroll:true});e.preventDefault();return;}$('minimize').click();}if(e.key==='/'&&!e.target.matches('input,textarea,select')){e.preventDefault();$('query').focus();}});
 load();
 setInterval(()=>{if(!document.hidden)load()},3000);

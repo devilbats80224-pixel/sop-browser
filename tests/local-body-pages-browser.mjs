@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {mkdtemp,readFile,rm,writeFile,mkdir} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import {chromium} from 'playwright';
+
+function pdf(second){
+ const page=n=>'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents '+n+' 0 R >>';
+ const text=s=>{const data='BT /F1 20 Tf 42 780 Td ('+s+') Tj ET\n';return '<< /Length '+data.length+' >>\nstream\n'+data+'endstream';};
+ const objs=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>',page(5),
+  '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',text('First page generic'),page(7),text(second)];
+ let bytes='%PDF-1.4\n';const offsets=[];
+ for(const [i,o] of objs.entries()){offsets.push(bytes.length);bytes+=(i+1)+' 0 obj\n'+o+'\nendobj\n';}
+ const xref=bytes.length;
+ bytes+='xref\n0 8\n0000000000 65535 f \n'+offsets.map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('');
+ return Buffer.from(bytes+'trailer\n<< /Size 8 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
+}
+const output=resolve(process.argv[2]??'pages-output');
+const root=await mkdtemp(join(tmpdir(),'sop-native-search-'));
+let server,browser,ctx,phase='stage';
+try{
+ const a=join(root,'A'),b=join(root,'B');await mkdir(a);await mkdir(b);
+ await writeFile(join(a,'manual.pdf'),pdf('Qsyntheticchamber part code'));
+ await writeFile(join(b,'manual.pdf'),pdf('Zdifferentreplace part code'));
+ const types={html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css'};
+ const allowed=new Set(['index.html','local-reader.js','app.js','style.css','mobile-pdf.mjs','pdf.min.mjs','pdf.worker.min.mjs']);
+ server=createServer(async(req,res)=>{
+  const path=new URL(req.url,'http://127.0.0.1').pathname.replace(/^\/sop-browser\//u,'')||'index.html';
+  if(req.method!=='GET'||!allowed.has(path)){res.writeHead(404).end();return;}
+  res.writeHead(200,{'content-type':types[path.split('.').at(-1)],'Cache-Control':'no-store'}).end(await readFile(join(output,path)));
+ });
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const origin='http://127.0.0.1:'+server.address().port;
+ browser=await chromium.launch(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{});ctx=await browser.newContext();
+ await ctx.addInitScript(()=>Object.defineProperty(window,"showDirectoryPicker",{value:undefined,configurable:true}));
+
+ const ext=[],unknown=[],errors=[];
+ await ctx.route(/^https?:/u,r=>{
+  const u=new URL(r.request().url());
+  if(u.origin!==origin){ext.push(u.protocol);return r.abort();}
+  if(r.request().method()!=='GET'||!allowed.has(u.pathname.replace(/^\/sop-browser\//u,'')||'index.html'))unknown.push(u.pathname);
+  return r.continue();
+ });
+ const page=await ctx.newPage();page.setDefaultTimeout(5200);page.on('pageerror',()=>errors.push(1));
+ const pick=async folder=>{
+  const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.locator('#pick-folder').click()]);
+  await chooser.setFiles(folder);await page.getByText(/已讀取 1 份本機文件/u).waitFor();
+ };
+ const search=page.locator('#query'),select=()=>page.locator('.card button').first(),toggle=()=>page.locator('#minimize').click();
+ const add=page.getByRole('button',{name:'加入本機內文搜尋',exact:true});
+ const remove=page.getByRole('button',{name:'取消／移除本機內文搜尋',exact:true});
+ phase='native selection';await page.goto(origin+'/sop-browser/');await pick(a);
+ await search.fill('Qsyntheticchamber');await page.getByText('找不到符合的手冊').waitFor();await search.clear();
+ await select().click();
+ phase='pending explicit cancel and late digest refusal';
+ await add.waitFor();
+ await page.evaluate(()=>{
+  const original=crypto.subtle.digest.bind(crypto.subtle);
+  crypto.subtle.digest=(...args)=>new Promise(resolve=>{window.releaseFixtureDigest=()=>{
+   crypto.subtle.digest=original;resolve(original(...args));
+  };});
+ });
+ await add.click();await page.waitForFunction(()=>typeof window.releaseFixtureDigest==='function');
+ await remove.click();await page.evaluate(()=>window.releaseFixtureDigest());
+ await toggle();await search.fill('Qsyntheticchamber');await page.getByText('找不到符合的手冊').waitFor();
+ await search.clear();await select().click();
+ phase='normal button extracts only the open PDF';await add.click();
+ await page.getByText(/已加入可讀原文/u).waitFor();
+ await toggle();await search.fill('Qsyntheticchamber');
+ phase='result opens physical second page';
+ const result=page.getByRole('button',{name:/manual 第 2 頁（已核對內文）/u});await result.click();
+ await page.locator('.pdf-viewer[data-rendered-page="2"]').waitFor();
+ phase='revoked result cannot reappear';await remove.click();
+ await page.getByText(/搜尋不再包含這份內文/u).waitFor();await toggle();
+ await page.getByText('找不到符合的手冊').waitFor();
+ phase='same-name replacement does not inherit the digest';await search.clear();await select().click();await add.click();
+ await page.getByText(/已加入可讀原文/u).waitFor();await toggle();await pick(b);await search.fill('Qsyntheticchamber');
+ await page.getByText('找不到符合的手冊').waitFor();await search.clear();await select().click();await add.click();
+ await page.getByText(/已加入可讀原文/u).waitFor();await toggle();await search.fill('Zdifferentreplace');await result.waitFor();
+ assert.deepEqual(ext,[]);assert.deepEqual(unknown,[]);assert.deepEqual(errors,[]);
+ console.log('PASS exact Pages picker opt-in, no pre-search, actual page 2, revoke, same-name byte replacement, no file/API/network traffic');
+}catch(e){console.error('SOP local native search first failing phase:',phase);throw e;}
+finally{await ctx?.close();await browser?.close();if(server)await new Promise(r=>server.close(r));await rm(root,{recursive:true,force:true});}
