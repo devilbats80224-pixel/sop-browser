@@ -177,10 +177,13 @@ body[data-reading=true].with-workspace .shell.has-preview .preview{inset:0;borde
 /* The native PDF reader keeps one row. Mobile secondary actions use a drawer,
    rather than consuming PDF height or letting controls extend off-screen. */
 .reader-overflow{display:none}
+.pdf-viewer:has(.local-search-status){position:relative}
+.local-search-status{position:absolute;inset-inline:12px;bottom:12px;width:max-content;max-width:calc(100% - 24px);z-index:1;padding:6px 8px;background:#303134;color:#f1f3f4;border-radius:6px;font-size:13px;pointer-events:none;overflow-wrap:anywhere}
+.local-search-status:empty{display:none}
 .preview[data-document-kind=pdf] .preview-head{position:relative;z-index:1;flex-wrap:nowrap}
 @media(max-width:720px){
  .preview[data-document-kind=pdf] .preview-head{gap:4px;padding:4px;justify-content:space-between}
- .preview[data-document-kind=pdf] :is(.reader-title,.reader-tools-content .source,.reader-page-translation,.reader-region-action,#zoom-fit,#reader-workspace-translate,#close){display:none}
+ .preview[data-document-kind=pdf] :is(.reader-title,.reader-tools-content .source,.reader-page-translation,.reader-region-action,.reader-local-search-action,#zoom-fit,#reader-workspace-translate,#close){display:none}
  .preview[data-document-kind=pdf] .preview-head :is(.reader-doc-tools,.preview-zoom,#minimize,.reader-overflow){order:0;flex:none}
  .preview[data-document-kind=pdf] .preview-head :is(.reader-tools-content,.pdf-page-bar,.preview-zoom){gap:3px;flex-wrap:nowrap}
  .preview[data-document-kind=pdf] .preview-head :is(button,input,.reader-overflow>summary){min-height:34px;padding:2px 4px}

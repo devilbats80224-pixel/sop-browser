@@ -2,6 +2,94 @@ import {getDocument, GlobalWorkerOptions} from './pdf.min.mjs';
 
 GlobalWorkerOptions.workerSrc=new URL('./pdf.worker.min.mjs',import.meta.url).href;
 
+// Already-open, byte-bound native document only. No OCR, provider, storage,
+// network requests, source names, or use of a different File object.
+async function extractLocalPdfTerms({file,expectedPages,keep,signal,load,subtle=globalThis.crypto?.subtle,deadline=8000}){
+ if(!(file instanceof Blob)||file.size<1||file.size>64*1024*1024||!subtle||
+   !Number.isSafeInteger(expectedPages)||expectedPages<1||expectedPages>8000||!keep())return null;
+ let task,reader,stopped=false,destroyed=false,cancelled=false,timer,pulse,expire;
+ const ended=new Promise(resolve=>{expire=resolve;});
+ const stop=()=>{stopped=true;expire(null);cleanup();};
+ const timedOut=()=>{stopped=true;expire({timeout:true});cleanup();};
+ function cleanup(){
+  if(reader&&!cancelled){cancelled=true;try{Promise.resolve(reader.cancel()).catch(()=>{});}catch{}}
+  if(task&&!destroyed){destroyed=true;try{Promise.resolve(task.destroy()).catch(()=>{});}catch{}}
+ }
+ const alive=()=>{if(stopped||signal?.aborted||!keep())throw Error('aborted');};
+ const run=async()=>{
+  let bytes=await file.arrayBuffer();alive();
+  const raw=await subtle.digest('SHA-256',bytes);alive();
+  const sourceDigest=[...new Uint8Array(raw)].map(n=>n.toString(16).padStart(2,'0')).join('');
+  task=load(new Uint8Array(bytes));bytes=null;
+  const doc=await task.promise;alive();
+  const pageCount=doc?.numPages;
+  if(pageCount!==expectedPages)return null;
+  const pages=[];let budget=24000,visited=0,limited=pageCount>160;
+  for(let page=1;page<=Math.min(pageCount,160);page++){
+   alive();const p=await doc.getPage(page);alive();
+   if(p.pageNumber!==page||typeof p.streamTextContent!=='function')return null;
+   reader=p.streamTextContent({includeMarkedContent:false,disableNormalization:false}).getReader();cancelled=false;
+   const terms=[];let text='',complete=false,units=0;const perPage=()=>{
+    const normalized=text.normalize('NFKC').toLowerCase().trim();text='';
+    if(normalized.length<2)return true;
+    // Keep bounded native segments without treating arbitrary model output
+    // or very long fragments as a single verified term.
+    const chunks=normalized.match(/.{1,96}(?:\s|$)|.{1,96}/gu)??[];
+    for(const chunk of chunks){
+     const term=chunk.trim();if(term.length<2)continue;
+     if(term.length>96||terms.length>=80||budget<term.length)return false;
+     terms.push(term);budget-=term.length;
+    }
+    return true;
+   };
+   try{
+    while(true){
+     alive();const {done,value}=await reader.read();alive();
+     if(done){complete=perPage();break;}
+     let exhausted=false;
+     for(const item of value?.items??[]){
+      if(typeof item.str!=='string')continue;
+      if(item.str.length>6000||(units+=item.str.length)>6000){exhausted=true;break;}
+      text+=(text?' ':'')+item.str;
+      if(item.hasEOL&&!perPage()){exhausted=true;break;}
+     }
+     if(exhausted){limited=true;break;}
+    }
+   }finally{
+    if(!cancelled){cancelled=true;try{Promise.resolve(reader.cancel()).catch(()=>{});}catch{}}
+    try{reader.releaseLock();}catch{}
+    reader=null;
+   }
+   visited++;
+   if(!complete)limited=true;
+   if(terms.length)pages.push({page,terms});
+   if(budget<96){if(page<pageCount)limited=true;break;}
+  }
+  alive();
+  return {packet:{sourceDigest,pageCount,pages},visited,limited};
+ };
+ if(signal?.aborted)return null;
+ signal?.addEventListener('abort',stop,{once:true});
+ // Scope changes are monitored even if the PDF worker stalls on getPage/read.
+ timer=setTimeout(timedOut,deadline);pulse=setInterval(()=>{if(!keep())stop();},75);
+ try{return await Promise.race([run().catch(()=>null),ended]);}
+ finally{
+  stopped=true;cleanup();clearTimeout(timer);clearInterval(pulse);
+  signal?.removeEventListener('abort',stop);
+ }
+}
+
+function approvedLocalPdfNavigation(sourceFile, documentNow, ready, go){
+ const count=file=>sourceFile&&file===sourceFile&&ready()?documentNow()?.numPages??null:null;
+ return {
+  pdfApprovedSourceCount:count,
+  async pdfVisitApprovedPage(file,page,expectedCount){
+   const actualCount=count(file);
+   if(!Number.isSafeInteger(actualCount)||actualCount!==expectedCount||!Number.isSafeInteger(page)||page<1||page>actualCount)return false;
+   await go(page);return true;
+  },
+ };
+}
 export async function mountPdf(panel,{file,url,translate,minimize,tools}){
  const root=document.createElement('section');root.className='pdf-viewer';panel.append(root);
  const bar=document.createElement('div');bar.className='pdf-page-bar';(tools||root).prepend(bar);
@@ -149,6 +237,18 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
  let documentTask,doc,disposed=false,current=1,pendingFrame=null,jump=null,qualityTimer;
  panel.pdfCurrentPage=()=>!disposed&&doc?current:null;
  const slots=[],frames=new Map();
+ Object.assign(panel,approvedLocalPdfNavigation(file,()=>doc,()=>!disposed&&!!doc&&slots.length===doc.numPages,go));
+ const nativeProofs=new WeakSet();
+ panel.pdfLocalSearchTerms=async(claimed,keep,signal)=>{
+  const expectedPages=panel.pdfApprovedSourceCount?.(claimed);
+  if(!file||claimed!==file||!expectedPages)return null;
+  const result=await extractLocalPdfTerms({file,expectedPages,keep:()=>!disposed&&keep()&&
+   panel.pdfApprovedSourceCount?.(claimed)===expectedPages,signal,
+   load:data=>getDocument({data,isEvalSupported:false,useWasm:false})});
+  if(result?.packet&&keep()&&!signal?.aborted)nativeProofs.add(result.packet);
+  return result;
+ };
+ panel.pdfVerifyNativeSearchPacket=(claimed,packet)=>claimed===file&&nativeProofs.has(packet);
  let region=null;
  function stopRegion(){region?.abort();}
  panel.pdfEnterRegion=({page,request,announce,changed,abort})=>{
@@ -239,7 +339,7 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
   frame.cancelled=true;frame.task?.cancel();frame.qualityTask?.cancel();frame.canvas?.remove();
  }
  panel.pdfCleanup=()=>{
-  stopRegion();observer.disconnect();delete panel.pdfEnterRegion;delete panel.pdfSetZoom;delete panel.pdfCurrentPage;disposed=true;clearTimeout(qualityTimer);reset();
+  stopRegion();observer.disconnect();delete panel.pdfEnterRegion;delete panel.pdfSetZoom;delete panel.pdfCurrentPage;delete panel.pdfApprovedSourceCount;delete panel.pdfLocalSearchTerms;delete panel.pdfVerifyNativeSearchPacket;delete panel.pdfVisitApprovedPage;disposed=true;clearTimeout(qualityTimer);reset();
   if(pendingFrame!==null)cancelAnimationFrame(pendingFrame);
   for(const {previewUrl} of pagesZh.values())URL.revokeObjectURL(previewUrl);pagesZh.clear();
   for(const frame of frames.values())discard(frame);frames.clear();

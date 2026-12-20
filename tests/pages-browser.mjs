@@ -641,3 +641,10 @@ if(process.env.GITHUB_ACTIONS==='true'&&!mobile){
  const pixel=spawnSync(process.execPath,[process.argv[1],output,'--android-profile'],{stdio:'inherit'});
  assert.equal(pixel.status,0,'Packaged Pages Pixel-profile phase failed');
 }
+
+// The native-body scenario uses a separate browser and synthetic PDF, after
+// this main browser is closed. Reuse the existing protected packaged check.
+if(process.env.GITHUB_ACTIONS==='true'&&!mobile){
+ const native=spawnSync(process.execPath,[resolve('tests/local-body-pages-browser.mjs'),output,'--android-profile'],{stdio:'inherit',timeout:55000});
+ assert.equal(native.status,0,'Packaged local native body search phase failed');
+}
