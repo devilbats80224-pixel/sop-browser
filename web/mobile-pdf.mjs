@@ -4,21 +4,31 @@ GlobalWorkerOptions.workerSrc=new URL('./pdf.worker.min.mjs',import.meta.url).hr
 
 // Already-open, byte-bound native document only. No OCR, provider, storage,
 // network requests, source names, or use of a different File object.
-async function extractLocalPdfTerms({documentNow,file,keep,subtle=globalThis.crypto?.subtle}){
- if(!(file instanceof Blob)||file.size<1||file.size>64*1024*1024||!subtle||!keep())return null;
- const doc=documentNow(),pageCount=doc?.numPages;
- if(!doc||!Number.isSafeInteger(pageCount)||pageCount<1||pageCount>8000)return null;
- const current=()=>keep()&&documentNow()===doc&&doc.numPages===pageCount;
- const alive=()=>{if(!current())throw Error('aborted');};
- const pages=[];let budget=24000,visited=0,limited=pageCount>160;
- try{
-  alive();const bytes=await file.arrayBuffer();alive();
+async function extractLocalPdfTerms({file,expectedPages,keep,signal,load,subtle=globalThis.crypto?.subtle,deadline=8000}){
+ if(!(file instanceof Blob)||file.size<1||file.size>64*1024*1024||!subtle||
+   !Number.isSafeInteger(expectedPages)||expectedPages<1||expectedPages>8000||!keep())return null;
+ let task,reader,stopped=false,destroyed=false,cancelled=false,timer,pulse,expire;
+ const ended=new Promise(resolve=>{expire=resolve;});
+ const stop=()=>{stopped=true;expire(null);cleanup();};
+ const timedOut=()=>{stopped=true;expire({timeout:true});cleanup();};
+ function cleanup(){
+  if(reader&&!cancelled){cancelled=true;try{Promise.resolve(reader.cancel()).catch(()=>{});}catch{}}
+  if(task&&!destroyed){destroyed=true;try{Promise.resolve(task.destroy()).catch(()=>{});}catch{}}
+ }
+ const alive=()=>{if(stopped||signal?.aborted||!keep())throw Error('aborted');};
+ const run=async()=>{
+  let bytes=await file.arrayBuffer();alive();
   const raw=await subtle.digest('SHA-256',bytes);alive();
   const sourceDigest=[...new Uint8Array(raw)].map(n=>n.toString(16).padStart(2,'0')).join('');
+  task=load(new Uint8Array(bytes));bytes=null;
+  const doc=await task.promise;alive();
+  const pageCount=doc?.numPages;
+  if(pageCount!==expectedPages)return null;
+  const pages=[];let budget=24000,visited=0,limited=pageCount>160;
   for(let page=1;page<=Math.min(pageCount,160);page++){
    alive();const p=await doc.getPage(page);alive();
    if(p.pageNumber!==page||typeof p.streamTextContent!=='function')return null;
-   const reader=p.streamTextContent({includeMarkedContent:false,disableNormalization:false}).getReader();
+   reader=p.streamTextContent({includeMarkedContent:false,disableNormalization:false}).getReader();cancelled=false;
    const terms=[];let text='',complete=false,units=0;const perPage=()=>{
     const normalized=text.normalize('NFKC').toLowerCase().trim();text='';
     if(normalized.length<2)return true;
@@ -45,7 +55,11 @@ async function extractLocalPdfTerms({documentNow,file,keep,subtle=globalThis.cry
      }
      if(exhausted){limited=true;break;}
     }
-   }finally{try{await reader.cancel();}catch{}reader.releaseLock();}
+   }finally{
+    if(!cancelled){cancelled=true;try{Promise.resolve(reader.cancel()).catch(()=>{});}catch{}}
+    try{reader.releaseLock();}catch{}
+    reader=null;
+   }
    visited++;
    if(!complete)limited=true;
    if(terms.length)pages.push({page,terms});
@@ -53,7 +67,16 @@ async function extractLocalPdfTerms({documentNow,file,keep,subtle=globalThis.cry
   }
   alive();
   return {packet:{sourceDigest,pageCount,pages},visited,limited};
- }catch{return null;}
+ };
+ if(signal?.aborted)return null;
+ signal?.addEventListener('abort',stop,{once:true});
+ // Scope changes are monitored even if the PDF worker stalls on getPage/read.
+ timer=setTimeout(timedOut,deadline);pulse=setInterval(()=>{if(!keep())stop();},75);
+ try{return await Promise.race([run().catch(()=>null),ended]);}
+ finally{
+  stopped=true;cleanup();clearTimeout(timer);clearInterval(pulse);
+  signal?.removeEventListener('abort',stop);
+ }
 }
 
 function approvedLocalPdfNavigation(sourceFile, documentNow, ready, go){
@@ -215,8 +238,17 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
  panel.pdfCurrentPage=()=>!disposed&&doc?current:null;
  const slots=[],frames=new Map();
  Object.assign(panel,approvedLocalPdfNavigation(file,()=>doc,()=>!disposed&&!!doc&&slots.length===doc.numPages,go));
- panel.pdfLocalSearchTerms=(claimed,keep)=>file&&claimed===file
-   ?extractLocalPdfTerms({documentNow:()=>!disposed&&panel.pdfApprovedSourceCount?.(claimed)?doc:null,file,keep}):null;
+ const nativeProofs=new WeakSet();
+ panel.pdfLocalSearchTerms=async(claimed,keep,signal)=>{
+  const expectedPages=panel.pdfApprovedSourceCount?.(claimed);
+  if(!file||claimed!==file||!expectedPages)return null;
+  const result=await extractLocalPdfTerms({file,expectedPages,keep:()=>!disposed&&keep()&&
+   panel.pdfApprovedSourceCount?.(claimed)===expectedPages,signal,
+   load:data=>getDocument({data,isEvalSupported:false,useWasm:false})});
+  if(result?.packet&&keep()&&!signal?.aborted)nativeProofs.add(result.packet);
+  return result;
+ };
+ panel.pdfVerifyNativeSearchPacket=(claimed,packet)=>claimed===file&&nativeProofs.has(packet);
  let region=null;
  function stopRegion(){region?.abort();}
  panel.pdfEnterRegion=({page,request,announce,changed,abort})=>{
@@ -307,7 +339,7 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
   frame.cancelled=true;frame.task?.cancel();frame.qualityTask?.cancel();frame.canvas?.remove();
  }
  panel.pdfCleanup=()=>{
-  stopRegion();observer.disconnect();delete panel.pdfEnterRegion;delete panel.pdfSetZoom;delete panel.pdfCurrentPage;delete panel.pdfApprovedSourceCount;delete panel.pdfLocalSearchTerms;delete panel.pdfVisitApprovedPage;disposed=true;clearTimeout(qualityTimer);reset();
+  stopRegion();observer.disconnect();delete panel.pdfEnterRegion;delete panel.pdfSetZoom;delete panel.pdfCurrentPage;delete panel.pdfApprovedSourceCount;delete panel.pdfLocalSearchTerms;delete panel.pdfVerifyNativeSearchPacket;delete panel.pdfVisitApprovedPage;disposed=true;clearTimeout(qualityTimer);reset();
   if(pendingFrame!==null)cancelAnimationFrame(pendingFrame);
   for(const {previewUrl} of pagesZh.values())URL.revokeObjectURL(previewUrl);pagesZh.clear();
   for(const frame of frames.values())discard(frame);frames.clear();

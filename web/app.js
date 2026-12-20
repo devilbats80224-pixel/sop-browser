@@ -211,7 +211,7 @@ function approvedBodyIndex({current, inScope, subtle}) {
  const fold=v=>String(v??"").normalize("NFKC").toLowerCase().trim();
  const hex=bytes=>[...new Uint8Array(bytes)].map(n=>n.toString(16).padStart(2,"0")).join("");
  const validPageCount=n=>Number.isSafeInteger(n)&&n>=1&&n<=8000;
- async function activate(id, packet, keepEpoch=()=>true) {
+ async function activate(id, packet, keepEpoch=()=>true, trustedNativeProof) {
   const active=current(id);
   const file=active?.file, pageCount=active?.pageCount;
   if(!(file instanceof Blob)||file.size<1||file.size>64*1024*1024||!validPageCount(pageCount)||
@@ -234,7 +234,7 @@ function approvedBodyIndex({current, inScope, subtle}) {
   const expected=packet.sourceDigest, generation={};
   pending.set(file,generation);
   let digest;
-  try{digest=hex(await subtle()?.digest("SHA-256",await file.arrayBuffer()));}catch{return false;}
+  try{digest=trustedNativeProof?.(file,packet)===true?expected:hex(await subtle()?.digest("SHA-256",await file.arrayBuffer()));}catch{return false;}
   const live=current(id);
   if(digest!==expected||pending.get(file)!==generation||live?.file!==file||live?.pageCount!==pageCount||!keepEpoch())return false;
   approvals.set(file,{id,pageCount,pages:[...prepared].sort(([a],[b])=>a-b)});
@@ -284,10 +284,10 @@ function inApprovedSearchScope(id){
   (!state.kind||state.kind==='pdf')&&(!state.selectedFolder||row.path.startsWith(state.selectedFolder+'/')));
 }
 const approvedLocalTerms=approvedBodyIndex({current:approvedCurrent,inScope:inApprovedSearchScope,subtle:()=>globalThis.crypto?.subtle});
-const activateApprovedLocalTerms=async(row,packet,keep=()=>true)=>{
+const activateApprovedLocalTerms=async(row,packet,keep=()=>true,trustedNativeProof)=>{
  const live=currentApprovedInput(row.id),epoch=approvedSearchEpoch;
  if(!live||!inApprovedSearchScope(row.id))return false;
- const valid=await approvedLocalTerms.activate(row.id,packet,()=>keep()&&epoch===approvedSearchEpoch&&inApprovedSearchScope(row.id));
+ const valid=await approvedLocalTerms.activate(row.id,packet,()=>keep()&&epoch===approvedSearchEpoch&&inApprovedSearchScope(row.id),trustedNativeProof);
  if(valid)approvedFileProofs.set(live.file,{id:row.id,pageCount:live.pageCount});
  return valid;
 };
@@ -718,12 +718,12 @@ function openDoc(entry){
  return state.open.get(id);
 }
 function mountLocalSearch(entry,file,panel,actions){
- let revision=0,running=false,approved=approvedLocalTerms.has(file,entry.id);
+ let revision=0,running=false,approved=approvedLocalTerms.has(file,entry.id),controller;
  const add=make('button','outline','加入本機內文搜尋'),remove=make('button','outline','取消／移除本機內文搜尋');
  const status=make('span','local-search-status');status.setAttribute('role','status');
  add.type=remove.type='button';remove.hidden=!approved;add.disabled=approved;actions.append(add,remove,status);
  remove.onclick=()=>{
-  revision++;running=false;approved=false;approvedLocalTerms.revoke(file);approvedFileProofs.delete(file);
+  revision++;controller?.abort();running=false;approved=false;approvedLocalTerms.revoke(file);approvedFileProofs.delete(file);
   remove.hidden=true;add.disabled=false;status.textContent='已取消，搜尋不再包含這份內文。';render();
  };
  add.onclick=async()=>{
@@ -731,13 +731,14 @@ function mountLocalSearch(entry,file,panel,actions){
   const token=++revision,epoch=approvedSearchEpoch;
   const keep=()=>revision===token&&approvedSearchEpoch===epoch&&panel.isConnected&&state.active===entry.id&&
    inApprovedSearchScope(entry.id)&&state.localFiles.get(entry.id)===file;
-  running=true;add.disabled=true;remove.hidden=false;
+  running=true;controller=new AbortController();add.disabled=true;remove.hidden=false;
   status.textContent='正在讀取這份 PDF 的原文。只在此瀏覽器使用，不會上傳。';
-  const result=await panel.pdfLocalSearchTerms(file,keep);
-  const valid=result?.packet.pages.length&&keep()&&await activateApprovedLocalTerms(entry,result.packet,keep);
+  const result=await panel.pdfLocalSearchTerms(file,keep,controller.signal);
+  const valid=result?.packet?.pages.length&&keep()&&await activateApprovedLocalTerms(entry,result.packet,keep,
+   (f,packet)=>panel.pdfVerifyNativeSearchPacket?.(f,packet)===true);
   if(revision!==token)return;
   running=false;approved=!!valid;remove.hidden=!valid;add.disabled=!!valid;
-  if(!valid){status.textContent=!keep()?'已停止，未加入搜尋。':'沒有可加入的原生 PDF 文字；未執行 OCR。';return;}
+  if(!valid){status.textContent=!keep()?'已停止，未加入搜尋。':result?.timeout?'本機內文讀取逾時，未加入搜尋。':'沒有可加入的原生 PDF 文字；未執行 OCR。';return;}
   status.textContent=result.limited?'已加入可讀原文（有頁數或內容上限）。':'已加入可讀原文；掃描圖像不在搜尋內。';
   render();
  };

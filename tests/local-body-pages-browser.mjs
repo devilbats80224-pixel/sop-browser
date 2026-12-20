@@ -5,9 +5,9 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {chromium} from 'playwright';
 
-function pdf(second){
+function pdf(second,raster=false){
  const page=n=>'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents '+n+' 0 R >>';
- const text=s=>{const data='BT /F1 20 Tf 42 780 Td ('+s+') Tj ET\n';return '<< /Length '+data.length+' >>\nstream\n'+data+'endstream';};
+ const text=s=>{const data=raster?'q 80 0 0 80 45 700 cm BI /W 1 /H 1 /CS /RGB /BPC 8 /F /AHx ID ff0000> EI Q\n':'BT /F1 20 Tf 42 780 Td ('+s+') Tj ET\n';return '<< /Length '+data.length+' >>\nstream\n'+data+'endstream';};
  const objs=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>',page(5),
   '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',text('First page generic'),page(7),text(second)];
  let bytes='%PDF-1.4\n';const offsets=[];
@@ -20,9 +20,12 @@ const output=resolve(process.argv[2]??'pages-output');
 const root=await mkdtemp(join(tmpdir(),'sop-native-search-'));
 let server,browser,ctx,phase='stage';
 try{
- const a=join(root,'A'),b=join(root,'B');await mkdir(a);await mkdir(b);
+ const a=join(root,'A'),b=join(root,'B'),raster=join(root,'Raster'),bad=join(root,'Malformed');
+ for(const f of [a,b,raster,bad])await mkdir(f);
  await writeFile(join(a,'manual.pdf'),pdf('Qsyntheticchamber part code'));
  await writeFile(join(b,'manual.pdf'),pdf('Zdifferentreplace part code'));
+ await writeFile(join(raster,'manual.pdf'),pdf('',true));
+ await writeFile(join(bad,'manual.pdf'),Buffer.from('%PDF-1.4\nnot a usable document'));
  const types={html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css'};
  const allowed=new Set(['index.html','local-reader.js','app.js','style.css','mobile-pdf.mjs','pdf.min.mjs','pdf.worker.min.mjs']);
  server=createServer(async(req,res)=>{
@@ -65,8 +68,14 @@ try{
  await remove.click();await page.evaluate(()=>window.releaseFixtureDigest());
  await toggle();await search.fill('Qsyntheticchamber');await page.getByText('找不到符合的手冊').waitFor();
  await search.clear();await select().click();
- phase='normal button extracts only the open PDF';await add.click();
+ phase='normal button extracts only the open PDF';
+ await page.evaluate(()=>{
+  window.fixtureDigests=0;const original=crypto.subtle.digest.bind(crypto.subtle);
+  crypto.subtle.digest=(...args)=>{window.fixtureDigests++;return original(...args);};
+ });
+ await add.click();
  await page.getByText(/已加入可讀原文/u).waitFor();
+ assert.equal(await page.evaluate(()=>window.fixtureDigests),1);
  await toggle();await search.fill('Qsyntheticchamber');
  phase='result opens physical second page';
  const result=page.getByRole('button',{name:/manual 第 2 頁（已核對內文）/u});await result.click();
@@ -78,7 +87,16 @@ try{
  await page.getByText(/已加入可讀原文/u).waitFor();await toggle();await pick(b);await search.fill('Qsyntheticchamber');
  await page.getByText('找不到符合的手冊').waitFor();await search.clear();await select().click();await add.click();
  await page.getByText(/已加入可讀原文/u).waitFor();await toggle();await search.fill('Zdifferentreplace');await result.waitFor();
+ phase='raster-only PDF remains viewable but no guessed searchable text';
+ await search.clear();await pick(raster);await select().click();await add.click();
+ await page.getByText('沒有可加入的原生 PDF 文字；未執行 OCR。',{exact:true}).waitFor();
+ await page.locator('.pdf-viewer[data-rendered-page="1"]').waitFor();await toggle();
+ phase='malformed PDF cannot register any native search input';
+ await pick(bad);await select().click();
+ await page.getByText(/無法在網頁內顯示這份 PDF/u).waitFor();
+ assert.equal(await add.count(),0);await toggle();await search.fill('Zdifferentreplace');
+ await page.getByText('找不到符合的手冊').waitFor();
  assert.deepEqual(ext,[]);assert.deepEqual(unknown,[]);assert.deepEqual(errors,[]);
- console.log('PASS exact Pages picker opt-in, no pre-search, actual page 2, revoke, same-name byte replacement, no file/API/network traffic');
+ console.log('PASS exact Pages picker opt-in, no pre-search, actual page 2, revoke, same-name byte replacement, raster/malformed refused, exactly one digest, no file/API/network traffic');
 }catch(e){console.error('SOP local native search first failing phase:',phase);throw e;}
 finally{await ctx?.close();await browser?.close();if(server)await new Promise(r=>server.close(r));await rm(root,{recursive:true,force:true});}
