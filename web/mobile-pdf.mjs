@@ -251,16 +251,17 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
  panel.pdfVerifyNativeSearchPacket=(claimed,packet)=>claimed===file&&nativeProofs.has(packet);
  let region=null;
  function stopRegion(){region?.abort();}
- panel.pdfEnterRegion=({page,request,announce,changed,abort})=>{
-  const paper=slots[page-1];
+ panel.pdfEnterRegion=({page,selectPage,request,announce,changed,abort})=>{
+  let paper=slots[page-1];
   if(region||page!==current||!paper||!frames.get(page)?.ready)return null;
   reset();activeZh=false;focusViewOnly=false;updateSide();
   stage.dataset.regionPicking='true';
   const token={abort};region=token;
   let drag=null,busy=false,tile=null;
   const sameGeometry=d=>{
-   if(region!==token||current!==page||!paper.isConnected||stage.scrollTop!==d.top||stage.scrollLeft!==d.left)return false;
-   const r=paper.getBoundingClientRect();
+   if(region!==token||current!==d.current||!d.paper.isConnected||!d.frame.ready||
+      frames.get(d.page)!==d.frame||stage.scrollTop!==d.top||stage.scrollLeft!==d.left)return false;
+   const r=d.paper.getBoundingClientRect();
    return r.x===d.rect.x&&r.y===d.rect.y&&r.width===d.rect.width&&r.height===d.rect.height;
   };
   const clear=()=>{drag?.box.remove();drag=null;};
@@ -281,20 +282,26 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
    return {x:l/width,y:t/height,w:w/width,h:h/height};
   }
   function down(e){
-   if(!e.isPrimary||e.button!==0||busy||e.target.closest?.('.pdf-paper')!==paper)return;
-   const rect=paper.getBoundingClientRect();if(rect.width<=0||rect.height<=0)return;
-   clear();e.preventDefault();paper.setPointerCapture(e.pointerId);
-   const box=document.createElement('div');box.className='sop-region-rubberband';box.setAttribute('aria-hidden','true');paper.append(box);
-   drag={id:e.pointerId,rect,box,x:e.clientX,y:e.clientY,top:stage.scrollTop,left:stage.scrollLeft};
+   if(!e.isTrusted||!e.isPrimary||e.button!==0||busy)return;
+   const hit=e.target.closest?.('.pdf-paper'),targetPage=Number(hit?.dataset.page),frame=frames.get(targetPage);
+   if(!hit||!hit.isConnected||slots[targetPage-1]!==hit||!frame?.ready||frame.canvas!==e.target||frame.canvas.hidden)return;
+   const rect=hit.getBoundingClientRect();if(rect.width<=0||rect.height<=0)return;
+   clear();e.preventDefault();hit.setPointerCapture(e.pointerId);
+   const box=document.createElement('div');box.className='sop-region-rubberband';box.setAttribute('aria-hidden','true');hit.append(box);
+   drag={id:e.pointerId,rect,box,paper:hit,frame,page:targetPage,current,x:e.clientX,y:e.clientY,top:stage.scrollTop,left:stage.scrollLeft};
   }
   function move(e){
-   if(!drag||e.pointerId!==drag.id||!sameGeometry(drag)){clear();return;}
+   if(!drag||e.pointerId!==drag.id)return;
+   if(!sameGeometry(drag)){clear();return;}
    const r=selection(drag,e);if(r)positionBox(drag.box,r);
   }
   async function up(e){
    const d=drag;if(!d||e.pointerId!==d.id)return;clear();
    if(!sameGeometry(d))return;
    const r=selection(d,e);if(!r||r.w*d.rect.width<4||r.h*d.rect.height<4)return;
+   if(!selectPage(d.page))return;
+   page=d.page;paper=d.paper;
+   if(current!==page){setCurrent(page);d.current=page;}
    const mask=(image,reused)=>{
     undo();
     const inset=[r.y,Math.max(0,1-r.x-r.w),Math.max(0,1-r.y-r.h),r.x].map(n=>100*n+'%').join(' ');
@@ -325,12 +332,13 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
    }finally{busy=false;}
   }
 
-  paper.addEventListener('pointerdown',down);paper.addEventListener('pointermove',move);paper.addEventListener('pointerup',up);
-  paper.addEventListener('pointercancel',clear);paper.addEventListener('lostpointercapture',clear);
+  const cancel=e=>{if(drag?.id===e.pointerId)clear();};
+  stage.addEventListener('pointerdown',down);stage.addEventListener('pointermove',move);stage.addEventListener('pointerup',up);
+  stage.addEventListener('pointercancel',cancel);stage.addEventListener('lostpointercapture',cancel);
   return {undo(){undo();announce('已撤銷框選譯圖，現在顯示原頁。');},dispose(){
    region=null;delete stage.dataset.regionPicking;clear();undo();
-   paper.removeEventListener('pointerdown',down);paper.removeEventListener('pointermove',move);paper.removeEventListener('pointerup',up);
-   paper.removeEventListener('pointercancel',clear);paper.removeEventListener('lostpointercapture',clear);
+   stage.removeEventListener('pointerdown',down);stage.removeEventListener('pointermove',move);stage.removeEventListener('pointerup',up);
+   stage.removeEventListener('pointercancel',cancel);stage.removeEventListener('lostpointercapture',cancel);
   }};
  };
 
