@@ -719,25 +719,27 @@ function openDoc(entry){
 }
 function mountLocalSearch(entry,file,panel,actions){
  let revision=0,running=false,approved=approvedLocalTerms.has(file,entry.id),controller;
- const add=make('button','outline','加入本機內文搜尋'),remove=make('button','outline','取消／移除本機內文搜尋');
+ const add=make('button','outline reader-local-search-action','加入本機內文搜尋'),remove=make('button','outline reader-local-search-action','取消／移除本機內文搜尋');
  const status=make('span','local-search-status');status.setAttribute('role','status');
- add.type=remove.type='button';remove.hidden=!approved;add.disabled=approved;actions.append(add,remove,status);
+ add.type=remove.type='button';remove.hidden=!approved;add.disabled=approved;actions.append(add,remove);panel.querySelector('.pdf-viewer').append(status);
+ const syncDrawer=()=>{if(state.active===entry.id&&$('reader-overflow').open)rebuildReaderOverflow($('reader-overflow'),true);};
+ syncDrawer();
  remove.onclick=()=>{
   revision++;controller?.abort();running=false;approved=false;approvedLocalTerms.revoke(file);approvedFileProofs.delete(file);
-  remove.hidden=true;add.disabled=false;status.textContent='已取消，搜尋不再包含這份內文。';render();
+  remove.hidden=true;add.disabled=false;syncDrawer();status.textContent='已取消，搜尋不再包含這份內文。';render();
  };
  add.onclick=async()=>{
   if(running||approved||!panel.isConnected||state.active!==entry.id||!inApprovedSearchScope(entry.id))return;
   const token=++revision,epoch=approvedSearchEpoch;
   const keep=()=>revision===token&&approvedSearchEpoch===epoch&&panel.isConnected&&state.active===entry.id&&
    inApprovedSearchScope(entry.id)&&state.localFiles.get(entry.id)===file;
-  running=true;controller=new AbortController();add.disabled=true;remove.hidden=false;
+  running=true;controller=new AbortController();add.disabled=true;remove.hidden=false;syncDrawer();
   status.textContent='正在讀取這份 PDF 的原文。只在此瀏覽器使用，不會上傳。';
   const result=await panel.pdfLocalSearchTerms(file,keep,controller.signal);
   const valid=result?.packet?.pages.length&&keep()&&await activateApprovedLocalTerms(entry,result.packet,keep,
    (f,packet)=>panel.pdfVerifyNativeSearchPacket?.(f,packet)===true);
   if(revision!==token)return;
-  running=false;approved=!!valid;remove.hidden=!valid;add.disabled=!!valid;
+  running=false;approved=!!valid;remove.hidden=!valid;add.disabled=!!valid;syncDrawer();
   if(!valid){status.textContent=!keep()?'已停止，未加入搜尋。':result?.timeout?'本機內文讀取逾時，未加入搜尋。':'沒有可加入的原生 PDF 文字；未執行 OCR。';return;}
   status.textContent=result.limited?'已加入可讀原文（有頁數或內容上限）。':'已加入可讀原文；掃描圖像不在搜尋內。';
   render();
@@ -794,7 +796,7 @@ function rebuildReaderOverflow(activeDrawer,pdf){
  if(!item||(item.entry.kind==='pdf')!==pdf)return;
  const prefix=pdf?'reader-overflow':'office-overflow';
  const title=make('div',prefix+'-title',item.entry.name);
- const docSelector=pdf?'.reader-region-action,.source,.reader-page-translation,.reader-page-step':'.source,.office-selection-action';
+ const docSelector=pdf?'.reader-region-action,.source,.reader-page-translation,.reader-page-step,.reader-local-search-action':'.source,.office-selection-action';
  const toolNodes=[...$('preview-doc-tools').querySelectorAll(docSelector),$('zoom-fit'),...(pdf?[$('reader-workspace-translate')]:[]),$('close')];
  const drawer=[title];
  for(const node of toolNodes){
