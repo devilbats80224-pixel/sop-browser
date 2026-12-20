@@ -78,7 +78,12 @@ function openSamePaperRegion(entry,file,panel,button,page,endpoint){
   });
  };
  regionSession=s;s.finish=finish;s.announce=announce;
- const controls=panel.pdfEnterRegion?.({page,request,announce,changed:hasTile=>{undo.hidden=!hasTile;},abort:()=>closeRegion()});
+ const selectPage=next=>{
+  if(regionSession!==s||s.pending||state.active!==entry.id||state.localFiles.get(entry.id)!==file||
+     !Number.isSafeInteger(next)||next<1)return false;
+  s.page=next;return true;
+ };
+ const controls=panel.pdfEnterRegion?.({page,selectPage,request,announce,changed:hasTile=>{undo.hidden=!hasTile;},abort:()=>closeRegion()});
  if(!controls){closeRegion();return;}
  s.cleanup=controls.dispose;undo.onclick=controls.undo;
  dialog.dataset.samePaper='';dialog.hidden=false;announce('在原頁拖曳框住要翻譯的文字。');

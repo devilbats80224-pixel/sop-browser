@@ -648,3 +648,10 @@ if(process.env.GITHUB_ACTIONS==='true'&&!mobile){
  const native=spawnSync(process.execPath,[resolve('tests/local-body-pages-browser.mjs'),output,'--android-profile'],{stdio:'inherit',timeout:55000});
  assert.equal(native.status,0,'Packaged local native body search phase failed');
 }
+
+// Check an adjacent visible paper in the real packaged WebKit viewer.
+// The separate loopback fixture starts after the existing browser is closed.
+if(ios){
+ const visible=spawnSync(process.execPath,[resolve('tests/region-visible-page-webkit.mjs'),output],{stdio:'inherit',timeout:25000});
+ assert.equal(visible.status,0,'Packaged WebKit actual-hit-page region phase failed');
+}
