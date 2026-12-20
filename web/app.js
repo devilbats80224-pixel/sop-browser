@@ -188,6 +188,17 @@ function labelsFor(row){
  const forms=[...new Set(labels.flatMap(label=>[label,compact(label)]).filter(Boolean))];
  searchLabels.set(row,forms);return forms;
 }
+// Only order already-matching rows in All view. Pin/favorite/recent order stays explicit.
+function orderExactSku(rows, rawQuery) {
+ const sku=normalized(rawQuery).trim();
+ if(!/^[a-z]{2,12}\d[a-z0-9]{1,28}(?:-[a-z0-9]{1,16}){0,6}$/u.test(sku))return rows;
+ const token=/(?:^|[^a-z0-9_-])([a-z]{2,12}\d[a-z0-9]{1,28}(?:-[a-z0-9]{1,16}){0,6})(?=$|[^a-z0-9_-])/gu;
+ const hit=row=>[row.name,...row.path.split('/')].map(normalized)
+  .some(label=>[...label.matchAll(token)].some(m=>m[1]===sku));
+ const exact=[],other=[];
+ for(const row of rows)(hit(row)?exact:other).push(row);
+ return exact.concat(other);
+}
 function visibleDocs(){
  const folder=state.selectedFolder;
  const tokens=normalized($('query').value).trim().split(/\s+/u).filter(Boolean).map(word=>[word,compact(word),splitChineseSearch(word)]);
@@ -200,7 +211,7 @@ function visibleDocs(){
    return has(word)||(joined&&has(joined))||(parts.length&&parts.every(has));
   })));
  if(subset)docs=docs.sort((a,b)=>subset.indexOf(a.id)-subset.indexOf(b.id));
- return docs;
+ return subset?docs:orderExactSku(docs,$('query').value);
 }
 function toggle(id){
  const rows=read('favorites');save('favorites',rows.includes(id)?rows.filter(x=>x!==id):[id,...rows]);render();
