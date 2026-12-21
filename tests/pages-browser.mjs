@@ -147,6 +147,8 @@ try{
  assert.match(await page.locator('#sop-storage-indexeddb').textContent(),/IndexedDB：SOP 未儲存/);
  assert.match(await page.locator('[data-storage-amount="recent"]').textContent(),/14 B/);
  await page.getByRole('button',{name:'清除最近開啟'}).click();
+ assert.match(await page.locator('#sop-storage-affected').textContent(),/將清除 1 筆/);
+ assert.match(await page.locator('#sop-storage-warning').textContent(),/不會清除收藏/);
  assert.equal(await page.evaluate(()=>localStorage.getItem('sop-recent')),'["historical"]','No deletion before confirmation');
  await page.getByRole('button',{name:'取消清除'}).click();
  assert.equal(await page.evaluate(()=>localStorage.getItem('sop-recent')),'["historical"]');
@@ -155,6 +157,13 @@ try{
  assert.deepEqual(await page.evaluate(()=>['sop-recent','sop-favorites','sop-future-unlisted','translator-shared-origin-sentinel'].map(k=>localStorage.getItem(k))),[null,'["favorite"]','keep','keep']);
  assert.match(await page.locator('[data-storage-amount="recent"]').textContent(),/0 B/);
  await page.getByRole('button',{name:'清除我的收藏'}).click();
+ assert.match(await page.locator('#sop-storage-warning').textContent(),/不會清除最近開啟/);
+ await page.evaluate(()=>localStorage.setItem('sop-favorites','["favorite","fresh"]'));
+ await page.getByRole('button',{name:'確認清除我的收藏'}).click();
+ assert.match(await page.locator('#sop-storage-result').textContent(),/清單已更新，尚未清除/);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('sop-favorites')),'["favorite","fresh"]');
+ await page.getByRole('button',{name:'清除我的收藏'}).click();
+ assert.match(await page.locator('#sop-storage-affected').textContent(),/將清除 2 筆/);
  await page.getByRole('button',{name:'確認清除我的收藏'}).click();
  assert.deepEqual(await page.evaluate(()=>['sop-favorites','sop-future-unlisted','translator-shared-origin-sentinel'].map(k=>localStorage.getItem(k))),[null,'keep','keep']);
  assert.ok(await page.locator('#sop-storage').evaluate(e=>e.scrollWidth<=e.clientWidth),'Storage panel does not overflow mobile layout');

@@ -54,7 +54,7 @@ function refreshSopStorage(){
  }
 }
 function finishSopStoragePrompt({restoreFocus=false}={}){
- const key=requestedSopClear;
+ const key=requestedSopClear?.key;
  requestedSopClear=null;$('sop-storage-confirm').hidden=true;
  if(restoreFocus&&hasSopStorageKey(key))$('sop-storage').querySelector('[data-storage-clear="'+key+'"]').focus();
 }
@@ -68,8 +68,25 @@ for(const button of $('sop-storage').querySelectorAll('[data-storage-clear]')){
  button.onclick=()=>{
   const key=button.dataset.storageClear;
   if(!hasSopStorageKey(key))return;
-  requestedSopClear=key;$('sop-storage-result').textContent='';
-  $('sop-storage-warning').textContent='這會清除本瀏覽器的「'+sopStorageLabels[key]+'」，無法復原。不會影響手冊原檔、另一類清單或翻譯網頁資料。';
+  let raw;try{raw=localStorage.getItem('sop-'+key);}catch{$('sop-storage-result').textContent='瀏覽器未允許讀取。';return;}
+  if(raw===null){refreshSopStorage();return;}
+  requestedSopClear={key,raw};$('sop-storage-result').textContent='';
+  $('sop-storage-warning').textContent=key==='recent'
+   ?'只會清除「最近開啟」的清單與順序，不會清除收藏。'
+   :'只會移除「我的收藏」的捷徑，不會清除最近開啟。';
+  $('sop-storage-warning').textContent+='不影響手冊原檔、目前選取的資料夾或翻譯網頁資料，清除後不能復原。';
+  const entries=$('sop-storage-entries');entries.replaceChildren();entries.hidden=false;
+  let ids=null;
+  try{const value=JSON.parse(raw);if(Array.isArray(value)&&value.every(x=>typeof x==='string'))ids=value;}catch{}
+  $('sop-storage-affected').textContent=ids?'將清除 '+ids.length+' 筆。':'此清單資料無法解析，清除只會移除此項。';
+  if(ids){
+   for(const id of ids.slice(0,8)){
+    const item=state.byId.get(id);
+    entries.append(make('li','',item?.name||'文件不在目前資料夾，無法顯示名稱'));
+   }
+   if(ids.length>8)entries.append(make('li','', '另外 '+(ids.length-8)+' 筆。'));
+  }
+  entries.hidden=!entries.childElementCount;
   $('sop-storage-apply').textContent='確認清除'+sopStorageLabels[key];
   $('sop-storage-confirm').hidden=false;
   $('sop-storage-cancel').focus();
@@ -77,12 +94,13 @@ for(const button of $('sop-storage').querySelectorAll('[data-storage-clear]')){
 }
 $('sop-storage-cancel').onclick=()=>finishSopStoragePrompt({restoreFocus:true});
 $('sop-storage-apply').onclick=()=>{
- const key=requestedSopClear;if(!hasSopStorageKey(key))return;
+ const key=requestedSopClear?.key;if(!hasSopStorageKey(key))return;
+ let result;
  try{
-  localStorage.removeItem('sop-'+key);
-  $('sop-storage-result').textContent='已清除'+sopStorageLabels[key]+'。';
-  render();
- }catch{$('sop-storage-result').textContent='瀏覽器未允許清除，請稍後再試。';}
+  if(localStorage.getItem('sop-'+key)!==requestedSopClear.raw)result='清單已更新，尚未清除，請重新查看確認。';
+  else{localStorage.removeItem('sop-'+key);result='已清除'+sopStorageLabels[key]+'。';render();}
+ }catch{result='瀏覽器未允許清除，請稍後再試。';}
+ $('sop-storage-result').textContent=result;
  finishSopStoragePrompt();refreshSopStorage();
  $('sop-storage').querySelector('summary').focus({preventScroll:true});
 };
