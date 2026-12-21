@@ -32,7 +32,60 @@ if(staticPages&&workspace){
 
 const state={docs:[],byId:new Map(),open:new Map(),localFiles:new Map(),localHints:new Map(),stamps:new Map(),folders:[],selectedFolder:"",expanded:new Set(),collapsedGroups:new Set(),root:null,chosen:null,picked:false,active:null,mode:'all',kind:''};
 const read=k=>{try {const v=JSON.parse(localStorage.getItem('sop-'+k)||'[]');return Array.isArray(v)?v:[];} catch{return [];}};
-const save=(k,rows)=>{try{localStorage.setItem('sop-'+k,JSON.stringify(rows));}catch{}};
+const save=(k,rows)=>{try{localStorage.setItem('sop-'+k,JSON.stringify(rows));}catch{}if($('sop-storage').open)refreshSopStorage();};
+// The translator shares this origin. Only these SOP keys may be cleared here.
+const sopStorageLabels=Object.freeze({recent:'最近開啟',favorites:'我的收藏'});
+const hasSopStorageKey=key=>Object.hasOwn(sopStorageLabels,key);
+let requestedSopClear=null;
+function refreshSopStorage(){
+ $('sop-storage-origin').textContent=location.origin;
+ $('sop-storage-folder').textContent=(state.root?.name?state.root.name+' · ':state.picked?'已選取本機文件 · ':'未選取本機資料夾 · ')+
+  '讀取授權只用於目前分頁，不儲存完整路徑，也不會刪除原始文件。';
+ for(const el of $('sop-storage').querySelectorAll('[data-storage-amount]')){
+  const key=el.dataset.storageAmount;
+  if(!hasSopStorageKey(key))continue;
+  const control=$('sop-storage').querySelector('[data-storage-clear="'+key+'"]');
+  try{
+   const raw=localStorage.getItem('sop-'+key);
+   const count=raw===null?0:new TextEncoder().encode(raw).length;
+   el.textContent=count<1024?count+' B':(count/1024).toFixed(1)+' KiB';
+   control.disabled=raw===null;
+  }catch{el.textContent='無法讀取';control.disabled=true;}
+ }
+}
+function finishSopStoragePrompt({restoreFocus=false}={}){
+ const key=requestedSopClear;
+ requestedSopClear=null;$('sop-storage-confirm').hidden=true;
+ if(restoreFocus&&hasSopStorageKey(key))$('sop-storage').querySelector('[data-storage-clear="'+key+'"]').focus();
+}
+$('sop-storage').addEventListener('toggle',()=>{
+ if($('sop-storage').open)refreshSopStorage();else finishSopStoragePrompt();
+});
+addEventListener('storage',event=>{
+ if((event.key===null||Object.keys(sopStorageLabels).some(key=>event.key==='sop-'+key))&&$('sop-storage').open)refreshSopStorage();
+});
+for(const button of $('sop-storage').querySelectorAll('[data-storage-clear]')){
+ button.onclick=()=>{
+  const key=button.dataset.storageClear;
+  if(!hasSopStorageKey(key))return;
+  requestedSopClear=key;$('sop-storage-result').textContent='';
+  $('sop-storage-warning').textContent='這會清除本瀏覽器的「'+sopStorageLabels[key]+'」，無法復原。不會影響手冊原檔、另一類清單或翻譯網頁資料。';
+  $('sop-storage-apply').textContent='確認清除'+sopStorageLabels[key];
+  $('sop-storage-confirm').hidden=false;
+  $('sop-storage-cancel').focus();
+ };
+}
+$('sop-storage-cancel').onclick=()=>finishSopStoragePrompt({restoreFocus:true});
+$('sop-storage-apply').onclick=()=>{
+ const key=requestedSopClear;if(!hasSopStorageKey(key))return;
+ try{
+  localStorage.removeItem('sop-'+key);
+  $('sop-storage-result').textContent='已清除'+sopStorageLabels[key]+'。';
+  render();
+ }catch{$('sop-storage-result').textContent='瀏覽器未允許清除，請稍後再試。';}
+ finishSopStoragePrompt();refreshSopStorage();
+ $('sop-storage').querySelector('summary').focus({preventScroll:true});
+};
 const suffix={pdf:'PDF',docx:'WORD',pptx:'PPT',xlsx:'XLS'};
 const heading={all:'全部手冊',favorites:'我的收藏',recent:'最近開啟'};
 let regionSession=null;
@@ -449,6 +502,7 @@ async function load(){
 }
 function switchFolder(dir,files){
  state.root=dir;state.chosen=files;state.picked=true;state.stamps=new Map();requestCounter++;needsLoad=scanning;
+ if($('sop-storage').open)refreshSopStorage();
  if(privateLan)$('restore-share').hidden=false;
  state.mode='all';state.kind='';state.selectedFolder='';state.expanded.clear();state.collapsedGroups.clear();$('query').value='';
  for(const b of $('formats').children)b.classList.toggle('selected',b.dataset.kind==='');
@@ -871,6 +925,7 @@ if(privateLan){
  $('pick-folder').textContent='選這台裝置的資料夾';
  $('restore-share').onclick=()=>{
   state.root=null;state.chosen=null;state.picked=false;state.localFiles.clear();state.stamps=new Map();
+  if($('sop-storage').open)refreshSopStorage();
   requestCounter++;needsLoad=scanning;state.mode='all';state.kind='';state.selectedFolder='';state.expanded.clear();state.collapsedGroups.clear();$('query').value='';
   for(const b of $('formats').children)b.classList.toggle('selected',b.dataset.kind==='');
   for(const id of [...state.open.keys()])closeTab(id);

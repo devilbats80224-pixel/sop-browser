@@ -224,3 +224,12 @@ body[data-reading=true].with-workspace .shell.has-preview .preview{inset:0;borde
 .pdf-compare input:disabled{opacity:.45;cursor:default}
 .pdf-stage[data-translation=true][data-compare=true] .pdf-paper[data-compare-ready] .pdf-page-translation-image{clip-path:inset(0 var(--pdf-compare-cut) 0 0)}
 .pdf-stage[data-translation=true][data-compare=true] .pdf-paper:not([data-compare-ready]) .pdf-page-translation-image{visibility:hidden}
+
+.storage-panel{margin-block:.65rem;border:1px solid #cbdad7;border-radius:.65rem;padding:.65rem .85rem;overflow-wrap:anywhere}
+.storage-panel summary{font-weight:650;cursor:pointer;min-height:32px;line-height:32px}
+.storage-panel p,.storage-panel dl{margin:.5rem 0}
+.storage-rows{display:grid;gap:.5rem}
+.storage-rows>div{padding-block:.45rem;border-top:1px solid #cbdad7}
+.storage-rows dt{font-weight:650}.storage-rows dt span{padding-inline-start:.45rem;font-weight:400}
+.storage-rows dd{margin:0}.storage-rows button{display:block;margin-block-start:.3rem}
+.storage-panel [role=status]:empty{display:none}
