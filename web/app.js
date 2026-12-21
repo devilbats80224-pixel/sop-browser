@@ -32,7 +32,78 @@ if(staticPages&&workspace){
 
 const state={docs:[],byId:new Map(),open:new Map(),localFiles:new Map(),localHints:new Map(),stamps:new Map(),folders:[],selectedFolder:"",expanded:new Set(),collapsedGroups:new Set(),root:null,chosen:null,picked:false,active:null,mode:'all',kind:''};
 const read=k=>{try {const v=JSON.parse(localStorage.getItem('sop-'+k)||'[]');return Array.isArray(v)?v:[];} catch{return [];}};
-const save=(k,rows)=>{try{localStorage.setItem('sop-'+k,JSON.stringify(rows));}catch{}};
+const save=(k,rows)=>{try{localStorage.setItem('sop-'+k,JSON.stringify(rows));}catch{}if($('sop-storage').open)refreshSopStorage();};
+// The translator shares this origin. Only these SOP keys may be cleared here.
+const sopStorageLabels=Object.freeze({recent:'最近開啟',favorites:'我的收藏'});
+const hasSopStorageKey=key=>Object.hasOwn(sopStorageLabels,key);
+let requestedSopClear=null;
+function refreshSopStorage(){
+ $('sop-storage-origin').textContent=location.origin;
+ $('sop-storage-folder').textContent=(state.root?.name?state.root.name+' · ':state.picked?'已選取本機文件 · ':'未選取本機資料夾 · ')+
+  '只在這個分頁讀取，不保存完整路徑。';
+ for(const el of $('sop-storage').querySelectorAll('[data-storage-amount]')){
+  const key=el.dataset.storageAmount;
+  if(!hasSopStorageKey(key))continue;
+  const control=$('sop-storage').querySelector('[data-storage-clear="'+key+'"]');
+  try{
+   const raw=localStorage.getItem('sop-'+key);
+   const count=raw===null?0:new TextEncoder().encode(raw).length;
+   el.textContent=count<1024?count+' B':(count/1024).toFixed(1)+' KiB';
+   control.disabled=raw===null;
+  }catch{el.textContent='無法讀取';control.disabled=true;}
+ }
+}
+function finishSopStoragePrompt({restoreFocus=false}={}){
+ const key=requestedSopClear?.key;
+ requestedSopClear=null;$('sop-storage-confirm').hidden=true;
+ if(restoreFocus&&hasSopStorageKey(key))$('sop-storage').querySelector('[data-storage-clear="'+key+'"]').focus();
+}
+$('sop-storage').addEventListener('toggle',()=>{
+ if($('sop-storage').open)refreshSopStorage();else finishSopStoragePrompt();
+});
+addEventListener('storage',event=>{
+ if((event.key===null||Object.keys(sopStorageLabels).some(key=>event.key==='sop-'+key))&&$('sop-storage').open)refreshSopStorage();
+});
+for(const button of $('sop-storage').querySelectorAll('[data-storage-clear]')){
+ button.onclick=()=>{
+  const key=button.dataset.storageClear;
+  if(!hasSopStorageKey(key))return;
+  let raw;try{raw=localStorage.getItem('sop-'+key);}catch{$('sop-storage-result').textContent='瀏覽器未允許讀取。';return;}
+  if(raw===null){refreshSopStorage();return;}
+  requestedSopClear={key,raw};$('sop-storage-result').textContent='';
+  $('sop-storage-warning').textContent=key==='recent'
+   ?'只清除最近開啟紀錄，不會清除收藏。'
+   :'只移除收藏捷徑，不會清除最近開啟紀錄。';
+  $('sop-storage-warning').textContent+='不會刪原始檔、取消資料夾選取或動到翻譯資料。清除後無法復原。';
+  const entries=$('sop-storage-entries');entries.replaceChildren();entries.hidden=false;
+  let ids=null;
+  try{const value=JSON.parse(raw);if(Array.isArray(value)&&value.every(x=>typeof x==='string'))ids=value;}catch{}
+  $('sop-storage-affected').textContent=ids?'將清除 '+ids.length+' 筆。':'此清單資料無法解析，清除只會移除此項。';
+  if(ids){
+   for(const id of ids.slice(0,8)){
+    const item=state.byId.get(id);
+    entries.append(make('li','',item?.name||'文件不在目前資料夾，無法顯示名稱'));
+   }
+   if(ids.length>8)entries.append(make('li','', '另外 '+(ids.length-8)+' 筆。'));
+  }
+  entries.hidden=!entries.childElementCount;
+  $('sop-storage-apply').textContent='確認清除'+sopStorageLabels[key];
+  $('sop-storage-confirm').hidden=false;
+  $('sop-storage-cancel').focus();
+ };
+}
+$('sop-storage-cancel').onclick=()=>finishSopStoragePrompt({restoreFocus:true});
+$('sop-storage-apply').onclick=()=>{
+ const key=requestedSopClear?.key;if(!hasSopStorageKey(key))return;
+ let result;
+ try{
+  if(localStorage.getItem('sop-'+key)!==requestedSopClear.raw)result='清單已更新，尚未清除，請重新查看確認。';
+  else{localStorage.removeItem('sop-'+key);result='已清除'+sopStorageLabels[key]+'。';render();}
+ }catch{result='瀏覽器未允許清除，請稍後再試。';}
+ $('sop-storage-result').textContent=result;
+ finishSopStoragePrompt();refreshSopStorage();
+ $('sop-storage').querySelector('summary').focus({preventScroll:true});
+};
 const suffix={pdf:'PDF',docx:'WORD',pptx:'PPT',xlsx:'XLS'};
 const heading={all:'全部手冊',favorites:'我的收藏',recent:'最近開啟'};
 let regionSession=null;
@@ -449,6 +520,7 @@ async function load(){
 }
 function switchFolder(dir,files){
  state.root=dir;state.chosen=files;state.picked=true;state.stamps=new Map();requestCounter++;needsLoad=scanning;
+ if($('sop-storage').open)refreshSopStorage();
  if(privateLan)$('restore-share').hidden=false;
  state.mode='all';state.kind='';state.selectedFolder='';state.expanded.clear();state.collapsedGroups.clear();$('query').value='';
  for(const b of $('formats').children)b.classList.toggle('selected',b.dataset.kind==='');
@@ -871,6 +943,7 @@ if(privateLan){
  $('pick-folder').textContent='選這台裝置的資料夾';
  $('restore-share').onclick=()=>{
   state.root=null;state.chosen=null;state.picked=false;state.localFiles.clear();state.stamps=new Map();
+  if($('sop-storage').open)refreshSopStorage();
   requestCounter++;needsLoad=scanning;state.mode='all';state.kind='';state.selectedFolder='';state.expanded.clear();state.collapsedGroups.clear();$('query').value='';
   for(const b of $('formats').children)b.classList.toggle('selected',b.dataset.kind==='');
   for(const id of [...state.open.keys()])closeTab(id);

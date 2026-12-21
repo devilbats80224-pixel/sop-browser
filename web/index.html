@@ -25,6 +25,21 @@
   </details>
   <p class="folder-state" id="picker-help" hidden>iPhone／iPad：進入資料夾後，點右上角「打開」。若沒有這個選項，請用「改選檔案」。</p>
   <p class="folder-state" id="picker-status" role="status" hidden></p>
+  <details id="sop-storage" class="storage-panel">
+   <summary>本機儲存與清理</summary>
+   <p>瀏覽器 Local Storage · <code id="sop-storage-origin"></code><br>只列 SOP 自己存的資料和估計大小。網頁看不到硬碟上的瀏覽器資料夾。</p>
+   <dl class="storage-rows">
+    <div><dt>最近開啟 <span data-storage-amount="recent"></span></dt><dd><code>sop-recent</code> · 只記哪些文件開過，不存原始檔。<button class="outline" type="button" data-storage-clear="recent">清除最近開啟</button></dd></div>
+    <div><dt>我的收藏 <span data-storage-amount="favorites"></span></dt><dd><code>sop-favorites</code> · 只存收藏捷徑。<button class="outline" type="button" data-storage-clear="favorites">清除我的收藏</button></dd></div>
+    <div><dt>IndexedDB</dt><dd id="sop-storage-indexeddb">IndexedDB：SOP 未儲存。詞庫和譯文紀錄請到翻譯網頁管理。</dd></div>
+    <div><dt>本機來源</dt><dd id="sop-storage-folder"></dd></div>
+    <div><dt>預覽與快取</dt><dd id="sop-storage-cache">SOP 沒有持久快取可清。預覽和掃描結果只留在這個分頁；一般快取請到瀏覽器設定管理。</dd></div>
+   </dl>
+   <div id="sop-storage-confirm" hidden>
+    <p id="sop-storage-warning"></p><p id="sop-storage-affected"></p><ul id="sop-storage-entries"></ul><button id="sop-storage-apply" class="outline" type="button"></button> <button id="sop-storage-cancel" class="outline" type="button">取消清除</button>
+   </div>
+   <p id="sop-storage-result" role="status" aria-live="polite"></p>
+  </details>
   <p class="folder-state">支援 PDF、DOCX、PPTX、XLSX 和常見純文字可預覽；舊版 Office、RTF、ODF 等會列出名稱，但須在原電腦開啟。</p>
   <div class="search"><span aria-hidden="true">⌕</span><input id="query" type="search" placeholder="交叉搜尋：例如 5500 清潔、Endura 除氣、PM…" aria-label="搜尋手冊"><kbd>/</kbd></div>
   <div class="filters"><label>瀏覽資料夾 <select id="folder-select"><option value="">全部資料夾</option></select></label></div>

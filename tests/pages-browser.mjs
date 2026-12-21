@@ -134,6 +134,58 @@ try{
  await page.locator('#pick-folder').waitFor();
  assert.equal(await page.locator('.card').count(),0);
  assert.deepEqual(unexpected,[]);
+ phase='SOP app storage manager is scoped to this project';
+ await page.evaluate(()=>{
+   localStorage.setItem('sop-recent','["historical"]');
+   localStorage.setItem('sop-favorites','["favorite"]');
+   localStorage.setItem('sop-future-unlisted','keep');
+   localStorage.setItem('translator-shared-origin-sentinel','keep');
+ });
+ // The hosted mobile WebKit runner can still be settling initial fonts
+ // and geometry when the first folder control becomes reachable.
+ await page.evaluate(()=>document.fonts?.ready.then(()=>undefined));
+ const storageToggle=page.locator('#sop-storage > summary');
+ assert.equal(await storageToggle.textContent(),'本機儲存與清理');
+ try{await storageToggle.click();}
+ catch(error){
+  console.error('Expected the SOP storage summary to be clickable; actual layout '+JSON.stringify(await storageToggle.evaluate(el=>{
+   const r=el.getBoundingClientRect();
+   const css=getComputedStyle(el);
+   return {width:r.width,height:r.height,top:r.top,display:css.display,visibility:css.visibility,viewportHeight:innerHeight};
+  }).catch(()=>null)));
+  throw error;
+ }
+ await page.locator('#sop-storage[open]').waitFor();
+ await page.getByText(address,{exact:true}).waitFor();
+ assert.match(await page.locator('#sop-storage-cache').textContent(),/沒有.*持久快取/);
+ assert.match(await page.locator('#sop-storage-indexeddb').textContent(),/IndexedDB：SOP 未儲存/);
+ assert.match(await page.locator('[data-storage-amount="recent"]').textContent(),/14 B/);
+ await page.getByRole('button',{name:'清除最近開啟'}).click();
+ assert.match(await page.locator('#sop-storage-affected').textContent(),/將清除 1 筆/);
+ assert.match(await page.locator('#sop-storage-warning').textContent(),/不會清除收藏/);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('sop-recent')),'["historical"]','No deletion before confirmation');
+ await page.getByRole('button',{name:'取消清除'}).click();
+ assert.equal(await page.evaluate(()=>localStorage.getItem('sop-recent')),'["historical"]');
+ await page.getByRole('button',{name:'清除最近開啟'}).click();
+ await page.getByRole('button',{name:'確認清除最近開啟'}).click();
+ assert.deepEqual(await page.evaluate(()=>['sop-recent','sop-favorites','sop-future-unlisted','translator-shared-origin-sentinel'].map(k=>localStorage.getItem(k))),[null,'["favorite"]','keep','keep']);
+ assert.match(await page.locator('[data-storage-amount="recent"]').textContent(),/0 B/);
+ await page.getByRole('button',{name:'清除我的收藏'}).click();
+ assert.match(await page.locator('#sop-storage-warning').textContent(),/不會清除最近開啟/);
+ await page.evaluate(()=>localStorage.setItem('sop-favorites','["favorite","fresh"]'));
+ await page.getByRole('button',{name:'確認清除我的收藏'}).click();
+ assert.match(await page.locator('#sop-storage-result').textContent(),/清單已更新，尚未清除/);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('sop-favorites')),'["favorite","fresh"]');
+ await page.getByRole('button',{name:'清除我的收藏'}).click();
+ assert.match(await page.locator('#sop-storage-affected').textContent(),/將清除 2 筆/);
+ await page.getByRole('button',{name:'確認清除我的收藏'}).click();
+ assert.deepEqual(await page.evaluate(()=>['sop-favorites','sop-future-unlisted','translator-shared-origin-sentinel'].map(k=>localStorage.getItem(k))),[null,'keep','keep']);
+ assert.ok(await page.locator('#sop-storage').evaluate(e=>e.scrollWidth<=e.clientWidth),'Storage panel does not overflow mobile layout');
+ await storageToggle.click();
+ assert.deepEqual(unexpected,[]);assert.deepEqual(browserErrors,[]);
+ if(process.argv.includes('--storage-only')){
+   console.log('SOP storage regression passed.');
+ }else{
  const baseline=requests.slice();
  phase='choose a real directory through Chrome file input';
  if(mobile){
@@ -621,6 +673,7 @@ try{
  assert.deepEqual(unexpected,[]);
 
  console.log('PASS: exact Pages artifact under /sop-browser/, '+(avd?'Android system Chrome on AVD (synthetic picker, bridge fixture)':android?'Desktop Chromium Pixel profile (not Android OS)':ios?'iPhone WebKit simulation: guidance, cancel, multiple files and scan feedback':'Chrome directory input and folder tree')+', six retained previews, strict text and opt-in Big5, no HTTP file/API traffic.');
+ }
 }catch(error){
  console.error('Failed step / case: '+phase+'; expected the behavior in the assertion, actual: '+error.message);
  throw error;
