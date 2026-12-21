@@ -27,13 +27,13 @@
   <p class="folder-state" id="picker-status" role="status" hidden></p>
   <details id="sop-storage" class="storage-panel">
    <summary>本機儲存與清理</summary>
-   <p>瀏覽器 Local Storage · <code id="sop-storage-origin"></code><br>以下是 SOP 自己儲存的文字資料大小估算，不包含瀏覽器共用快取。網頁讀不到瀏覽器在硬碟的實際路徑。</p>
+   <p>瀏覽器 Local Storage · <code id="sop-storage-origin"></code><br>只列 SOP 自己存的資料和估計大小。網頁看不到硬碟上的瀏覽器資料夾。</p>
    <dl class="storage-rows">
-    <div><dt>最近開啟 <span data-storage-amount="recent"></span></dt><dd><code>sop-recent</code> · 只記開啟順序，不留文件副本。<button class="outline" type="button" data-storage-clear="recent">清除最近開啟</button></dd></div>
-    <div><dt>我的收藏 <span data-storage-amount="favorites"></span></dt><dd><code>sop-favorites</code> · 只記此瀏覽器的收藏，與最近開啟分開。<button class="outline" type="button" data-storage-clear="favorites">清除我的收藏</button></dd></div>
-    <div><dt>IndexedDB</dt><dd id="sop-storage-indexeddb">IndexedDB：SOP 未儲存。翻譯翻譯的詞庫與歷史由翻譯網頁的儲存管理處理。</dd></div>
+    <div><dt>最近開啟 <span data-storage-amount="recent"></span></dt><dd><code>sop-recent</code> · 只記哪些文件開過，不存原始檔。<button class="outline" type="button" data-storage-clear="recent">清除最近開啟</button></dd></div>
+    <div><dt>我的收藏 <span data-storage-amount="favorites"></span></dt><dd><code>sop-favorites</code> · 只存收藏捷徑。<button class="outline" type="button" data-storage-clear="favorites">清除我的收藏</button></dd></div>
+    <div><dt>IndexedDB</dt><dd id="sop-storage-indexeddb">IndexedDB：SOP 未儲存。詞庫和譯文紀錄請到翻譯網頁管理。</dd></div>
     <div><dt>本機來源</dt><dd id="sop-storage-folder"></dd></div>
-    <div><dt>預覽與快取</dt><dd id="sop-storage-cache">SOP 沒有自行保存可清的持久快取。預覽和掃描索引只在目前分頁使用；一般網站快取由瀏覽器管理。</dd></div>
+    <div><dt>預覽與快取</dt><dd id="sop-storage-cache">SOP 沒有持久快取可清。預覽和掃描結果只留在這個分頁；一般快取請到瀏覽器設定管理。</dd></div>
    </dl>
    <div id="sop-storage-confirm" hidden>
     <p id="sop-storage-warning"></p><p id="sop-storage-affected"></p><ul id="sop-storage-entries"></ul><button id="sop-storage-apply" class="outline" type="button"></button> <button id="sop-storage-cancel" class="outline" type="button">取消清除</button>

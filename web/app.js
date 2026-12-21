@@ -40,7 +40,7 @@ let requestedSopClear=null;
 function refreshSopStorage(){
  $('sop-storage-origin').textContent=location.origin;
  $('sop-storage-folder').textContent=(state.root?.name?state.root.name+' · ':state.picked?'已選取本機文件 · ':'未選取本機資料夾 · ')+
-  '讀取授權只用於目前分頁，不儲存完整路徑，也不會刪除原始文件。';
+  '只在這個分頁讀取，不保存完整路徑。';
  for(const el of $('sop-storage').querySelectorAll('[data-storage-amount]')){
   const key=el.dataset.storageAmount;
   if(!hasSopStorageKey(key))continue;
@@ -72,9 +72,9 @@ for(const button of $('sop-storage').querySelectorAll('[data-storage-clear]')){
   if(raw===null){refreshSopStorage();return;}
   requestedSopClear={key,raw};$('sop-storage-result').textContent='';
   $('sop-storage-warning').textContent=key==='recent'
-   ?'只會清除「最近開啟」的清單與順序，不會清除收藏。'
-   :'只會移除「我的收藏」的捷徑，不會清除最近開啟。';
-  $('sop-storage-warning').textContent+='不影響手冊原檔、目前選取的資料夾或翻譯網頁資料，清除後不能復原。';
+   ?'只清除最近開啟紀錄，不會清除收藏。'
+   :'只移除收藏捷徑，不會清除最近開啟紀錄。';
+  $('sop-storage-warning').textContent+='不會刪原始檔、取消資料夾選取或動到翻譯資料。清除後無法復原。';
   const entries=$('sop-storage-entries');entries.replaceChildren();entries.hidden=false;
   let ids=null;
   try{const value=JSON.parse(raw);if(Array.isArray(value)&&value.every(x=>typeof x==='string'))ids=value;}catch{}
