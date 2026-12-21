@@ -158,7 +158,7 @@ try{
  await page.locator('#sop-storage[open]').waitFor();
  await page.getByText(address,{exact:true}).waitFor();
  assert.match(await page.locator('#sop-storage-cache').textContent(),/沒有.*持久快取/);
- assert.match(await page.locator('#sop-storage-indexeddb').textContent(),/IndexedDB：SOP 未儲存/);
+ assert.match(await page.locator('#sop-storage-indexeddb').textContent(),/不支援記住 SOP 資料夾/);
  assert.match(await page.locator('[data-storage-amount="recent"]').textContent(),/14 B/);
  await page.getByRole('button',{name:'清除最近開啟'}).click();
  assert.match(await page.locator('#sop-storage-affected').textContent(),/將清除 1 筆/);
@@ -693,6 +693,13 @@ try{
 if(process.env.GITHUB_ACTIONS==='true'&&!mobile){
  const pixel=spawnSync(process.execPath,[process.argv[1],output,'--android-profile'],{stdio:'inherit'});
  assert.equal(pixel.status,0,'Packaged Pages Pixel-profile phase failed');
+}
+
+// Desktop Chromium supports a retained read-only folder handle. Validate the
+// same immutable Pages package with an isolated synthetic persisted handle.
+if(process.env.GITHUB_ACTIONS==='true'&&!mobile){
+ const memory=spawnSync(process.execPath,[resolve('tests/remembered-folder-pages-browser.mjs'),output],{stdio:'inherit',timeout:55000});
+ assert.equal(memory.status,0,'Packaged remembered folder verification failed');
 }
 
 // The native-body scenario uses a separate browser and synthetic PDF, after

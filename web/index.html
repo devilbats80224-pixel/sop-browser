@@ -25,13 +25,26 @@
   </details>
   <p class="folder-state" id="picker-help" hidden>iPhone／iPad：進入資料夾後，點右上角「打開」。若沒有這個選項，請用「改選檔案」。</p>
   <p class="folder-state" id="picker-status" role="status" hidden></p>
+  <section id="remembered-folder" class="folder-state" aria-label="下次開啟資料夾" hidden>
+   <p id="remembered-folder-status" role="status" aria-live="polite"></p>
+   <button class="outline" id="remember-folder" type="button" disabled>記住目前資料夾</button>
+   <button class="outline" id="restore-remembered-folder" type="button" hidden>重新授權資料夾</button>
+   <p>只有按「記住」才會存此資料夾的唯讀開啟記錄。不存原始檔或完整路徑。</p>
+  </section>
   <details id="sop-storage" class="storage-panel">
    <summary>本機儲存與清理</summary>
    <p>瀏覽器 Local Storage · <code id="sop-storage-origin"></code><br>只列 SOP 自己存的資料和估計大小。網頁看不到硬碟上的瀏覽器資料夾。</p>
    <dl class="storage-rows">
     <div><dt>最近開啟 <span data-storage-amount="recent"></span></dt><dd><code>sop-recent</code> · 只記哪些文件開過，不存原始檔。<button class="outline" type="button" data-storage-clear="recent">清除最近開啟</button></dd></div>
     <div><dt>我的收藏 <span data-storage-amount="favorites"></span></dt><dd><code>sop-favorites</code> · 只存收藏捷徑。<button class="outline" type="button" data-storage-clear="favorites">清除我的收藏</button></dd></div>
-    <div><dt>IndexedDB</dt><dd id="sop-storage-indexeddb">IndexedDB：SOP 未儲存。詞庫和譯文紀錄請到翻譯網頁管理。</dd></div>
+    <div><dt>IndexedDB</dt><dd><span id="sop-storage-indexeddb">這個瀏覽器不支援記住 SOP 資料夾。詞庫和譯文紀錄請到翻譯網頁管理。</span>
+     <button class="outline" id="forget-folder" type="button" hidden>忘記資料夾</button>
+     <div id="forget-folder-confirm" hidden>
+      <p id="forget-folder-info">只取消下次自動開啟，不會刪除原始檔，也不影響收藏、最近開啟或翻譯資料。</p>
+      <button class="outline" id="confirm-forget-folder" type="button">確認忘記資料夾</button>
+      <button class="outline" id="cancel-forget-folder" type="button">取消</button>
+     </div>
+    </dd></div>
     <div><dt>本機來源</dt><dd id="sop-storage-folder"></dd></div>
     <div><dt>預覽與快取</dt><dd id="sop-storage-cache">SOP 沒有持久快取可清。預覽和掃描結果只留在這個分頁；一般快取請到瀏覽器設定管理。</dd></div>
    </dl>

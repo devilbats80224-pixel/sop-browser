@@ -59,7 +59,8 @@ function finishSopStoragePrompt({restoreFocus=false}={}){
  if(restoreFocus&&hasSopStorageKey(key))$('sop-storage').querySelector('[data-storage-clear="'+key+'"]').focus();
 }
 $('sop-storage').addEventListener('toggle',()=>{
- if($('sop-storage').open)refreshSopStorage();else finishSopStoragePrompt();
+ if($('sop-storage').open){refreshSopStorage();presentRememberedFolder();}
+ else{finishSopStoragePrompt();cancelForgetBinding();}
 });
 addEventListener('storage',event=>{
  if((event.key===null||Object.keys(sopStorageLabels).some(key=>event.key==='sop-'+key))&&$('sop-storage').open)refreshSopStorage();
@@ -393,13 +394,13 @@ function toggle(id){
  const rows=read('favorites');save('favorites',rows.includes(id)?rows.filter(x=>x!==id):[id,...rows]);render();
 }
 function renderFolderScope(folder){
- const trail=$('scope-path');trail.replaceChildren();trail.hidden=!folder;
- if(!folder)return;
- const segments=folder.split('/');
+ const trail=$('scope-path');trail.replaceChildren();trail.hidden=!folder&&!state.root;
+ if(trail.hidden)return;
+ const segments=folder?folder.split('/'):[];
  const parents=['',...segments.map((_,i)=>segments.slice(0,i+1).join('/'))];
  for(const [i,path] of parents.entries()){
   if(i)trail.append(make('span','scope-divider','›'));
-  const caption=path?segments[i-1]:'全部資料夾';
+  const caption=path?segments[i-1]:(state.root?.name||'全部資料夾');
   if(path===folder){const here=make('span','scope-current',caption);here.setAttribute('aria-current','location');trail.append(here);}
   else {const b=make('button','scope-up',caption);b.type='button';b.onclick=()=>selectFolder(path);trail.append(b);}
  }
@@ -470,26 +471,26 @@ function render(){
  signal((folder?(searching?'搜尋到 ':'此分類 ')+show.length:show.length+' / '+state.docs.length)+' 份'+(groups?' · '+groups+' 個子分類':''));
 }
 let requestCounter=0, scanning=false, needsLoad=false;
-async function collectLocal(progress){
- const entries=state.root?SopLocal.walk(state.root):state.chosen||[];
+async function collectLocal(source,progress,active){
+ const entries=source.root?SopLocal.walk(source.root):source.chosen||[];
  let checked=0;
  const docs=new Map(),files=new Map(),stamps=new Map(),folders=new Set();
  for await(const {path,file,directory} of entries){
+  if(!active())return null;
   if(directory){folders.add(path);continue;}
   const kind=file.name.split('.').at(-1).toLowerCase();
   const stamp=path+'|'+file.size+'|'+file.lastModified;
   const preview=SopLocal.previewStatus(file,kind);
-  const id=preview==='ready'?(state.stamps.get(stamp)||kind+'-'+await SopLocal.digest(file)):'meta-'+await SopLocal.digest(new Blob([path]));
+  const id=preview==='ready'?(source.stamps.get(stamp)||kind+'-'+await SopLocal.digest(file)):'meta-'+await SopLocal.digest(new Blob([path]));
   stamps.set(stamp,id);progress(++checked);
   if(docs.has(id))continue;
-  const before=state.localHints.get(id), parts=path.split('/').slice(0,-1);
+  const before=source.localHints.get(id), parts=path.split('/').slice(0,-1);
   const [v='未分類',model='未指定機型',topic='其他']=parts;
   docs.set(id,{id,kind,path,name:before?.name||file.name.replace(/\.[^.]+$/,''),filename:file.name,preview,
     vendor:v,model,topic,sources:before?.sources||[],size:file.size,modified:file.lastModified});
   if(preview==='ready')files.set(id,file);
  }
- state.localFiles=files;state.stamps=stamps;
- return {docs:[...docs.values()].sort((a,b)=>byName(a.path,b.path)),folders:[...folders]};
+ return {docs:[...docs.values()].sort((a,b)=>byName(a.path,b.path)),folders:[...folders],files,stamps};
 }
 async function load(){
  if(scanning)return;
@@ -497,11 +498,18 @@ async function load(){
  try{
   let docs,folders;
   if(state.picked){
+   const source={root:state.root,chosen:state.chosen,stamps:state.stamps,localHints:state.localHints,binding:activeFolderBinding};
+   const active=()=>n===requestCounter&&source.binding===activeFolderBinding;
+   if(source.binding&&!await checkActiveFolderBinding(source.binding))return;
+   if(!active())return;
    const selectedScan=$('picker-status').dataset.scanning==='true';
-   ({docs,folders}=await collectLocal(checked=>{
-    if(selectedScan&&n===requestCounter&&(checked===1||checked%10===0))pickerStatus('正在讀取本機文件：已檢查 '+checked+' 份…',true);
-   }));
-   if(n===requestCounter&&selectedScan)pickerStatus(docs.length?(docs.some(d=>d.preview!=='ready')?'已找到 '+docs.length+' 份本機文件（含僅列名的檔案）。':'已讀取 '+docs.length+' 份本機文件。'):'沒有找到可預覽的檔案。支援 PDF、DOCX、PPTX、XLSX 和純文字（2 MB 以內）。');
+   const result=await collectLocal(source,checked=>{
+    if(selectedScan&&active()&&(checked===1||checked%10===0))pickerStatus('正在讀取本機文件：已檢查 '+checked+' 份…',true);
+   },active);
+   if(!result||!active())return;
+   if(source.binding&&(!await checkActiveFolderBinding(source.binding)||!active()))return;
+   ({docs,folders}=result);state.localFiles=result.files;state.stamps=result.stamps;
+   if(selectedScan)pickerStatus(docs.length?(docs.some(d=>d.preview!=='ready')?'已找到 '+docs.length+' 份本機文件（含僅列名的檔案）。':'已讀取 '+docs.length+' 份本機文件。'):'沒有找到可預覽的檔案。支援 PDF、DOCX、PPTX、XLSX 和純文字（2 MB 以內）。');
    $('folder-state').textContent=(state.root?.name||'選取的文件')+' · 只在瀏覽器本機讀取'+(state.root?'，自動檢查變更。':'；資料夾有變更時可重選。');
   }else if(staticPages){
    docs=[];folders=[];
@@ -515,16 +523,25 @@ async function load(){
   const prior=JSON.stringify([state.docs,state.folders]);
   state.docs=docs;state.folders=rawFolderSet(docs,folders);state.byId=new Map(state.docs.map(d=>[d.id,d]));
   if(prior!==JSON.stringify([state.docs,state.folders])||!$('items').childElementCount){categories();render();}
- }catch(err){if(n===requestCounter){const message=err.name==='NotAllowedError'?'需重新授權這個資料夾。':err.message;signal(message);if(state.picked)pickerStatus(message);}}
+ }catch(err){
+  if(n===requestCounter){
+   if(activeFolderBinding){markRememberedFolderError(err);return;}
+   const message=err.name==='NotAllowedError'?'需重新授權這個資料夾。':err.message;
+   signal(message);if(state.picked)pickerStatus(message);
+  }
+ }
  finally{scanning=false;if(needsLoad){needsLoad=false;load();}}
 }
-function switchFolder(dir,files){
+function switchFolder(dir,files,{binding=null}={}){
+ activeFolderBinding=binding;
  state.root=dir;state.chosen=files;state.picked=true;state.stamps=new Map();requestCounter++;needsLoad=scanning;
  if($('sop-storage').open)refreshSopStorage();
+ presentRememberedFolder();
  if(privateLan)$('restore-share').hidden=false;
  state.mode='all';state.kind='';state.selectedFolder='';state.expanded.clear();state.collapsedGroups.clear();$('query').value='';
  for(const b of $('formats').children)b.classList.toggle('selected',b.dataset.kind==='');
  for(const id of [...state.open.keys()])closeTab(id);
+ state.docs=[];state.folders=[];state.byId.clear();state.localFiles.clear();categories();render();
  signal('正在掃描選取資料夾…');pickerStatus('正在讀取本機文件…',true);load();
 }
 function renderTable(host,rows){
@@ -936,21 +953,202 @@ function pickerStatus(message,scanning=false){
  const status=$('picker-status');status.hidden=false;status.dataset.scanning=String(scanning);status.textContent=message;
 }
 const appleMobile=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const rememberFolderSupported=!appleMobile&&!/Android/i.test(navigator.userAgent)&&navigator.userAgentData?.mobile!==true&&
+ typeof window.showDirectoryPicker==='function'&&typeof window.indexedDB!=='undefined';
+let rememberedFolder=null,folderPreferenceMode='initial',folderPreferenceNotice='';
+let folderChoiceEpoch=0,scanAuthorizationEpoch=0,activeFolderBinding=null,folderWriteBusy=false,folderPermissionBusy=false,forgetBindingRevision=undefined;
+let folderChannel;
+if(rememberFolderSupported){
+ try{folderChannel=new BroadcastChannel('sop-browser-folder-remember-v1');}catch{}
+}
+const directoryHandle=handle=>handle?.kind==='directory'&&typeof handle.entries==='function'&&typeof handle.queryPermission==='function';
+const readFolderBinding=()=>folderBindingTransaction(null);
+function folderBindingTransaction(change){
+ return new Promise((resolve,reject)=>{
+  const request=indexedDB.open('sop-browser-folder-preferences',1);
+  let wasBlocked=false;
+  request.onupgradeneeded=()=>request.result.createObjectStore('preferences');
+  request.onerror=()=>reject(request.error);
+  request.onblocked=()=>{wasBlocked=true;reject(new Error('Folder storage is busy'));};
+  request.onsuccess=()=>{
+   const db=request.result;
+   if(wasBlocked){db.close();return;}
+   db.onversionchange=()=>db.close();
+   try{
+    const tx=db.transaction('preferences',change?'readwrite':'readonly');
+    const prefs=tx.objectStore('preferences');let result;
+    tx.oncomplete=()=>{db.close();resolve(result);};
+    tx.onabort=()=>{db.close();reject(tx.error??new Error('Folder storage transaction failed'));};
+    const req=prefs.get('lastFolder');
+    req.onsuccess=()=>{
+     const record=req.result??null;
+     if(!change){result=record;return;}
+     if((record?.revision??null)!==change.expected){result={applied:false,record};return;}
+     const next={revision:crypto.randomUUID(),handle:change.handle};
+     try{prefs.put(next,'lastFolder');result={applied:true,record:next};}
+     catch{tx.abort();}
+    };
+   }catch(error){db.close();reject(error);}
+  };
+ });
+}
+function presentRememberedFolder(){
+ if(!rememberFolderSupported)return;
+ $('remembered-folder').hidden=false;
+ const name=rememberedFolder?.handle?.name;
+ const status='remembered-folder-status';
+ const messages={
+  initial:'正在讀取資料夾記錄…',
+  none:'尚未記住資料夾。',
+  saved:'已記住：'+name+'。下次能否直接開啟，取決於瀏覽器的唯讀授權。',
+  prompt:'已記住：'+name+'。請重新授權資料夾。',
+  denied:'無法讀取「'+name+'」。請重新選取資料夾。',
+  removed:'找不到或未掛載「'+name+'」。請掛載後重新選取資料夾。',
+  unavailable:'無法記住資料夾。仍可手動選取本機資料夾。'
+ };
+ $(status).textContent=folderPreferenceNotice||messages[folderPreferenceMode];
+ $('remember-folder').disabled=folderWriteBusy||folderPreferenceMode==='initial'||folderPreferenceMode==='unavailable'||!directoryHandle(state.root);
+ $('restore-remembered-folder').hidden=folderPreferenceMode!=='prompt';
+ $('restore-remembered-folder').disabled=folderWriteBusy||folderPermissionBusy;
+ $('forget-folder').hidden=!name;
+ $('forget-folder').disabled=folderWriteBusy;
+ $('sop-storage-indexeddb').textContent=name?
+  '記住的資料夾：'+name+'。只存開啟記錄，不存檔案。':
+  'SOP 尚未保存資料夾。詞庫和譯文紀錄請到翻譯網頁管理。';
+}
+function cancelForgetBinding(){
+ forgetBindingRevision=undefined;$('forget-folder-confirm').hidden=true;
+}
+function userChoosesFolder(){
+ folderChoiceEpoch++;scanAuthorizationEpoch++;
+ folderPreferenceNotice='';cancelForgetBinding();presentRememberedFolder();
+ return folderChoiceEpoch;
+}
+function resetLocalSource(message){
+ activeFolderBinding=null;
+ state.root=null;state.chosen=null;state.picked=false;state.localFiles.clear();state.stamps=new Map();
+ requestCounter++;needsLoad=scanning;state.mode='all';state.kind='';state.selectedFolder='';state.expanded.clear();state.collapsedGroups.clear();$('query').value='';
+ for(const b of $('formats').children)b.classList.toggle('selected',b.dataset.kind==='');
+ for(const id of [...state.open.keys()])closeTab(id);
+ $('folder-state').textContent=privateLan?shareLabel:'請重新選擇本機資料夾。';
+ $('picker-status').hidden=true;$('restore-share').hidden=true;
+ state.docs=[];state.folders=[];state.byId.clear();categories();render();
+ if(message)pickerStatus(message);
+ if($('sop-storage').open)refreshSopStorage();
+ presentRememberedFolder();load();
+}
+function markRememberedFolderError(err){
+ folderPreferenceMode=err.name==='NotFoundError'?'removed':err.name==='NotAllowedError'?'prompt':'denied';
+ folderPreferenceNotice='';
+ resetLocalSource();
+}
+function bindingChanged(record){
+ scanAuthorizationEpoch++;cancelForgetBinding();
+ rememberedFolder=record;
+ folderPreferenceMode=record?.handle?'saved':'none';
+ folderPreferenceNotice=record?.handle?'另一個分頁已更新記住的資料夾：'+record.handle.name+'。下次開啟時會使用此記錄。':
+  '另一個分頁已忘記資料夾。';
+ if(activeFolderBinding&&activeFolderBinding!==record?.revision)resetLocalSource();
+ else presentRememberedFolder();
+}
+async function checkActiveFolderBinding(revision){
+ try{
+  const record=await readFolderBinding();
+  if(revision!==activeFolderBinding)return false;
+  if(record?.revision!==revision){bindingChanged(record);return false;}
+  return true;
+ }catch{
+  if(revision===activeFolderBinding){
+   folderPreferenceMode='unavailable';folderPreferenceNotice='';resetLocalSource();
+  }
+  return false;
+ }
+}
+async function activateRememberedFolder(record,epoch,ticket,granted){
+ if(!directoryHandle(record?.handle))return;
+ let permission;
+ try{permission=await granted;}catch{permission='denied';}
+ if(epoch!==folderChoiceEpoch||ticket!==scanAuthorizationEpoch)return;
+ let latest;
+ try{latest=await readFolderBinding();}catch{
+  if(epoch===folderChoiceEpoch&&ticket===scanAuthorizationEpoch){folderPreferenceMode='unavailable';presentRememberedFolder();}
+  return;
+ }
+ if(epoch!==folderChoiceEpoch||ticket!==scanAuthorizationEpoch)return;
+ if(latest?.revision!==record.revision){bindingChanged(latest);return;}
+ if(permission==='granted'){
+  folderPreferenceMode='saved';folderPreferenceNotice='';switchFolder(record.handle,null,{binding:record.revision});
+ }else{
+  folderPreferenceMode=permission==='prompt'?'prompt':'denied';folderPreferenceNotice='';presentRememberedFolder();
+ }
+}
+async function startupRememberedFolder(){
+ if(!rememberFolderSupported)return;
+ const epoch=folderChoiceEpoch,ticket=scanAuthorizationEpoch;
+ presentRememberedFolder();
+ let record;
+ try{record=await readFolderBinding();}catch{if(folderPreferenceMode==='initial'){folderPreferenceMode='unavailable';presentRememberedFolder();}return;}
+ // A picker can win before IndexedDB opens. Populate the controls without reopening
+ // the stored folder; only a still-current startup may use a remembered handle.
+ if(folderPreferenceMode!=='initial')return;
+ rememberedFolder=record;folderPreferenceMode=directoryHandle(record?.handle)?'saved':'none';presentRememberedFolder();
+ if(ticket!==scanAuthorizationEpoch||epoch!==folderChoiceEpoch||state.picked||!directoryHandle(record?.handle))return;
+ await activateRememberedFolder(record,epoch,ticket,Promise.resolve().then(()=>record.handle.queryPermission({mode:'read'})));
+}
+async function updateFolderBinding(handle,expected){
+ if(!rememberFolderSupported||folderWriteBusy)return;
+ folderWriteBusy=true;const chosen=folderChoiceEpoch;
+ scanAuthorizationEpoch++;cancelForgetBinding();presentRememberedFolder();
+ try{
+  const update=await folderBindingTransaction({handle,expected});
+  if(!update.applied){bindingChanged(update.record);return;}
+  rememberedFolder=update.record;folderPreferenceMode=handle?'saved':'none';folderPreferenceNotice='';
+  if(activeFolderBinding){
+   // Explicit save/forget only changes next startup. This tab retains its chosen folder.
+   activeFolderBinding=null;requestCounter++;needsLoad=scanning;
+   if(chosen===folderChoiceEpoch&&!scanning)load();
+  }
+  folderChannel?.postMessage('changed');
+ }catch{folderPreferenceNotice='沒能更新資料夾記錄。請確認瀏覽器允許本機儲存後再試一次。';}
+ finally{folderWriteBusy=false;presentRememberedFolder();}
+}
+$('remember-folder').onclick=()=>{
+ if(directoryHandle(state.root))updateFolderBinding(state.root,rememberedFolder?.revision??null);
+};
+$('restore-remembered-folder').onclick=()=>{
+ if(folderPermissionBusy||folderPreferenceMode!=='prompt'||!directoryHandle(rememberedFolder?.handle))return;
+ const record=rememberedFolder,epoch=folderChoiceEpoch,ticket=++scanAuthorizationEpoch;
+ folderPermissionBusy=true;presentRememberedFolder();
+ // The permission prompt must start before leaving this click handler.
+ let request;
+ try{request=record.handle.requestPermission({mode:'read'});}catch{request=Promise.resolve('denied');}
+ activateRememberedFolder(record,epoch,ticket,request).finally(()=>{folderPermissionBusy=false;presentRememberedFolder();});
+};
+$('forget-folder').onclick=()=>{
+ if(!rememberedFolder?.handle)return;
+ forgetBindingRevision=rememberedFolder.revision;$('forget-folder-confirm').hidden=false;
+ $('cancel-forget-folder').focus();
+};
+$('cancel-forget-folder').onclick=cancelForgetBinding;
+$('confirm-forget-folder').onclick=()=>{
+ const expected=forgetBindingRevision;
+ if(expected!==undefined)updateFolderBinding(null,expected);
+};
+if(folderChannel)folderChannel.onmessage=async event=>{
+ if(event.data!=='changed')return;
+ try{
+  const record=await readFolderBinding();
+  if(record?.revision!==rememberedFolder?.revision)bindingChanged(record);
+ }catch{}
+};
 $('picker-help').hidden=!appleMobile||privateLan;
 if(privateLan){
  $('folder-state').textContent=shareLabel;
  $('share-guide').hidden=false;
  $('pick-folder').textContent='選這台裝置的資料夾';
  $('restore-share').onclick=()=>{
-  state.root=null;state.chosen=null;state.picked=false;state.localFiles.clear();state.stamps=new Map();
-  if($('sop-storage').open)refreshSopStorage();
-  requestCounter++;needsLoad=scanning;state.mode='all';state.kind='';state.selectedFolder='';state.expanded.clear();state.collapsedGroups.clear();$('query').value='';
-  for(const b of $('formats').children)b.classList.toggle('selected',b.dataset.kind==='');
-  for(const id of [...state.open.keys()])closeTab(id);
-  $('folder-state').textContent=shareLabel;$('picker-status').hidden=true;$('restore-share').hidden=true;
-  state.docs=[];state.folders=[];state.byId.clear();categories();render();load();
- };
-}
+  userChoosesFolder();resetLocalSource();
+ };}
 $('pick-files').hidden=false;
 function noSelection(){pickerStatus('沒有選取文件。請重新選擇資料夾，或改選檔案。');}
 function selectFiles(input){
@@ -958,9 +1156,11 @@ function selectFiles(input){
  catch{pickerStatus('瀏覽器無法開啟選取視窗。請改選檔案，或換支援本機選取的瀏覽器。');}
 }
 $('pick-folder').onclick=async()=>{
+ const epoch=userChoosesFolder();
  if(typeof window.showDirectoryPicker==='function'){
-  try{const h=await window.showDirectoryPicker({mode:'read'});switchFolder(h,null);return;}
+  try{const h=await window.showDirectoryPicker({mode:'read'});if(epoch===folderChoiceEpoch)switchFolder(h,null);return;}
   catch(e){
+   if(epoch!==folderChoiceEpoch)return;
    if(e.name==='AbortError'){noSelection();return;}
    pickerStatus('目前無法開啟資料夾。請用「改選檔案」繼續。');return;
   }
@@ -969,13 +1169,13 @@ $('pick-folder').onclick=async()=>{
  pickerStatus('請在系統視窗選擇資料夾。沒有「打開」時，可以改選檔案。');
  selectFiles($('folder-files'));
 };
-$('pick-files').onclick=()=>selectFiles($('single-files'));
+$('pick-files').onclick=()=>{userChoosesFolder();selectFiles($('single-files'));};
 for(const input of [$('folder-files'),$('single-files')]){
  input.oncancel=noSelection;
  input.onchange=e=>{
   const snapshots=SopLocal.snapshots(e.target.files);
   e.target.value='';
-  if(snapshots.length)switchFolder(null,snapshots);
+  if(snapshots.length){userChoosesFolder();switchFolder(null,snapshots);}
   else pickerStatus('沒有選取可預覽的檔案。支援 PDF、DOCX、PPTX、XLSX 和純文字（2 MB 以內）。');
  };
 }
@@ -985,5 +1185,5 @@ $('folder-select').onchange=()=>selectFolder($('folder-select').value);
 $('quick').onclick=e=>{const b=e.target.closest('button');if(!b)return;approvedSearchEpoch++;state.mode=b.dataset.mode;state.selectedFolder='';categories();render();};
 $('formats').onclick=e=>{const b=e.target.closest('button');if(!b)return;approvedSearchEpoch++;state.kind=b.dataset.kind;for(const tab of $('formats').children)tab.classList.toggle('selected',tab===b);render();};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.active){if(regionSession){closeRegion({restoreFocus:true});e.preventDefault();return;}const drawer=[officeOverflow,pdfOverflow].find(x=>x.open);if(drawer){drawer.open=false;drawer.querySelector('summary').focus({preventScroll:true});e.preventDefault();return;}$('minimize').click();}if(e.key==='/'&&!e.target.matches('input,textarea,select')){e.preventDefault();$('query').focus();}});
-load();
+load();startupRememberedFolder();
 setInterval(()=>{if(!document.hidden)load()},3000);
