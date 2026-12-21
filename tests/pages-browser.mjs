@@ -141,7 +141,21 @@ try{
    localStorage.setItem('sop-future-unlisted','keep');
    localStorage.setItem('translator-shared-origin-sentinel','keep');
  });
- await page.getByText('本機儲存與清理',{exact:true}).click({timeout:2000});
+ // The hosted mobile WebKit runner can still be settling initial fonts
+ // and geometry when the first folder control becomes reachable.
+ await page.evaluate(()=>document.fonts?.ready.then(()=>undefined));
+ const storageToggle=page.locator('#sop-storage > summary');
+ assert.equal(await storageToggle.textContent(),'本機儲存與清理');
+ try{await storageToggle.click();}
+ catch(error){
+  console.error('Expected the SOP storage summary to be clickable; actual layout '+JSON.stringify(await storageToggle.evaluate(el=>{
+   const r=el.getBoundingClientRect();
+   const css=getComputedStyle(el);
+   return {width:r.width,height:r.height,top:r.top,display:css.display,visibility:css.visibility,viewportHeight:innerHeight};
+  }).catch(()=>null)));
+  throw error;
+ }
+ await page.locator('#sop-storage[open]').waitFor();
  await page.getByText(address,{exact:true}).waitFor();
  assert.match(await page.locator('#sop-storage-cache').textContent(),/沒有.*持久快取/);
  assert.match(await page.locator('#sop-storage-indexeddb').textContent(),/IndexedDB：SOP 未儲存/);
@@ -167,7 +181,7 @@ try{
  await page.getByRole('button',{name:'確認清除我的收藏'}).click();
  assert.deepEqual(await page.evaluate(()=>['sop-favorites','sop-future-unlisted','translator-shared-origin-sentinel'].map(k=>localStorage.getItem(k))),[null,'keep','keep']);
  assert.ok(await page.locator('#sop-storage').evaluate(e=>e.scrollWidth<=e.clientWidth),'Storage panel does not overflow mobile layout');
- await page.getByText('本機儲存與清理',{exact:true}).click();
+ await storageToggle.click();
  assert.deepEqual(unexpected,[]);assert.deepEqual(browserErrors,[]);
  if(process.argv.includes('--storage-only')){
    console.log('SOP storage regression passed.');
