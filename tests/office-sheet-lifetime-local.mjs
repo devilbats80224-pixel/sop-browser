@@ -1,14 +1,16 @@
+import {makeScratch,useScratch,closeServer,closeChild} from './test-scratch.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {spawn,spawnSync} from 'node:child_process';
 import {chromium} from 'playwright';
-import {mkdtemp,readFile,rm} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
+import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
-const root=await mkdtemp(join(tmpdir(),'sop-sheet-lifetime-'));
+const scratch=await makeScratch('sop-test-');
+const root=useScratch(scratch);
 let app,browser,pages;
 const staticPages=process.argv.includes('--pages');
+scratch.prepare(()=>browser?.close(),()=>closeChild(app),()=>closeServer(pages));
 try{
  assert.equal(spawnSync('python3',['tests/make_demo.py',root],{encoding:'utf8'}).status,0);
  const file=join(root,'demo-sop.xlsx'),before=await readFile(file);
@@ -89,4 +91,4 @@ try{
  await from.waitFor();assert.equal(await translated.count(),0);
  assert.deepEqual(await readFile(file),before);assert.deepEqual(outside,[]);
  console.log('PASS '+(staticPages?'packaged Pages':'LAN')+' office live sheet epoch; stale A→B and A→B→A, overlapping valid request, same-cell reuse, current-sheet undo, dock/tab hide and reopen, untouched source, no egress.');
-}finally{await browser?.close();app?.kill();pages?.closeAllConnections();pages?.close();await rm(root,{recursive:true,force:true});}
+}finally{await scratch.close();}

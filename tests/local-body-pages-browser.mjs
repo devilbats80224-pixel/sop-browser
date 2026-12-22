@@ -1,7 +1,7 @@
+import {makeScratch,useScratch,closeServer} from './test-scratch.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
-import {mkdtemp,readFile,rm,writeFile,mkdir} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
+import {readFile, writeFile, mkdir} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {chromium,devices} from 'playwright';
 import {pdfTool} from './pdf-toolbar-control.mjs';
@@ -19,8 +19,10 @@ function pdf(second,raster=false){
  return Buffer.from(bytes+'trailer\n<< /Size 8 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
 }
 const output=resolve(process.argv[2]??'pages-output');
-const root=await mkdtemp(join(tmpdir(),'sop-native-search-'));
+const scratch=await makeScratch('sop-test-');
+const root=useScratch(scratch);
 let server,browser,ctx,phase='stage';
+scratch.prepare(()=>ctx?.close(),()=>browser?.close(),()=>closeServer(server));
 try{
  const a=join(root,'A'),b=join(root,'B'),raster=join(root,'Raster'),bad=join(root,'Malformed');
  for(const f of [a,b,raster,bad])await mkdir(f);
@@ -101,4 +103,4 @@ try{
  assert.deepEqual(ext,[]);assert.deepEqual(unknown,[]);assert.deepEqual(errors,[]);
  console.log('PASS exact Pages picker opt-in, no pre-search, actual page 2, revoke, same-name byte replacement, raster/malformed refused, exactly one digest, no file/API/network traffic');
 }catch(e){console.error('SOP local native search first failing phase:',phase);throw e;}
-finally{await ctx?.close();await browser?.close();if(server)await new Promise(r=>server.close(r));await rm(root,{recursive:true,force:true});}
+finally{await scratch.close();}

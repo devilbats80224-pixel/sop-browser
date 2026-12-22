@@ -1,12 +1,13 @@
+import {makeScratch,useScratch,closeChild} from './test-scratch.mjs';
 import assert from 'node:assert/strict';
 import {chromium, devices, webkit} from 'playwright';
-import {mkdtemp, mkdir, writeFile, chmod, realpath, rm} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
+import {mkdir, writeFile, chmod, realpath} from 'node:fs/promises';
 import {join} from 'node:path';
 import {spawn, spawnSync} from 'node:child_process';
 import {once} from 'node:events';
 
-const dir=await realpath(await mkdtemp(join(tmpdir(),'sop-lan-test-')));
+const scratch=await makeScratch('sop-test-');
+const dir=useScratch(scratch);
 const root=join(dir,'share');
 const folder=join(root,'設備商','型號','腔室');
 const secret='synthetic-test-password-NOT-a-credential';
@@ -15,6 +16,7 @@ const run=(command,args)=>{
  const p=spawnSync(command,args,{encoding:'utf8'});
  assert.equal(p.status,0,p.stderr||p.error?.message);
 };
+scratch.prepare(()=>browser?.close(),()=>closeChild(server));
 try {
  await mkdir(folder,{recursive:true});
  await writeFile(join(dir,'secret'),secret,{mode:0o600});
@@ -156,8 +158,4 @@ try {
 } catch (e) {
  console.error('Failed step / case: '+phase+'; expected assertion behavior, actual: '+e.message);
  throw e;
-} finally {
- if(browser)await browser.close();
- if(server&&server.exitCode===null){server.kill();await once(server,'exit');}
- await rm(dir,{recursive:true,force:true});
-}
+} finally{await scratch.close();}

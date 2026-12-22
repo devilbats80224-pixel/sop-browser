@@ -1,14 +1,18 @@
 import assert from 'node:assert/strict';
 import {chromium,webkit,devices} from 'playwright';
-import {mkdtemp,mkdir,rename,copyFile,rm} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
+import {mkdir,rename,copyFile} from 'node:fs/promises';
+import {makeScratch,useScratch} from './test-scratch.mjs';
 import {join} from 'node:path';
 import {spawn,spawnSync} from 'node:child_process';
 import {once} from 'node:events';
 
-const tmp=await mkdtemp(join(tmpdir(),'sop-test-'));
+const scratch=await makeScratch('sop-test-');
+const tmp=useScratch(scratch);
 const vendor=join(tmp,'設備商','型號','腔室');
 let server,browser,phase='prepare';
+scratch.prepare(()=>browser?.close(),async()=>{
+  if(server&&server.exitCode===null&&server.signalCode===null&&server.pid){const closed=once(server,'exit');server.kill();await closed;}
+ });
 try {
  const python=process.env.PYTHON||'python3';
  const gen=spawnSync(python,['tests/make_demo.py',vendor],{encoding:'utf8'});
@@ -76,9 +80,7 @@ try {
  console.error('Failed step / case: '+phase+'; expected the behavior in the assertion, actual: '+e.message);
  throw e;
 } finally {
- if(browser)await browser.close();
- if(server&&server.exitCode===null){server.kill();await once(server,'exit');}
- await rm(tmp,{recursive:true,force:true});
+ await scratch.close();
 }
 
 // Run the private HTTPS regression in the existing required browser CI gate,

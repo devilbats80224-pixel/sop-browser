@@ -1,13 +1,14 @@
+import {makeScratch,useScratch,closeServer} from './test-scratch.mjs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {join,resolve} from 'node:path';
-import {tmpdir} from 'node:os';
 import {chromium,devices,webkit} from 'playwright';
 
 const packageRoot=resolve(process.argv[2]||'pages-output');
-const dir=await mkdtemp(join(tmpdir(),'sop-office-coverage-'));
+const scratch=await makeScratch('sop-test-');
+const dir=useScratch(scratch);
 const fixtures=join(dir,'fixture'),prefix='/sop-browser/';
 const browserErrors=[],outside=[],asset=new Set(['index.html','app.js','style.css','local-reader.js']);
 const server=createServer(async (req,res)=>{
@@ -21,6 +22,7 @@ const server=createServer(async (req,res)=>{
  }catch{res.writeHead(404).end();}
 });
 let browser,phase='fixture';
+scratch.prepare(()=>browser?.close(),()=>closeServer(server));
 try{
  execFileSync(process.env.PYTHON||'python3',['tests/office_coverage_fixtures.py',fixtures]);
  await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
@@ -112,4 +114,4 @@ try{
   }finally{await context.close();}
  }
 }catch(e){console.error('Office reader coverage failed at '+phase+': '+e.message);throw e;}
-finally{await browser?.close();server.closeAllConnections?.();server.close();await rm(dir,{recursive:true,force:true});}
+finally{await scratch.close();}

@@ -4,7 +4,7 @@ from pathlib import Path
 import runpy
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
+from sop_test_scratch import TemporaryDirectory
 from threading import Thread
 import unittest
 

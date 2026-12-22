@@ -2,7 +2,7 @@ import http.client
 import json
 import os
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from sop_test_scratch import TemporaryDirectory
 from threading import Thread
 import unittest
 from unittest.mock import patch

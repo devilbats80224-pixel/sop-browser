@@ -1,3 +1,4 @@
+import {makeScratch,useScratch,closeServer} from './test-scratch.mjs';
 import {webkit,devices} from 'playwright';
 import {pdfTool,closePdfTools} from './pdf-toolbar-control.mjs';
 
@@ -36,10 +37,13 @@ const server=createServer(async(req,res)=>{
   res.writeHead(200,{'content-type':type,'content-length':size});createReadStream(file).pipe(res);
  }catch{res.writeHead(404).end();}
 });
-await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
-const base='http://127.0.0.1:'+server.address().port;
+const scratch=await makeScratch('sop-test-');
+useScratch(scratch);
 let browser;
+scratch.prepare(()=>browser?.close(),()=>closeServer(server));
 try{
+ await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
+ const base='http://127.0.0.1:'+server.address().port;
  browser=await webkit.launch({headless:true});
  const mobile=true;
  const context=await browser.newContext({...(mobile?devices['iPhone 13']:{viewport:{width:1180,height:680}}),serviceWorkers:'block'});
@@ -132,4 +136,4 @@ try{
  assert.deepEqual(requests.filter(x=>x.startsWith('/offline-manual-translator/')),['/offline-manual-translator/sop-full.html?sopPageFocus=1']);
  assert.deepEqual(network,[]);assert.deepEqual(errors,[]);
  console.log('Visible page 3 receives one trusted WebKit region request while the viewer began on logical page 2.');
-}finally{await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+}finally{await scratch.close();}
