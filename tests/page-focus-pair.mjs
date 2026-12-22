@@ -1,3 +1,4 @@
+import {makeScratch,useScratch,closeServer} from './test-scratch.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
@@ -16,9 +17,12 @@ const server=createServer(async(req,res)=>{
  if(!(local?assets:peers).has(name))return res.writeHead(404).end();
  try{res.setHeader('Content-Type',name.endsWith('.html')?'text/html':name.endsWith('.css')?'text/css':'text/javascript');res.end(await readFile(join(local?sender:producer,name)));}catch{res.writeHead(404).end();}
 });
-await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+const scratch=await makeScratch('sop-test-');
+useScratch(scratch);
 let browser;
+scratch.prepare(()=>browser?.close(),()=>closeServer(server));
 try{
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
  browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true});
  const mobile=process.env.SOP_PAIR_MOBILE==='1';
  const ctx=await browser.newContext({viewport:{width:mobile?390:1240,height:900},deviceScaleFactor:1,isMobile:mobile,hasTouch:mobile});
@@ -92,4 +96,4 @@ try{
  await p.waitForTimeout(400);
  assert.deepEqual(sent,[]);assert.deepEqual(batch,[]);assert.deepEqual(outside,[]);assert.deepEqual(faults,[]);
  console.log(JSON.stringify({profile:mobile?'mobile-chromium':'desktop-chromium',selectedPages:cold,firstMs:coldMs,changed,sourceUnchanged:true,repeatPeerRequests:phases.length-1,fullReused:true,fullRequestsAfterExplicitGesture:sent,legacyObservedProgress:batch,externalRequests:outside.length}));
-}finally{await browser?.close();server.closeAllConnections();server.close();}
+}finally{await scratch.close();}

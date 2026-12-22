@@ -1,3 +1,4 @@
+import {makeScratch,useScratch,closeServer} from './test-scratch.mjs';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createServer} from 'node:http';
@@ -18,10 +19,13 @@ const server=createServer(async(req,res)=>{
  try{res.writeHead(200,{'content-type':assets.get(file)+'; charset=utf-8','cache-control':'no-store'}).end(await readFile(join(output,file)));}
  catch{res.writeHead(404).end();}
 });
-server.listen(0,'127.0.0.1');await once(server,'listening');
-const origin='http://127.0.0.1:'+server.address().port;
+const scratch=await makeScratch('sop-test-');
+useScratch(scratch);
 let browser;
+scratch.prepare(()=>browser?.close(),()=>closeServer(server));
 try{
+ server.listen(0,'127.0.0.1');await once(server,'listening');
+ const origin='http://127.0.0.1:'+server.address().port;
  browser=await chromium.launch(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{});
  const context=await browser.newContext({serviceWorkers:'block'});
  await context.route(/^https?:/,route=>new URL(route.request().url()).origin===origin?route.continue():(unexpected.push(route.request().url()),route.abort()));
@@ -174,7 +178,4 @@ try{
  assert.equal(await race.getByRole('button',{name:'預覽 Replacement-test',exact:true}).count(),0);
  assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
  console.log('SOP remembered-folder: desktop Chromium packaged origin, serialized handle, read only, opt-in, reload, grant/prompt/denied/moved, cancellation, stale chooser and cross-tab, isolated cleanup; synthetic fixture, no actual user data.');
-}finally{
- if(browser)await browser.close();
- server.closeAllConnections();await new Promise(resolve=>server.close(resolve));
-}
+}finally{await scratch.close();}

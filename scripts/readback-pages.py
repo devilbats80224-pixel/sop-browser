@@ -3,9 +3,9 @@ import argparse
 import json
 from pathlib import Path
 import runpy
-import tempfile
 import urllib.request
 
+TemporaryDirectory = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tests" / "sop_test_scratch.py"))["TemporaryDirectory"]
 verify = runpy.run_path(str(Path(__file__).with_name("verify-pages.py")))["verify"]
 
 
@@ -19,7 +19,7 @@ def readback(expected, commit, base):
     manifest = (expected / "build.json").read_bytes()
     assets = json.loads(manifest)["sha256"]
     opener = urllib.request.build_opener(NoRedirect, urllib.request.ProxyHandler({}))
-    with tempfile.TemporaryDirectory() as directory:
+    with TemporaryDirectory() as directory:
         target = Path(directory)
         for name in ["build.json", *sorted(assets)]:
             source = expected / name

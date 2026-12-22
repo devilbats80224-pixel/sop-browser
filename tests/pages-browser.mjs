@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {pdfTool,closePdfTools} from './pdf-toolbar-control.mjs';
 import {createServer} from 'node:http';
-import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
+import {readFile,rm,writeFile} from 'node:fs/promises';
+import {makeScratch,useScratch} from './test-scratch.mjs';
 import {resolve,join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {once} from 'node:events';
@@ -15,7 +15,8 @@ const android=avd||process.argv.includes('--android-profile');
 const mobile=ios||android;
 const roiWidth=Number(process.argv.find(x=>x.startsWith('--roi-width='))?.split('=')[1]??0);
 const output=resolve(process.argv.slice(2).find(x=>!x.startsWith('--'))||'pages-output');
-const tmp=await mkdtemp(join(tmpdir(),'sop-pages-'));
+const scratch=await makeScratch('sop-pages-');
+const tmp=useScratch(scratch);
 const folder=join(tmp,'測試資料夾');
 const fixture=join(folder,'設備商','機型','腔室');
 const literal='繁體中文 <img src="https://example.invalid/sop-preview-must-not-fetch.png">';
@@ -70,6 +71,12 @@ childFixtures.set(fullBridgePath,`<!doctype html><meta http-equiv="Content-Secur
  });
 </script>`);
 let server,browser,context,device,reverse,phase='load built Pages files';
+scratch.prepare(()=>browser?.close(),
+   async()=>{
+    try{if(device)try{await context?.close();}finally{await device.close();}}
+    finally{if(reverse)reverse.adb('reverse','--remove',reverse.port);}
+   },
+   async()=>{if(server?.listening){server.closeAllConnections();await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));}});
 try{
  const gen=spawnSync(process.env.PYTHON||'python3',['tests/make_demo.py',join(folder,'設備商','機型','腔室')],{encoding:'utf8'});
  assert.equal(gen.status,0,gen.stderr);
@@ -678,14 +685,7 @@ try{
  console.error('Failed step / case: '+phase+'; expected the behavior in the assertion, actual: '+error.message);
  throw error;
 }finally{
- try{
-   if(browser)await browser.close();
-   if(device)try{await context?.close();}finally{await device.close();}
- }finally{
-   if(reverse)reverse.adb('reverse','--remove',reverse.port);
-   if(server?.listening){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
-   await rm(tmp,{recursive:true,force:true});
- }
+ await scratch.close();
 }
 
 // Existing packaged-Pages CI also exercises a fresh mobile Chromium context.

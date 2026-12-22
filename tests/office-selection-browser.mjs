@@ -1,12 +1,13 @@
+import {makeScratch,useScratch,closeServer,closeChild} from './test-scratch.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {chromium} from 'playwright';
-import {mkdtemp,writeFile,rm,readFile} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
+import {writeFile, readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {spawn,spawnSync} from 'node:child_process';
-const root=await mkdtemp(join(tmpdir(),'sop-office-selection-'));
+const scratch=await makeScratch('sop-test-');
+const root=useScratch(scratch);
 let server,browser,staticServer;
 async function checkBold(page,body){
    const mixed=body.locator('.paragraph').filter({hasText:/^Before /});
@@ -33,6 +34,7 @@ async function checkBold(page,body){
    assert.equal(await mixed.textContent(),'Before Cotton swab after.');
    assert.equal(await mixed.locator('.office-inline-translation').count(),0);
 }
+scratch.prepare(()=>browser?.close(),()=>closeServer(staticServer),()=>closeChild(server));
 try{
  const gen=spawnSync('python3',['tests/make_demo.py',root],{encoding:'utf8'});
  assert.equal(gen.status,0,gen.stderr);
@@ -141,6 +143,4 @@ try{
  for(const [name,bytes] of originals)assert.deepEqual(await readFile(join(root,name)),bytes,name);
  assert.deepEqual(external,[]);
  console.log('Office local selection: LAN and packaged Pages; cross-bold known term, cross-block hold, undo, technical literals, zero external requests.');
-}finally{
- await browser?.close();staticServer?.close();if(server)server.kill();await rm(root,{recursive:true,force:true});
-}
+}finally{await scratch.close();}

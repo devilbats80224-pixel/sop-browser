@@ -1,15 +1,16 @@
+import {makeScratch,useScratch,closeServer} from './test-scratch.mjs';
 import assert from 'node:assert/strict';
 import {pdfTool} from './pdf-toolbar-control.mjs';
-import {readFile,stat,mkdtemp,copyFile,rm} from 'node:fs/promises';
+import {readFile, stat, copyFile} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {join,extname,resolve} from 'node:path';
-import {tmpdir} from 'node:os';
 import {createServer} from 'node:http';
 import {webkit,chromium,devices} from 'playwright';
 const [folder,source,profile='webkit',shot]=process.argv.slice(2),root=resolve(folder);
 const isDps=createHash("sha256").update(await readFile(source)).digest("hex")==="4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61";
-const mount=await mkdtemp(join(tmpdir(),'sop-browser-fixture-'));
+const scratch=await makeScratch('sop-test-');
+const mount=useScratch(scratch);
 await copyFile(source,join(mount,'public-manual.pdf'));
 const assets=new Set(['/sop-browser/index.html','/sop-browser/app.js','/sop-browser/local-reader.js','/sop-browser/style.css','/sop-browser/mobile-pdf.mjs','/sop-browser/pdf.min.mjs','/sop-browser/pdf.worker.min.mjs','/offline-manual-translator/sop-pdf.html','/offline-manual-translator/index.html']);
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css'};
@@ -17,9 +18,11 @@ const server=createServer(async(req,res)=>{
  const raw=new URL(req.url,'http://127.0.0.1').pathname;const path=raw.endsWith('/')?raw+'index.html':raw;
  if(!assets.has(path)||req.method!=='GET')return res.writeHead(404).end();
  const file=join(root,path);try{const size=(await stat(file)).size;res.writeHead(200,{'content-type':mime[extname(path)],'content-length':size});createReadStream(file).pipe(res);}catch{res.writeHead(404).end();}
-});await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
+});
 let browser;
+scratch.prepare(()=>browser?.close(),()=>closeServer(server));
 try{
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
  const verifySynthetic=process.env.SOP_REAL_RECEIVER_SMOKE==='1';
  const ios=profile==='webkit';browser=await (ios?webkit:chromium).launch(ios?{}:{executablePath:process.env.CHROME_PATH});
  const c=await browser.newContext(ios?devices['iPhone 13']:profile==='android'?devices['Pixel 7']:{viewport:{width:1250,height:650}});
@@ -105,7 +108,8 @@ try{
  assert.deepEqual(outside,[]);
  assert.deepEqual(errors,[]);
  console.log(JSON.stringify({profile,...rendered,translatedPageMs:p2ReadyMs,fullPagesMs,outsideRequests:outside.length}));
-}finally{await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r));await rm(mount,{recursive:true,force:true});}
+}finally{await scratch.close();}
+
 
 // The checked-out sender may ship its cold rectangle workflow only when the
 // deployed peer supports the pinned exact selected whole-page receiver.

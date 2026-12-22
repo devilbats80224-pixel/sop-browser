@@ -1,3 +1,4 @@
+import {makeScratch,useScratch,closeServer} from './test-scratch.mjs';
 import {chromium,devices} from 'playwright';
 import {pdfTool} from './pdf-toolbar-control.mjs';
 
@@ -27,10 +28,13 @@ const server=createServer(async(req,res)=>{
   res.writeHead(200,{'content-type':type,'content-length':size});createReadStream(file).pipe(res);
  }catch{res.writeHead(404).end();}
 });
-await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
-const base='http://127.0.0.1:'+server.address().port;
+const scratch=await makeScratch('sop-test-');
+useScratch(scratch);
 let browser;
+scratch.prepare(()=>browser?.close(),()=>closeServer(server));
 try{
+ await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
+ const base='http://127.0.0.1:'+server.address().port;
  browser=await chromium.launch({executablePath:process.env.CHROME_PATH,args:['--disable-background-networking','--disable-component-update']});
  const mobile=process.env.ROI_MOBILE==='1';
  const context=await browser.newContext({...(mobile?devices['Pixel 7']:{viewport:{width:1180,height:680}}),serviceWorkers:'block'});
@@ -199,4 +203,4 @@ try{
  console.log(JSON.stringify({profile:mobile?'mobile Chromium touch':'Chrome desktop',page:2,verifiedTile:true,positioned:proof.positioned,
   transparentPixels:proof.pixels-proof.opaque,unchangedOriginal:true,unchangedPageZoomScroll:true,undo:true,overlappingArtworkPreserved:true,mixedSelectionHold:held.reason,actualGlyphCollision:collision.reason,
   samePreview:true,visibleTranslator:false,outsideRequests:network.length,persistentWrites:0}));
-}finally{await browser?.close();server.close();}
+}finally{await scratch.close();}

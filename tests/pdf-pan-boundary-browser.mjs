@@ -1,13 +1,15 @@
+import {makeScratch,useScratch,closeServer} from './test-scratch.mjs';
 import assert from 'node:assert/strict';
-import {readFile, mkdtemp,rm} from 'node:fs/promises';
+import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {join,resolve} from 'node:path';
-import {tmpdir} from 'node:os';
 import {once} from 'node:events';
 import {spawnSync} from 'node:child_process';
 import {chromium,devices} from 'playwright';
 import {pdfTool,closePdfTools} from './pdf-toolbar-control.mjs';
-const root=resolve(process.argv[2]??'pages-output'),tmp=await mkdtemp(join(tmpdir(),'sop-pan-'));
+const root=resolve(process.argv[2]??'pages-output');
+const scratch=await makeScratch('sop-test-');
+const tmp=useScratch(scratch);
 const gen=spawnSync('python3',['tests/make_demo.py','--bridge-smoke',tmp],{encoding:'utf8'});
 assert.equal(gen.status,0,gen.stderr);
 const assets=['index.html','app.js','local-reader.js','style.css','mobile-pdf.mjs','pdf.min.mjs','pdf.worker.min.mjs'];
@@ -16,9 +18,11 @@ const server=createServer(async(req,res)=>{
  if(!assets.includes(name))return res.writeHead(404).end();
  res.writeHead(200,{'Content-Type':name.endsWith('.html')?'text/html':name.endsWith('.css')?'text/css':'text/javascript'}).end(await readFile(join(root,name)));
 });
-server.listen(0,'127.0.0.1');await once(server,'listening');
-const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
+let browser;
+scratch.prepare(()=>browser?.close(),()=>closeServer(server));
 try{
+ server.listen(0,'127.0.0.1');await once(server,'listening');
+ browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
  for(const [label,options] of [['Pixel7 touch',devices['Pixel 7']],['desktop',{viewport:{width:1100,height:780}}]]){
   const ctx=await browser.newContext(options),page=await ctx.newPage(),origin='http://127.0.0.1:'+server.address().port,egress=[];
   await page.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():(egress.push(r.request().url()),r.abort()));
@@ -57,4 +61,4 @@ try{
   assert.equal(await page.getByRole('spinbutton',{name:'PDF 頁碼'}).inputValue(),'2');
   assert.deepEqual(egress,[]);await ctx.close();
  }
-}finally{await browser.close();server.close();await rm(tmp,{recursive:true,force:true});}
+}finally{await scratch.close();}

@@ -1,3 +1,4 @@
+from sop_test_scratch import TemporaryDirectory
 import base64, http.client, os, ssl, subprocess, tempfile, threading, unittest
 from pathlib import Path
 from contextlib import closing
@@ -8,7 +9,7 @@ from make_demo import pdf, docx, pptx, xlsx
 
 class LanTests(unittest.TestCase):
     def test_https_auth_read_only_and_confinement(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with TemporaryDirectory() as tmp:
             base=Path(tmp).resolve()
             root=base/'documents'
             docs=root/'Vendor'/'Model'/'Chamber'
@@ -72,7 +73,7 @@ class LanTests(unittest.TestCase):
                     server.shutdown();t.join()
 
     def test_lan_mode_refuses_partial_config_or_wildcard_bind(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with TemporaryDirectory() as tmp:
             with self.assertRaises(ValueError):
                 make_server(tmp,None,0,lan_host='127.0.0.1')
             with self.assertRaises(ValueError):
@@ -80,7 +81,7 @@ class LanTests(unittest.TestCase):
 
 
     def test_explicit_smb_root_fails_closed_before_mount_and_after_mount_loss(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with TemporaryDirectory() as tmp:
             p=Path(tmp).resolve()
             mount=p/'mount'
             docs=mount/'approved'

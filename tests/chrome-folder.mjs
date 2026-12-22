@@ -1,18 +1,22 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
-import {mkdtemp, mkdir, readFile, rename, rm} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
+import { mkdir, readFile, rename} from 'node:fs/promises';
+import {makeScratch,useScratch} from './test-scratch.mjs';
 import {join} from 'node:path';
 import {spawn, spawnSync} from 'node:child_process';
 import {once} from 'node:events';
 
-const tmp=await mkdtemp(join(tmpdir(),'sop-picker-'));
+const scratch=await makeScratch('sop-picker-');
+const tmp=useScratch(scratch);
 const folder=join(tmp,'選取資料夾');
 const legacy=join(folder,'amat','測試設備','腔室');
 const types={docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
  pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',
  xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',pdf:'application/pdf'};
 let browser,server,phase='準備測試文件';
+scratch.prepare(()=>browser?.close(),async()=>{
+  if(server&&server.exitCode===null&&server.signalCode===null&&server.pid){const closed=once(server,'exit');server.kill();await closed;}
+ });
 try {
  const python=process.env.PYTHON||'python3';
  const gen=spawnSync(python,['tests/make_demo.py',legacy],{encoding:'utf8'});
@@ -119,7 +123,5 @@ try {
  console.error('Failed step / case: '+phase+'; expected the behavior in the assertion; actual: '+error.message);
  throw error;
 } finally {
- if(browser)await browser.close();
- if(server&&server.exitCode===null){server.kill();await once(server,'exit');}
- await rm(tmp,{recursive:true,force:true});
+ await scratch.close();
 }

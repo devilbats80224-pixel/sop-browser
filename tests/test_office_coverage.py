@@ -1,3 +1,4 @@
+from sop_test_scratch import TemporaryDirectory
 import tempfile
 import unittest
 from pathlib import Path
@@ -6,7 +7,7 @@ from office_coverage_fixtures import write
 
 class OfficeCoverage(unittest.TestCase):
     def test_extended_reader_ranges_and_explicit_partial_metadata(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with TemporaryDirectory() as tmp:
             root=Path(tmp);write(root)
             word=preview(root/'word-complete.docx')
             self.assertEqual(word['blocks'][0]['rows'][-1][-1],'W205-2')
