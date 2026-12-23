@@ -233,3 +233,5 @@ body[data-reading=true].with-workspace .shell.has-preview .preview{inset:0;borde
 .storage-rows dt{font-weight:650}.storage-rows dt span{padding-inline-start:.45rem;font-weight:400}
 .storage-rows dd{margin:0}.storage-rows button{display:block;margin-block-start:.3rem}
 .storage-panel [role=status]:empty{display:none}
+
+.preview-source-status{margin:0;padding:5px 12px;font-size:12px;color:#264b60;background:#eef7fb;border-bottom:1px solid #cdd8e4;overflow-wrap:anywhere}
