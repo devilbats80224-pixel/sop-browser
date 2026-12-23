@@ -30,7 +30,7 @@ if(staticPages&&workspace){
  $('reader-workspace-translate').onclick=()=>setWorkspace('translation');
 }
 
-const state={docs:[],byId:new Map(),open:new Map(),localFiles:new Map(),localHints:new Map(),stamps:new Map(),folders:[],selectedFolder:"",expanded:new Set(),collapsedGroups:new Set(),root:null,chosen:null,picked:false,active:null,mode:'all',kind:''};
+const state={docs:[],byId:new Map(),open:new Map(),localFiles:new Map(),localHints:new Map(),stamps:new Map(),folders:[],selectedFolder:"",expanded:new Set(),collapsedGroups:new Set(),root:null,chosen:null,chosenRootName:null,picked:false,active:null,mode:'all',kind:''};
 const read=k=>{try {const v=JSON.parse(localStorage.getItem('sop-'+k)||'[]');return Array.isArray(v)?v:[];} catch{return [];}};
 const save=(k,rows)=>{try{localStorage.setItem('sop-'+k,JSON.stringify(rows));}catch{}if($('sop-storage').open)refreshSopStorage();};
 // The translator shares this origin. Only these SOP keys may be cleared here.
@@ -39,7 +39,7 @@ const hasSopStorageKey=key=>Object.hasOwn(sopStorageLabels,key);
 let requestedSopClear=null;
 function refreshSopStorage(){
  $('sop-storage-origin').textContent=location.origin;
- $('sop-storage-folder').textContent=(state.root?.name?state.root.name+' · ':state.picked?'已選取本機文件 · ':'未選取本機資料夾 · ')+
+ $('sop-storage-folder').textContent=((state.root?.name||state.chosenRootName)?(state.root?.name||state.chosenRootName)+' · ':state.picked?'已選取本機文件 · ':'未選取本機資料夾 · ')+
   '只在這個分頁讀取，不保存完整路徑。';
  for(const el of $('sop-storage').querySelectorAll('[data-storage-amount]')){
   const key=el.dataset.storageAmount;
@@ -394,13 +394,13 @@ function toggle(id){
  const rows=read('favorites');save('favorites',rows.includes(id)?rows.filter(x=>x!==id):[id,...rows]);render();
 }
 function renderFolderScope(folder){
- const trail=$('scope-path');trail.replaceChildren();trail.hidden=!folder&&!state.root;
+ const trail=$('scope-path');trail.replaceChildren();trail.hidden=!folder&&!state.root&&!state.chosenRootName;
  if(trail.hidden)return;
  const segments=folder?folder.split('/'):[];
  const parents=['',...segments.map((_,i)=>segments.slice(0,i+1).join('/'))];
  for(const [i,path] of parents.entries()){
   if(i)trail.append(make('span','scope-divider','›'));
-  const caption=path?segments[i-1]:(state.root?.name||'全部資料夾');
+  const caption=path?segments[i-1]:(state.root?.name||state.chosenRootName||'全部資料夾');
   if(path===folder){const here=make('span','scope-current',caption);here.setAttribute('aria-current','location');trail.append(here);}
   else {const b=make('button','scope-up',caption);b.type='button';b.onclick=()=>selectFolder(path);trail.append(b);}
  }
@@ -510,7 +510,7 @@ async function load(){
    if(source.binding&&(!await checkActiveFolderBinding(source.binding)||!active()))return;
    ({docs,folders}=result);state.localFiles=result.files;state.stamps=result.stamps;
    if(selectedScan)pickerStatus(docs.length?(docs.some(d=>d.preview!=='ready')?'已找到 '+docs.length+' 份本機文件（含僅列名的檔案）。':'已讀取 '+docs.length+' 份本機文件。'):'沒有找到可預覽的檔案。支援 PDF、DOCX、PPTX、XLSX 和純文字（2 MB 以內）。');
-   $('folder-state').textContent=(state.root?.name||'選取的文件')+' · 只在瀏覽器本機讀取'+(state.root?'，自動檢查變更。':'；資料夾有變更時可重選。');
+   presentFolderLocation();
   }else if(staticPages){
    docs=[];folders=[];
   }else{
@@ -532,9 +532,18 @@ async function load(){
  }
  finally{scanning=false;if(needsLoad){needsLoad=false;load();}}
 }
-function switchFolder(dir,files,{binding=null}={}){
+function presentFolderLocation(){
+ const name=state.root?.name||state.chosenRootName;
+ const canStart=state.picked&&state.root?.kind==='directory'&&typeof state.root.entries==='function'&&typeof state.root.isSameEntry==='function'&&typeof window.showDirectoryPicker==='function';
+ $('open-current-folder').hidden=!canStart;
+ const help=$('folder-location-help');help.hidden=!state.picked;
+ if(!state.picked)return;
+ $('folder-state').textContent=(name?'目前本機根資料夾：'+name:'目前選取的本機文件')+' · 只在瀏覽器本機唯讀'+(state.root?'，自動檢查變更。':'；有變更時可重選。');
+ help.textContent='顯示資料夾名稱與其下的相對位置，不是完整磁碟路徑。瀏覽器不能直接開啟 Finder 或檔案總管。'+(canStart?'「從目前資料夾重新選取」會嘗試在這個根資料夾開啟系統選取視窗。':'這個選取方式無法指定系統選取視窗的起始資料夾；仍可手動選取。');
+}
+function switchFolder(dir,files,{binding=null,rootName=null}={}){
  activeFolderBinding=binding;
- state.root=dir;state.chosen=files;state.picked=true;state.stamps=new Map();requestCounter++;needsLoad=scanning;
+ state.root=dir;state.chosen=files;state.chosenRootName=dir?null:rootName;state.picked=true;presentFolderLocation();state.stamps=new Map();requestCounter++;needsLoad=scanning;
  if($('sop-storage').open)refreshSopStorage();
  presentRememberedFolder();
  if(privateLan)$('restore-share').hidden=false;
@@ -1026,7 +1035,7 @@ function userChoosesFolder(){
 }
 function resetLocalSource(message){
  activeFolderBinding=null;
- state.root=null;state.chosen=null;state.picked=false;state.localFiles.clear();state.stamps=new Map();
+ state.root=null;state.chosen=null;state.chosenRootName=null;state.picked=false;presentFolderLocation();state.localFiles.clear();state.stamps=new Map();
  requestCounter++;needsLoad=scanning;state.mode='all';state.kind='';state.selectedFolder='';state.expanded.clear();state.collapsedGroups.clear();$('query').value='';
  for(const b of $('formats').children)b.classList.toggle('selected',b.dataset.kind==='');
  for(const id of [...state.open.keys()])closeTab(id);
@@ -1155,27 +1164,44 @@ function selectFiles(input){
  try{input.click();}
  catch{pickerStatus('瀏覽器無法開啟選取視窗。請改選檔案，或換支援本機選取的瀏覽器。');}
 }
-$('pick-folder').onclick=async()=>{
+async function chooseLocalFolder(startIn=null){
+ if(startIn&&state.root!==startIn)return;
  const epoch=userChoosesFolder();
  if(typeof window.showDirectoryPicker==='function'){
-  try{const h=await window.showDirectoryPicker({mode:'read'});if(epoch===folderChoiceEpoch)switchFolder(h,null);return;}
-  catch(e){
+  try{
+   const h=await window.showDirectoryPicker(SopLocal.directoryPickerOptions(startIn));
    if(epoch!==folderChoiceEpoch)return;
-   if(e.name==='AbortError'){noSelection();return;}
-   pickerStatus('目前無法開啟資料夾。請用「改選檔案」繼續。');return;
+   if(startIn){
+    if(state.root!==startIn)return;
+    let same;try{same=await startIn.isSameEntry(h);}catch{}
+    if(epoch!==folderChoiceEpoch)return;
+    if(typeof same!=='boolean'||state.root!==startIn){pickerStatus('無法核對目前資料夾，已保留內容；可用「選擇本機資料夾」。');return;}
+    if(same){pickerStatus('仍使用目前資料夾，已保留預覽與篩選。');return;}
+   }
+   switchFolder(h,null);return;
+  }catch(e){
+   if(epoch!==folderChoiceEpoch)return;
+   if(e.name==='AbortError'){if(startIn)pickerStatus('已取消，保留目前資料夾、預覽及篩選。');else noSelection();return;}
+   pickerStatus(startIn?'無法從目前資料夾開啟選取視窗，已保留目前內容；可用「選擇本機資料夾」。':'目前無法開啟資料夾。請用「改選檔案」繼續。');return;
   }
  }
+ if(startIn){pickerStatus('此瀏覽器無法從目前資料夾直接開啟選取視窗。');return;}
  if(!('webkitdirectory' in $('folder-files'))){pickerStatus('這個瀏覽器不支援選取資料夾。請用「改選檔案」。');return;}
  pickerStatus('請在系統視窗選擇資料夾。沒有「打開」時，可以改選檔案。');
  selectFiles($('folder-files'));
+}
+$('pick-folder').onclick=()=>chooseLocalFolder();
+$('open-current-folder').onclick=()=>{
+ if(state.picked&&state.root?.kind==='directory'&&typeof state.root.entries==='function'&&typeof state.root.isSameEntry==='function')chooseLocalFolder(state.root);
 };
 $('pick-files').onclick=()=>{userChoosesFolder();selectFiles($('single-files'));};
 for(const input of [$('folder-files'),$('single-files')]){
  input.oncancel=noSelection;
  input.onchange=e=>{
+  const rootName=input.id==='folder-files'?SopLocal.folderRootName(e.target.files):null;
   const snapshots=SopLocal.snapshots(e.target.files);
   e.target.value='';
-  if(snapshots.length){userChoosesFolder();switchFolder(null,snapshots);}
+  if(snapshots.length){userChoosesFolder();switchFolder(null,snapshots,{rootName});}
   else pickerStatus('沒有選取可預覽的檔案。支援 PDF、DOCX、PPTX、XLSX 和純文字（2 MB 以內）。');
  };
 }
