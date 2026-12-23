@@ -42,6 +42,25 @@ window.SopLocal=(()=>{
    }
   }
  }
+ // Only the browser-provided relative root name is observable. Do not
+ // derive a disk/drive/parent path or accept a mixed file selection.
+ function folderRootName(files){
+  let root=null;
+  for(const file of files){
+   const value=file?.webkitRelativePath;
+   if(typeof value!=='string')return null;
+   const parts=value.split('/');
+   if(parts.length<2||parts.some(p=>!p||p==='.'||p==='..'||p.includes('\\'))||/^[A-Za-z]:$/.test(parts[0]))return null;
+   if(root!==null&&root!==parts[0])return null;
+   root=parts[0];
+  }
+  return root;
+ }
+ function directoryPickerOptions(handle=null){
+  if(handle===null)return {mode:'read'};
+  if(handle?.kind!=='directory'||typeof handle.entries!=='function')throw TypeError('Expected current directory handle');
+  return {mode:'read',startIn:handle};
+ }
  function snapshots(files){
   const folders=new Set(),documents=[];
   for(const file of files){
@@ -225,5 +244,5 @@ window.SopLocal=(()=>{
   if(unsafe(value))throw Error('無法讀取純文字；文件含有不支援的控制字元。');
   return {text:value};
  }
- return {walk,snapshots,digest,office,text,previewStatus,isText:k=>textKinds.has(k)};
+ return {walk,snapshots,folderRootName,directoryPickerOptions,digest,office,text,previewStatus,isText:k=>textKinds.has(k)};
 })();

@@ -31,12 +31,25 @@ try{
  await context.route(/^https?:/,route=>new URL(route.request().url()).origin===origin?route.continue():(unexpected.push(route.request().url()),route.abort()));
  await context.addInitScript(()=>{
   const permitted=mode=>{if(mode?.mode!=='read')throw Error('Only read permission is allowed');};
-  globalThis.fixtureCalls={picker:0,query:0,request:0,scan:[]};
+  globalThis.fixtureCalls={picker:0,query:0,request:0,scan:[],pickerStarts:[],pickerResolved:0};
+  const nativeCompare=FileSystemDirectoryHandle.prototype.isSameEntry;
+  const compare=async function(other){
+   if(sessionStorage.getItem('fixture-compare')==='throw')throw Error('Fixture same-entry observation refused');
+   return nativeCompare.call(this,other);
+  };
+  FileSystemDirectoryHandle.prototype.isSameEntry=compare;
+  globalThis.fixtureRestoreCompare=()=>{FileSystemDirectoryHandle.prototype.isSameEntry=compare;};
   globalThis.showDirectoryPicker=async options=>{
    permitted(options);globalThis.fixtureCalls.picker++;
+   if(!navigator.userActivation.isActive)throw Error('Folder picker requires direct user gesture');
+   if(options.startIn!==undefined&&!(options.startIn instanceof FileSystemDirectoryHandle))throw Error('Must start in the actual selected directory handle');
+   globalThis.fixtureCalls.pickerStarts.push(options.startIn?.name??null);
+   if(options.startIn&&sessionStorage.getItem('fixture-compare')==='missing')FileSystemDirectoryHandle.prototype.isSameEntry=undefined;
+   if(options.startIn&&globalThis.fixtureHoldPicker)await globalThis.fixtureHoldPicker;
    if(sessionStorage.getItem('fixture-pick')==='cancel')throw new DOMException('Cancelled','AbortError');
    const hub=await navigator.storage.getDirectory();
-   return hub.getDirectoryHandle(sessionStorage.getItem('fixture-pick')??'Primary',{create:true});
+   const selected=await hub.getDirectoryHandle(sessionStorage.getItem('fixture-pick')??'Primary',{create:true});
+   globalThis.fixtureCalls.pickerResolved++;return selected;
   };
   FileSystemDirectoryHandle.prototype.queryPermission=async options=>{
    permitted(options);globalThis.fixtureCalls.query++;
@@ -87,6 +100,7 @@ try{
  await text(page,'remembered-folder-status',/尚未記住資料夾/);
  assert.equal(await stored(page),null,'No binding on first visit');
  assert.equal(await optional(page).isEnabled(),false,'No remembering before a directory is chosen');
+ assert.equal(await page.locator('#open-current-folder').isVisible(),false);
  await page.evaluate(async()=>{
   const hub=await navigator.storage.getDirectory();
   for(const name of ['Primary','Replacement']){
@@ -102,6 +116,35 @@ try{
  await select(page);
  await text(page,'folder-state',/Primary/);
  await page.getByRole('button',{name:'預覽 Primary-test',exact:true}).waitFor();
+ const reopen=page.getByRole('button',{name:'從目前資料夾重新選取',exact:true});
+ await reopen.waitFor();
+ await text(page,'folder-location-help',/相對位置.*不是完整磁碟路徑/);
+ await page.locator('#folder-select').selectOption('機型A');
+ await page.getByRole('button',{name:'預覽 Primary-test',exact:true}).click();
+ await page.locator('#minimize').click();
+ assert.equal(await page.locator('.dock-tab').count(),1);
+ await page.evaluate(()=>sessionStorage.setItem('fixture-pick','cancel'));
+ await reopen.click();
+ await text(page,'picker-status',/已取消.*保留目前資料夾/);
+ assert.deepEqual(await page.evaluate(()=>fixtureCalls.pickerStarts),[null,'Primary']);
+ assert.equal(await page.locator('#folder-select').inputValue(),'機型A');
+ assert.equal(await page.locator('.dock-tab').count(),1);
+ assert.equal(await stored(page),null,'Opening current picker does not remember it');
+ await page.evaluate(()=>sessionStorage.removeItem('fixture-pick'));
+ await reopen.click();
+ await text(page,'picker-status',/仍使用目前資料夾/);
+ assert.deepEqual(await page.evaluate(()=>fixtureCalls.pickerStarts),[null,'Primary','Primary']);
+ assert.equal(await page.locator('#folder-select').inputValue(),'機型A');
+ assert.equal(await page.locator('.dock-tab').count(),1);
+ for(const compare of ['throw','missing']){
+  await page.evaluate(mode=>sessionStorage.setItem('fixture-compare',mode),compare);
+  await reopen.click();
+  await text(page,'picker-status',/無法核對目前資料夾.*保留內容/);
+  assert.equal(await page.locator('#folder-select').inputValue(),'機型A');
+  assert.equal(await page.locator('.dock-tab').count(),1);
+  assert.equal(await stored(page),null);
+  await page.evaluate(()=>{sessionStorage.removeItem('fixture-compare');fixtureRestoreCompare();});
+ }
  await page.reload();
  await text(page,'remembered-folder-status',/尚未記住資料夾/);
  assert.equal(await page.getByRole('button',{name:'預覽 Primary-test',exact:true}).count(),0,'Picker alone does not persist');
@@ -158,12 +201,27 @@ try{
  await scanRace.getByRole('button',{name:'預覽 Replacement-test',exact:true}).waitFor();
  assert.equal(await scanRace.getByRole('button',{name:'預覽 Primary-test',exact:true}).count(),0);
  await scanRace.close();
+ // A real in-flight startIn picker must not revive the old remembered
+ // handle after another tab replaces the binding (no local chooser epoch change).
+ await page.evaluate(()=>{
+  sessionStorage.removeItem('fixture-pick');
+  globalThis.fixtureHoldPicker=new Promise(resolve=>{globalThis.fixtureReleasePicker=resolve;});
+ });
+ await page.getByRole('button',{name:'從目前資料夾重新選取',exact:true}).click();
+ await page.waitForFunction(()=>fixtureCalls.pickerStarts.includes('Primary'));
  // An explicit newer choice may replace the binding; the current folder of a tab
  // that only auto-restored the old grant must not remain accessible via the stale scan.
  await optional(race).click();
  await text(race,'remembered-folder-status',/已記住：Replacement/);
  await text(page,'remembered-folder-status',/另一個分頁/);
  assert.equal(await page.getByRole('button',{name:'預覽 Primary-test',exact:true}).count(),0);
+ await page.evaluate(()=>{fixtureReleasePicker();globalThis.fixtureHoldPicker=null;});
+ // Wait for actual returned handle rather than a timing guess; reset scope
+ // stays empty after the pending chooser promise resolves.
+ await page.waitForFunction(()=>fixtureCalls.pickerResolved===1);
+ assert.equal(await page.getByRole('button',{name:'預覽 Primary-test',exact:true}).count(),0);
+ assert.equal(await page.locator('#open-current-folder').isVisible(),false);
+ assert.equal((await stored(page)).name,'Replacement');
  await race.locator('#sop-storage > summary').click();
  await text(race,'sop-storage-indexeddb',/Replacement/);
  await race.getByRole('button',{name:'忘記資料夾',exact:true}).click();
