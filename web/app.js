@@ -538,7 +538,7 @@ function presentFolderLocation(){
  $('open-current-folder').hidden=!canStart;
  const help=$('folder-location-help');help.hidden=!state.picked;
  if(!state.picked)return;
- $('folder-state').textContent=(name?'目前本機根資料夾：'+name:'目前選取的本機文件')+' · 只在瀏覽器本機唯讀'+(state.root?'，自動檢查變更。':'；有變更時可重選。');
+ $('folder-state').textContent=(name?'目前本機根資料夾：'+name:'目前選取的本機文件')+' · 只在瀏覽器本機讀取（唯讀）'+(state.root?'，自動檢查變更。':'；有變更時可重選。');
  help.textContent='顯示資料夾名稱與其下的相對位置，不是完整磁碟路徑。瀏覽器不能直接開啟 Finder 或檔案總管。'+(canStart?'「從目前資料夾重新選取」會嘗試在這個根資料夾開啟系統選取視窗。':'這個選取方式無法指定系統選取視窗的起始資料夾；仍可手動選取。');
 }
 function switchFolder(dir,files,{binding=null,rootName=null}={}){
