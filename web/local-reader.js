@@ -42,6 +42,38 @@ window.SopLocal=(()=>{
    }
   }
  }
+ // Per-user-open current file proof. A scan's path/size/time stamp is
+ // only an index optimization, never a current-content proof.
+ async function verifyPreviewSource(root,entry,active){
+  const parts=typeof entry?.path==='string'?entry.path.split('/'):[];
+  if(root?.kind!=='directory'||entry.preview!=='ready'||typeof active!=='function'||
+     !parts.length||parts.length>23||parts.some(x=>!x||x.startsWith('.')||x.startsWith('~$')||x.includes('\\'))||/^[A-Za-z]:$/.test(parts[0]))throw Error('無法核對目前檔案位置。');
+  let handle=root;
+  for(const [i,name] of parts.entries()){
+   if(!active())return null;
+   const kind=i===parts.length-1?'file':'directory',method=kind==='file'?'getFileHandle':'getDirectoryHandle';
+   let next;
+   if(typeof handle[method]==='function')next=await handle[method](name,{create:false});
+   else{
+    // A supported legacy directory handle can enumerate only this
+    // exact level; never read sibling files or traverse parent paths.
+    for await(const [label,child] of handle.entries()){
+     if(!active())return null;
+     if(label===name){if(next)throw Error('無法核對唯一檔案。');next=child;}
+    }
+   }
+   if(!active())return null;
+   if(next?.kind!==kind||next.name!==name)throw Error('找不到目前原檔。');
+   handle=next;
+  }
+  const file=await handle.getFile();
+  if(!active())return null;
+  const kind=file.name.split('.').at(-1).toLowerCase();
+  if(file.name!==parts.at(-1)||kind!==entry.kind||!supported(file)||previewStatus(file,kind)!=='ready')throw Error('目前原檔已改變或不再支援預覽。');
+  const id=kind+'-'+await digest(file);
+  if(!active())return null;
+  return {id,file,stamp:entry.path+'|'+file.size+'|'+file.lastModified};
+ }
  // Only the browser-provided relative root name is observable. Do not
  // derive a disk/drive/parent path or accept a mixed file selection.
  function folderRootName(files){
@@ -244,5 +276,5 @@ window.SopLocal=(()=>{
   if(unsafe(value))throw Error('無法讀取純文字；文件含有不支援的控制字元。');
   return {text:value};
  }
- return {walk,snapshots,folderRootName,directoryPickerOptions,digest,office,text,previewStatus,isText:k=>textKinds.has(k)};
+ return {walk,snapshots,verifyPreviewSource,folderRootName,directoryPickerOptions,digest,office,text,previewStatus,isText:k=>textKinds.has(k)};
 })();

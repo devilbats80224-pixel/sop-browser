@@ -339,7 +339,7 @@ function approvedBodyIndex({current, inScope, subtle}) {
  return {activate,hit,confirm,revoke,has:(file,id)=>approvals.get(file)?.id===id};
 }
 
-let approvedSearchEpoch=0, approvedHitAnchors=new WeakMap();
+let approvedSearchEpoch=0, approvedHitAnchors=new WeakMap(),previewProofEpoch=0;
 const currentApprovedInput=id=>{
  const file=state.picked?state.localFiles.get(id):null;
  const pageCount=state.open.get(id)?.panel.pdfApprovedSourceCount?.(file);
@@ -416,7 +416,7 @@ function fileCard(row,favs){
   txt.append(make('small','approved-body-hit','已核對內文 · 第 '+approved.page+' 頁'));
   b.setAttribute('aria-label','預覽 '+row.name+' 第 '+approved.page+' 頁（已核對內文）');
  }
- b.onclick=()=>approved?openApprovedLocalBodyResult(row,approved,query):openDoc(row);
+ b.onclick=()=>openSourceEntry(row,{anchor:approved,query});
  const star=make('button','star',favs.has(row.id)?'★':'☆');star.type='button';star.setAttribute('aria-label',(favs.has(row.id)?'取消收藏 ':'收藏 ')+row.name);star.setAttribute('aria-pressed',favs.has(row.id));star.onclick=()=>toggle(row.id);
  card.append(b,star);return card;
 }
@@ -542,7 +542,7 @@ function presentFolderLocation(){
  help.textContent='顯示資料夾名稱與其下的相對位置，不是完整磁碟路徑。瀏覽器不能直接開啟 Finder 或檔案總管。'+(canStart?'「從目前資料夾重新選取」會嘗試在這個根資料夾開啟系統選取視窗。':'這個選取方式無法指定系統選取視窗的起始資料夾；仍可手動選取。');
 }
 function switchFolder(dir,files,{binding=null,rootName=null}={}){
- activeFolderBinding=binding;
+ previewProofEpoch++;activeFolderBinding=binding;
  state.root=dir;state.chosen=files;state.chosenRootName=dir?null:rootName;state.picked=true;presentFolderLocation();state.stamps=new Map();requestCounter++;needsLoad=scanning;
  if($('sop-storage').open)refreshSopStorage();
  presentRememberedFolder();
@@ -766,7 +766,7 @@ async function makePanel(entry,panel){
     body.replaceChildren();
     notice(body,'連不到電腦分享，可能是連線中斷或分享已關閉。');
     const retry=make('button','outline','重試這份文件');retry.type='button';
-    retry.onclick=()=>{if(!panel.isConnected)return;closeTab(entry.id);openDoc(entry);};
+    retry.onclick=()=>{if(!panel.isConnected)return;closeTab(entry.id);openSourceEntry(entry);};
     body.append(retry);return;
    }
    if(resp.status===401||resp.status===403)throw Error('電腦分享拒絕存取，請重新登入或確認閱讀權限。');
@@ -809,6 +809,68 @@ async function makePanel(entry,panel){
   }
   armOfficeSelection(panel,body,actions);
  }catch(e){body.replaceChildren();notice(body,e.message);}
+}
+function sourcePreviewNotice(message){
+ pickerStatus(message);
+ if(state.active){const status=$('preview-source-status');status.hidden=false;status.textContent=message;}
+}
+function retireProvenOldPreview(id){
+ const item=state.open.get(id),files=new Set([item?.localSourceFile,state.localFiles.get(id)].filter(Boolean));
+ for(const file of files){approvedLocalTerms.revoke(file);approvedFileProofs.delete(file);}
+ if(item)closeTab(id);
+}
+async function openSourceEntry(entry,{anchor=null,query='',fromDock=false}={}){
+ const native=state.picked&&state.root&&entry.preview==='ready';
+ const token=++previewProofEpoch;
+ const ordinary=()=>{
+  if(anchor)return openApprovedLocalBodyResult(entry,anchor,query);
+  if(fromDock&&state.open.has(entry.id)){state.active=entry.id;syncPreview();return state.open.get(entry.id);}
+  return openDoc(entry);
+ };
+ if(!native)return ordinary();
+ const root=state.root,binding=activeFolderBinding,choice=folderChoiceEpoch,scope=approvedSearchEpoch;
+ const active=()=>token===previewProofEpoch&&state.picked&&state.root===root&&activeFolderBinding===binding&&folderChoiceEpoch===choice&&approvedSearchEpoch===scope;
+ let proof;
+ try{
+  if(binding&&!await checkActiveFolderBinding(binding)||!active())return;
+  proof=await SopLocal.verifyPreviewSource(root,entry,active);
+  if(!proof||!active())return;
+  if(binding&&!await checkActiveFolderBinding(binding)||!active())return;
+ }catch{
+  if(active())sourcePreviewNotice('無法核對目前原檔；既有預覽只是開啟時版本。請重試或重新選取資料夾。');
+  return;
+ }
+ if(proof.id===entry.id){
+  // Exact same source bytes: keep existing page, zoom and dock. Do not
+  // revive an old approved search anchor if its independent proof changed.
+  if(anchor){if(!await ordinary()){if(active())sourcePreviewNotice('此搜尋結果的原文位置已失效，請重新搜尋或開啟原檔。');}return;}
+  const existing=state.open.get(entry.id);state.localFiles.set(entry.id,existing?.localSourceFile??proof.file);
+  return ordinary();
+ }
+ // Only a proven byte difference retires the old preview/approval. Cancel
+ // any in-flight normal scan so its old stamp cannot overwrite this proof.
+ requestCounter++;needsLoad=scanning;approvedSearchEpoch++;approvedHitAnchors=new WeakMap();
+ retireProvenOldPreview(entry.id);
+ const known=state.docs.find(r=>r.path===entry.path),collision=state.byId.get(proof.id);
+ state.stamps.set(proof.stamp,proof.id);
+ if(collision&&collision.path!==entry.path){
+  // Preserve the existing exact-content deduplication contract. Let the
+  // ordinary index resolve duplicate paths instead of guessing one.
+  sourcePreviewNotice('原檔內容已更新，與另一個檔案內容相同；正在重新掃描，請重新選取。');
+  if(scanning)needsLoad=true;else load();
+  return;
+ }
+ if(known&&known.id!==entry.id&&known.id!==proof.id)retireProvenOldPreview(known.id);
+ const hints=state.localHints.get(proof.id),file=proof.file;
+ const next={...(known??entry),id:proof.id,name:hints?.name||file.name.replace(/\.[^.]+$/,''),filename:file.name,
+             size:file.size,modified:file.lastModified,sources:hints?.sources||[]};
+ state.docs=[...state.docs.filter(r=>r.path!==entry.path),next].sort((a,b)=>byName(a.path,b.path));
+ state.byId=new Map(state.docs.map(r=>[r.id,r]));
+ for(const id of [entry.id,known?.id])if(id&&!state.byId.has(id))state.localFiles.delete(id);
+ state.localFiles.set(next.id,file);categories();render();
+ const result=openDoc(next);
+ sourcePreviewNotice('已核對原檔新版本；舊預覽與舊內文搜尋位置已撤除。');
+ return result;
 }
 function openDoc(entry){
  const id=entry.id;
@@ -878,11 +940,12 @@ function syncPreview(){
  const tools=$('preview-doc-tools'),docTools=item?.panel.previewTools;
  if(tools.firstChild!==docTools)tools.replaceChildren(...(docTools?[docTools]:[]));
  if(item){$('preview-title').textContent=item.entry.name;$('preview-title').title=item.entry.path;paintPreviewZoom(item);}
+ const sourceStatus=$('preview-source-status');sourceStatus.hidden=true;sourceStatus.textContent='';
  $('items').querySelectorAll('.card').forEach(n=>n.classList.toggle('viewing',n.dataset.card===state.active));
  for(const [id,{panel}] of state.open){const hidden=id!==state.active;if(hidden&&!panel.hidden)panel.officeInvalidateSelection?.();panel.hidden=hidden;}
  const dock=$('dock');dock.hidden=!state.open.size;$('dock-count').textContent=state.open.size;const tabs=$('tabs');tabs.replaceChildren();
  for(const [id,doc] of state.open){
-  const tab=make('span','dock-tab'+(state.active===id?' current':'')); const open=make('button','tab-open');open.append(make('span','tab-kind',suffix[doc.entry.kind]||doc.entry.kind.toUpperCase()),document.createTextNode(doc.entry.name));open.type='button';open.setAttribute('aria-label','切換到 '+doc.entry.name);open.onclick=()=>{state.active=id;syncPreview();};
+  const tab=make('span','dock-tab'+(state.active===id?' current':'')); const open=make('button','tab-open');open.append(make('span','tab-kind',suffix[doc.entry.kind]||doc.entry.kind.toUpperCase()),document.createTextNode(doc.entry.name));open.type='button';open.setAttribute('aria-label','切換到 '+doc.entry.name);open.onclick=()=>openSourceEntry(doc.entry,{fromDock:true});
   const close=make('button','tab-close','×');close.type='button';close.setAttribute('aria-label','關閉 '+doc.entry.name);close.onclick=()=>closeTab(id);
   tab.append(open,close);tabs.append(tab);
  }
@@ -921,7 +984,7 @@ for(const [drawer,pdf] of [[officeOverflow,false],[pdfOverflow,true]]){
  drawer.addEventListener('toggle',()=>{if(drawer.open)rebuildReaderOverflow(drawer,pdf);});
  document.addEventListener('pointerdown',e=>{if(drawer.open&&!drawer.contains(e.target))drawer.open=false;});
 }
-function closeTab(id){const p=state.open.get(id)?.panel;p?.officeInvalidateSelection?.();p?.pdfCleanup?.();if(p?.dataset.blob)URL.revokeObjectURL(p.dataset.blob);p?.remove();state.open.delete(id);if(state.active===id)state.active=[...state.open.keys()].at(-1)||null;syncPreview();}
+function closeTab(id){previewProofEpoch++;const p=state.open.get(id)?.panel;p?.officeInvalidateSelection?.();p?.pdfCleanup?.();if(p?.dataset.blob)URL.revokeObjectURL(p.dataset.blob);p?.remove();state.open.delete(id);if(state.active===id)state.active=[...state.open.keys()].at(-1)||null;syncPreview();}
 function paintPreviewZoom(item){
  const value=item.zoom;item.panel.previewZoom=value;item.panel.previewFit=!!item.fit;
  item.panel.style.setProperty('--preview-zoom',String(value/100));
@@ -947,6 +1010,7 @@ $('preview').addEventListener('wheel',event=>{
  event.preventDefault();stepZoom(event.deltaY<0?1:-1);
 },{passive:false});
 function minimizePreview(){
+ previewProofEpoch++;
  const prior=state.active;
  state.active=null;
  syncPreview();
@@ -1034,7 +1098,7 @@ function userChoosesFolder(){
  return folderChoiceEpoch;
 }
 function resetLocalSource(message){
- activeFolderBinding=null;
+ previewProofEpoch++;activeFolderBinding=null;
  state.root=null;state.chosen=null;state.chosenRootName=null;state.picked=false;presentFolderLocation();state.localFiles.clear();state.stamps=new Map();
  requestCounter++;needsLoad=scanning;state.mode='all';state.kind='';state.selectedFolder='';state.expanded.clear();state.collapsedGroups.clear();$('query').value='';
  for(const b of $('formats').children)b.classList.toggle('selected',b.dataset.kind==='');

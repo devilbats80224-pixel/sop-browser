@@ -61,6 +61,25 @@ try{
    if(!navigator.userActivation.isActive)throw Error('Permission must be requested in direct user gesture');
    return sessionStorage.getItem('fixture-request-result')??'granted';
   };
+  // Real OPFS native source, but the test deliberately normalizes the
+  // returned File mtime to show different bytes with exactly the same
+  // path/name/size/mtime (the index stamp remains unchanged).
+  const nativeFile=FileSystemFileHandle.prototype.getFile;
+  FileSystemFileHandle.prototype.getFile=async function(){
+   const f=await nativeFile.call(this);
+   return f.name.endsWith('-test.txt')?new File([f],f.name,{type:f.type,lastModified:1730000000000}):f;
+  };
+  const nativeFileHandle=FileSystemDirectoryHandle.prototype.getFileHandle;
+  FileSystemDirectoryHandle.prototype.getFileHandle=async function(name,options){
+   if(name==='Primary-test.txt'&&options?.create===false){
+    if(sessionStorage.getItem('fixture-preview-error')==='true')throw new DOMException('Fixture source refused','NotAllowedError');
+    if(globalThis.fixtureHoldPreview){
+     globalThis.fixturePreviewLookupStarted=true;await globalThis.fixtureHoldPreview;
+     const handle=await nativeFileHandle.call(this,name,options);globalThis.fixturePreviewLookupResolved=true;return handle;
+    }
+   }
+   return nativeFileHandle.call(this,name,options);
+  };
   const original=FileSystemDirectoryHandle.prototype.entries;
   FileSystemDirectoryHandle.prototype.entries=function(){
    const name=this.name;
@@ -121,8 +140,42 @@ try{
  await text(page,'folder-location-help',/相對位置.*不是完整磁碟路徑/);
  await page.locator('#folder-select').selectOption('機型A');
  await page.getByRole('button',{name:'預覽 Primary-test',exact:true}).click();
+ await page.getByText('Primary synthetic bytes',{exact:true}).waitFor();
+ const originalId=await page.locator('.card').getAttribute('data-card');
+ await page.locator('#zoom-in').click();
+ const originalZoom=await page.locator('#zoom-value').inputValue();
  await page.locator('#minimize').click();
  assert.equal(await page.locator('.dock-tab').count(),1);
+ const dock=()=>page.getByRole('button',{name:'切換到 Primary-test',exact:true});
+ await dock().click();await page.getByText('Primary synthetic bytes',{exact:true}).waitFor();
+ assert.equal(await page.locator('#zoom-value').inputValue(),originalZoom,'Unchanged exact bytes keep zoom');
+ await page.locator('#minimize').click();
+ // Prove an actual same-path/same-size/same-mtime edit while root stays
+ // chosen: no picker/reselection clears the provisional stamp index.
+ const change=async value=>page.evaluate(async text=>{
+  const hub=await navigator.storage.getDirectory();
+  const dir=await (await hub.getDirectoryHandle('Primary')).getDirectoryHandle('機型A');
+  const handle=await dir.getFileHandle('Primary-test.txt'),old=await handle.getFile();
+  const write=await handle.createWritable();await write.write(text);await write.close();
+  const fresh=await handle.getFile();
+  if(old.name!==fresh.name||old.size!==fresh.size||old.lastModified!==fresh.lastModified)throw Error('Fixture metadata must remain unchanged');
+ },value);
+ await change('Changed synthetic bytes');
+ await dock().click();await page.getByText('Changed synthetic bytes',{exact:true}).waitFor();
+ await text(page,'preview-source-status',/已核對原檔新版本/);
+ assert.equal(await page.getByText('Primary synthetic bytes',{exact:true}).count(),0);
+ assert.equal(await page.locator('.dock-tab').count(),1);
+ assert.notEqual(await page.locator('.card').getAttribute('data-card'),originalId);
+ await page.locator('#minimize').click();
+ await change('Primary synthetic bytes');
+ await dock().click();await page.getByText('Primary synthetic bytes',{exact:true}).waitFor();
+ await page.locator('#minimize').click();
+ assert.equal(await page.locator('.card').getAttribute('data-card'),originalId);
+ // Refused direct native lookup does not expose or retire stale content.
+ await page.evaluate(()=>sessionStorage.setItem('fixture-preview-error','true'));
+ await dock().click();await text(page,'picker-status',/無法核對目前原檔/);
+ assert.equal(await page.locator('#preview').isVisible(),false);assert.equal(await page.locator('.dock-tab').count(),1);
+ await page.evaluate(()=>sessionStorage.removeItem('fixture-preview-error'));
  await page.evaluate(()=>sessionStorage.setItem('fixture-pick','cancel'));
  await reopen.click();
  await text(page,'picker-status',/已取消.*保留目前資料夾/);
@@ -145,6 +198,25 @@ try{
   assert.equal(await stored(page),null);
   await page.evaluate(()=>{sessionStorage.removeItem('fixture-compare');fixtureRestoreCompare();});
  }
+ // An in-flight exact preview source lookup must not reopen the old
+ // root after the user explicitly selects a different directory.
+ await page.evaluate(()=>{
+  globalThis.fixturePreviewLookupStarted=false;globalThis.fixturePreviewLookupResolved=false;
+  globalThis.fixtureHoldPreview=new Promise(resolve=>{globalThis.fixtureReleasePreview=resolve;});
+ });
+ await dock().click();
+ await page.waitForFunction(()=>fixturePreviewLookupStarted===true);
+ await page.evaluate(()=>sessionStorage.setItem('fixture-pick','Replacement'));
+ await select(page);
+ await page.getByRole('button',{name:'預覽 Replacement-test',exact:true}).waitFor();
+ await page.evaluate(()=>{fixtureReleasePreview();globalThis.fixtureHoldPreview=null;});
+ // Wait for the actual returned native file handle before checking that
+ // the old source did not reopen (not a timer or stale snapshot).
+ await page.waitForFunction(()=>fixturePreviewLookupResolved===true);
+ assert.equal(await page.getByRole('button',{name:'預覽 Primary-test',exact:true}).count(),0);
+ assert.equal(await page.locator('.dock-tab').count(),0);
+ assert.equal(await page.locator('#preview').isVisible(),false);
+ await page.evaluate(()=>sessionStorage.removeItem('fixture-pick'));
  await page.reload();
  await text(page,'remembered-folder-status',/尚未記住資料夾/);
  assert.equal(await page.getByRole('button',{name:'預覽 Primary-test',exact:true}).count(),0,'Picker alone does not persist');
