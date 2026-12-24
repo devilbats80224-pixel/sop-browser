@@ -52,7 +52,9 @@ try{
    const selected=await hub.getDirectoryHandle(sessionStorage.getItem('fixture-pick')??'Primary',{create:true});
    freshReadGrants.add(selected);globalThis.fixtureCalls.pickerResolved++;return selected;
   };
-  FileSystemDirectoryHandle.prototype.queryPermission=async options=>{
+  // Native permission is receiver-specific. A lexical arrow's receiver
+  // is the page, not the exact freshly picked native directory handle.
+  FileSystemDirectoryHandle.prototype.queryPermission=async function(options){
    permitted(options);globalThis.fixtureCalls.query++;
    await globalThis.fixtureHoldQuery;
    return freshReadGrants.has(this)?'granted':sessionStorage.getItem('fixture-permission')??'granted';
