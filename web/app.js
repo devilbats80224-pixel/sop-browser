@@ -1074,14 +1074,14 @@ function presentRememberedFolder(){
   initial:'正在讀取資料夾記錄…',
   none:'尚未記住資料夾。',
   saved:'已記住：'+name+'。下次能否直接開啟，取決於瀏覽器的唯讀授權。',
-  prompt:'已記住：'+name+'。請重新授權資料夾。',
-  denied:'無法讀取「'+name+'」。請重新選取資料夾。',
+  prompt:'已記住：'+name+'。瀏覽器已收回唯讀授權，請重新選取同一資料夾。',
+  denied:'無法讀取「'+name+'」。請重新選取同一資料夾。',
   removed:'找不到或未掛載「'+name+'」。請掛載後重新選取資料夾。',
   unavailable:'無法記住資料夾。仍可手動選取本機資料夾。'
  };
  $(status).textContent=folderPreferenceNotice||messages[folderPreferenceMode];
  $('remember-folder').disabled=folderWriteBusy||folderPreferenceMode==='initial'||folderPreferenceMode==='unavailable'||!directoryHandle(state.root);
- $('restore-remembered-folder').hidden=folderPreferenceMode!=='prompt';
+ $('restore-remembered-folder').hidden=!['prompt','denied'].includes(folderPreferenceMode);
  $('restore-remembered-folder').disabled=folderWriteBusy||folderPermissionBusy;
  $('forget-folder').hidden=!name;
  $('forget-folder').disabled=folderWriteBusy;
@@ -1188,14 +1188,29 @@ async function updateFolderBinding(handle,expected){
 $('remember-folder').onclick=()=>{
  if(directoryHandle(state.root))updateFolderBinding(state.root,rememberedFolder?.revision??null);
 };
-$('restore-remembered-folder').onclick=()=>{
- if(folderPermissionBusy||folderPreferenceMode!=='prompt'||!directoryHandle(rememberedFolder?.handle))return;
+$('restore-remembered-folder').onclick=async()=>{
+ if(folderPermissionBusy||!['prompt','denied'].includes(folderPreferenceMode)||!directoryHandle(rememberedFolder?.handle))return;
  const record=rememberedFolder,epoch=folderChoiceEpoch,ticket=++scanAuthorizationEpoch;
- folderPermissionBusy=true;presentRememberedFolder();
- // The permission prompt must start before leaving this click handler.
- let request;
- try{request=record.handle.requestPermission({mode:'read'});}catch{request=Promise.resolve('denied');}
- activateRememberedFolder(record,epoch,ticket,request).finally(()=>{folderPermissionBusy=false;presentRememberedFolder();});
+ const current=()=>epoch===folderChoiceEpoch&&ticket===scanAuthorizationEpoch&&rememberedFolder?.revision===record.revision;
+ folderPermissionBusy=true;folderPreferenceNotice='';presentRememberedFolder();
+ try{
+  // Restored handles can trigger Chrome's persistent edit-capable prompt
+  // through requestPermission even for a read request. Instead, let the
+  // user explicitly reselect the same folder using a fresh read-only picker.
+  const selected=await window.showDirectoryPicker(SopLocal.directoryPickerOptions(record.handle));
+  if(!current())return;
+  if(!directoryHandle(selected)||typeof record.handle.isSameEntry!=='function'||await record.handle.isSameEntry(selected)!==true){
+   if(current())folderPreferenceNotice='選取的不是原先記住的資料夾（或無法核對）。已保留記錄，未讀取其他資料夾。';
+   return;
+  }
+  if(!current())return;
+  // The selected handle is only for this live scan. The original stored
+  // record is not replaced or re-dated; activate rechecks its native
+  // permission and IndexedDB revision before any document access.
+  await activateRememberedFolder({...record,handle:selected},epoch,ticket,Promise.resolve().then(()=>selected.queryPermission({mode:'read'})));
+ }catch(e){
+  if(current())folderPreferenceNotice=e?.name==='AbortError'?'已取消重新選取。已保留原本記住的資料夾。':'無法核對或重新開啟原先資料夾。已保留記錄，請重新選取。';
+ }finally{folderPermissionBusy=false;presentRememberedFolder();}
 };
 $('forget-folder').onclick=()=>{
  if(!rememberedFolder?.handle)return;

@@ -17,3 +17,39 @@ test('fallback reports only identical browser relative root names, never an infe
  assert.equal(local.folderRootName(files('資料夾/機型/a.pdf','資料夾/b.txt')),'資料夾');
  for(const group of [[],files('a.pdf'),files('', 'root/a.pdf'),files('one/a','two/b'),files('/Users/me/a'),files('C:/data/a'),files('a\\b/c'),files('../a')])assert.equal(local.folderRootName(group),null);
 });
+
+test('actual remembered-folder click uses fresh read-only same-entry picker and retires stale choices',async()=>{
+ const app=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
+ const start=app.indexOf("$('restore-remembered-folder').onclick=");
+ const end=app.indexOf("$('forget-folder').onclick=",start);
+ assert.ok(start>=0&&end>start);
+ const run=async({selection='same',retire=false,mode='prompt'}={})=>{
+  const read={kind:'directory',name:'Primary',entries(){},queryPermission:async opts=>{assert.equal(opts.mode,'read');return 'granted';}};
+  const other={...read,name:'Replacement'};
+  const remembered={...read,isSameEntry:async h=>h===read,requestPermission(){throw Error('persistent permission requested');}};
+  const result=[],calls=[],notices=[];
+  let release,resolve;
+  const initial=new Promise(r=>{resolve=r;});
+  const env={folderPermissionBusy:false,folderPreferenceMode:mode,rememberedFolder:{handle:remembered,revision:'old'},folderChoiceEpoch:0,
+   scanAuthorizationEpoch:0,folderPreferenceNotice:'',directoryHandle:h=>h?.kind==='directory',
+   presentRememberedFolder(){notices.push(env.folderPreferenceNotice);},
+   SopLocal:local,window:{showDirectoryPicker:opts=>{calls.push(opts);resolve();return new Promise((ok,no)=>{release=()=>selection==='cancel'?no(new DOMException('cancel','AbortError')):ok(selection==='same'?read:other);});}},
+   activateRememberedFolder:async(record,epoch,ticket,permission)=>{result.push([record,await permission,epoch,ticket]);},
+   $:()=>env.button,button:{},DOMException,Promise};
+  vm.createContext(env);vm.runInContext(app.slice(start,end),env);
+  const pending=env.button.onclick();
+  await Promise.race([initial,pending]);
+  assert.equal(calls.length,1,'fresh picker must be called synchronously by the click');
+  assert.equal(calls[0].mode,'read');assert.equal(calls[0].startIn,remembered);
+  if(retire)env.scanAuthorizationEpoch++;
+  release();await pending;
+  assert.equal(env.rememberedFolder.revision,'old');assert.equal(env.rememberedFolder.handle,remembered);
+  return {result,notices,read};
+ };
+ for(const mode of ['prompt','denied']){
+  const {result,read}=await run({mode});assert.equal(result.length,1);assert.equal(result[0][0].handle,read);assert.equal(result[0][1],'granted');
+ }
+ for(const opts of [{selection:'cancel'},{selection:'other'},{retire:true}]){
+  const {result}=await run(opts);assert.equal(result.length,0,'no activation or scan after cancelled/mismatched/stale picker');
+ }
+});
