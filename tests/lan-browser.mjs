@@ -147,6 +147,11 @@ try {
  phase='device files are distinct from the host share and can switch back';
  await page.locator('#single-files').setInputFiles(join(folder,'demo-sop.pdf'));
  await page.getByText(/只在瀏覽器本機讀取/).waitFor();
+ // The source label changes before the asynchronous browser-local digest
+ // and inventory scan complete. Wait for the actual scanned PDF, not just
+ // the selection label, then retain the exact distinct-inventory count.
+ await page.getByText('已讀取 1 份本機文件。',{exact:true}).waitFor();
+ await page.locator('.card[data-card^="pdf-"]').filter({hasText:'demo-sop'}).waitFor();
  assert.equal(await page.locator('.card').count(),1);
  await page.getByRole('button',{name:'回到電腦分享',exact:true}).click();
  await page.getByText('目前瀏覽：電腦已分享的資料夾',{exact:true}).waitFor();
