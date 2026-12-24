@@ -39,6 +39,7 @@ try{
   };
   FileSystemDirectoryHandle.prototype.isSameEntry=compare;
   globalThis.fixtureRestoreCompare=()=>{FileSystemDirectoryHandle.prototype.isSameEntry=compare;};
+  const freshReadGrants=new WeakSet();
   globalThis.showDirectoryPicker=async options=>{
    permitted(options);globalThis.fixtureCalls.picker++;
    if(!navigator.userActivation.isActive)throw Error('Folder picker requires direct user gesture');
@@ -49,12 +50,12 @@ try{
    if(sessionStorage.getItem('fixture-pick')==='cancel')throw new DOMException('Cancelled','AbortError');
    const hub=await navigator.storage.getDirectory();
    const selected=await hub.getDirectoryHandle(sessionStorage.getItem('fixture-pick')??'Primary',{create:true});
-   globalThis.fixtureCalls.pickerResolved++;return selected;
+   freshReadGrants.add(selected);globalThis.fixtureCalls.pickerResolved++;return selected;
   };
   FileSystemDirectoryHandle.prototype.queryPermission=async options=>{
    permitted(options);globalThis.fixtureCalls.query++;
    await globalThis.fixtureHoldQuery;
-   return sessionStorage.getItem('fixture-permission')??'granted';
+   return freshReadGrants.has(this)?'granted':sessionStorage.getItem('fixture-permission')??'granted';
   };
   FileSystemDirectoryHandle.prototype.requestPermission=async options=>{
    permitted(options);globalThis.fixtureCalls.request++;
@@ -229,11 +230,26 @@ try{
  await text(page,'scope-path',/Primary.*機型A/);
  await page.evaluate(()=>sessionStorage.setItem('fixture-permission','prompt'));
  await page.reload();
- await text(page,'remembered-folder-status',/重新授權/);
+ await text(page,'remembered-folder-status',/重新選取同一資料夾/);
  assert.deepEqual(await page.evaluate(()=>[fixtureCalls.request,fixtureCalls.scan]),[0,[]]);
- await page.getByRole('button',{name:'重新授權資料夾',exact:true}).click();
+ const rememberedRevision=()=>page.evaluate(()=>new Promise((resolve,reject)=>{
+  const q=indexedDB.open('sop-browser-folder-preferences',1);q.onerror=()=>reject(q.error);
+  q.onsuccess=()=>{const db=q.result,t=db.transaction('preferences'),r=t.objectStore('preferences').get('lastFolder');t.oncomplete=()=>{db.close();resolve(r.result?.revision);};t.onabort=()=>{db.close();reject(t.error);};};
+ }));
+ const revision=await rememberedRevision();
+ const restore=page.getByRole('button',{name:'重新選取已記住資料夾',exact:true});
+ for(const [mode,notice] of [['cancel',/已取消重新選取/],['Replacement',/不是原先記住的資料夾/]]){
+  await page.evaluate(value=>sessionStorage.setItem('fixture-pick',value),mode);
+  await restore.click();await text(page,'remembered-folder-status',notice);
+  assert.equal(await rememberedRevision(),revision);
+  assert.deepEqual(await page.evaluate(()=>[fixtureCalls.request,fixtureCalls.scan]),[0,[]]);
+  assert.equal(await page.getByRole('button',{name:'預覽 Replacement-test',exact:true}).count(),0);
+ }
+ await page.evaluate(()=>sessionStorage.removeItem('fixture-pick'));
+ await restore.click();
  await page.getByRole('button',{name:'預覽 Primary-test',exact:true}).waitFor();
- assert.equal(await page.evaluate(()=>fixtureCalls.request),1);
+ assert.equal(await rememberedRevision(),revision);
+ assert.deepEqual(await page.evaluate(()=>[fixtureCalls.request,fixtureCalls.pickerStarts,fixtureCalls.scan]),[0,['Primary','Primary','Primary'],['Primary']]);
  await page.evaluate(()=>sessionStorage.setItem('fixture-permission','denied'));await page.reload();
  await text(page,'remembered-folder-status',/請重新選取/);
  assert.deepEqual(await page.evaluate(()=>[fixtureCalls.request,fixtureCalls.scan]),[0,[]]);
