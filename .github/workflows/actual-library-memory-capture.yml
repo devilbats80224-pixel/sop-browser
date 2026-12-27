@@ -39,8 +39,8 @@ jobs:
           root="$RUNNER_TEMP/applied-materials"
           mkdir -p "$root/dps-200mm/製程腔體" "$root/endura/PVD 除氣腔室"
           a="$root/dps-200mm/製程腔體/foamtec-01.pdf"; b="$root/endura/PVD 除氣腔室/foamtec-07.pdf"
-          curl --fail --silent --show-error --proto '=https' --max-time 40 'https://www.foamtecintlwcc.com/wp-content/uploads/2022/10/amat-dps-200mm-chamber.pdf' -o "$a"
-          curl --fail --silent --show-error --proto '=https' --max-time 40 'https://www.foamtecintlwcc.com/wp-content/uploads/2022/10/amat-endura-heater.pdf' -o "$b"
+          curl --fail --silent --show-error --proto '=https' --max-time 40 'https://raw.githubusercontent.com/devilbats80224-pixel/offline-manual-translator-public-fixtures/4c55151cc26ed57cd2c17368cda2004b9c2a9ff0/fixtures/foamtec-01.pdf' -o "$a"
+          curl --fail --silent --show-error --proto '=https' --max-time 40 'https://raw.githubusercontent.com/devilbats80224-pixel/offline-manual-translator-public-fixtures/4c55151cc26ed57cd2c17368cda2004b9c2a9ff0/fixtures/foamtec-07.pdf' -o "$b"
           echo "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61  $a" | sha256sum --check --strict
           echo "47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef  $b" | sha256sum --check --strict
           test "$(wc -c < "$a" | tr -d ' ')" = 2892117
