@@ -124,12 +124,20 @@ jobs:
           audit_tmp="$(mktemp -d)"
           trap 'rm -rf -- "$audit_tmp"' EXIT
           SOP_CAPTURE_DIR="$audit_tmp/app" node tests/sop-responsive-guide-capture.mjs 2>&1 | tee -a pages-browser.log
-          SOP_CAPTURE_DIR="$audit_tmp/guide" node tests/sop-guide-viewport.mjs 2>&1 | tee -a pages-browser.log
+          SOP_CAPTURE_DIR="$RUNNER_TEMP/complete-guide-viewport" node tests/sop-guide-viewport.mjs 2>&1 | tee -a pages-browser.log
           node tests/remembered-folder-pages-browser.mjs pages-output 2>&1 | tee -a pages-browser.log
           node tests/pdf-pan-boundary-browser.mjs pages-output 2>&1 | tee -a pages-browser.log
           node tests/office-coverage-browser.mjs pages-output 2>&1 | tee -a pages-browser.log
           node tests/office-coverage-browser.mjs pages-output --webkit 2>&1 | tee -a pages-browser.log
           node tests/lan-browser.mjs webkit 2>&1 | tee -a pages-browser.log
+
+      - name: Retain actual synthetic phone-width guide proof
+        uses: actions/upload-artifact@v4
+        with:
+          name: complete-guide-viewport
+          path: ${{ runner.temp }}/complete-guide-viewport
+          if-no-files-found: error
+          retention-days: 2
 
       - name: Report first failed Pages step
         if: failure()
