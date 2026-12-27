@@ -37,7 +37,7 @@ def guide_assets(source, app_hashes):
     html=(source/"index.html").read_text()
     if 'data-guide-state="verified-synthetic-screenshots"' not in html or sorted(re.findall(r'<img[^>]+src="images/([^"]+)"',html))!=sorted(ALL_NAMES):
         raise ValueError("Illustrated guide is incomplete")
-    if html.count('class="operation-context')!=23 or html.count('<figcaption>手機操作：')!=12 or 'iPhone 操作' in html or re.search(r'<a[^>]+href="images/',html) or html.count('data-mark=')!=5:
+    if html.count('class="operation-context')!=23 or html.count('<figcaption>手機操作：')!=12 or 'iPhone 操作' in html or re.search(r'<a[^>]+href="images/',html) or html.count('data-mark=')!=5 or html.count('class="operation-pair"')!=11 or html.count('class="single-mobile"')!=1:
         raise ValueError('Readable desktop crop and mobile heading required')
     workflow_start=html.index('data-guide-section="workflow"'); appendix=html.index('data-guide-section="appendix"')
     if not workflow_start<html.index('id="01-select"')<html.index('id="04-translation"')<html.index('id="05-workspace"')<appendix<html.index('id="04-remember"'):
