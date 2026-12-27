@@ -1,0 +1,37 @@
+name: Genuine native Chrome folder remember and reopen
+on:
+  push:
+    branches: [docs/sop-native-folder-guide]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: python3 scripts/build-pages.py pages-output --commit "$GITHUB_SHA"
+      - run: npm ci && npx playwright install --with-deps chromium
+      - run: sudo apt-get install -y -qq fonts-noto-cjk xvfb xdotool openbox
+      - name: Actual isolated native OS chooser and same-profile reopen
+        run: |
+          set -euo pipefail
+          export NATIVE_PICKER_ROOT="$RUNNER_TEMP/native-sop-folder-owner"
+          export SOP_CAPTURE_DIR="$RUNNER_TEMP/native-sop-folder-guide"
+          export NATIVE_CHROME_PATH="$(command -v google-chrome || true)"
+          trap 'rm -rf -- "$NATIVE_PICKER_ROOT"' EXIT
+          xvfb-run -a -s '-screen 0 1600x1000x24' bash -c 'openbox >/dev/null 2>&1 & wm=$!; trap "kill $wm 2>/dev/null || true" EXIT; sleep 1; node tests/sop-native-folder-guide.mjs'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sop-native-folder-guide
+          path: ${{ runner.temp }}/native-sop-folder-guide
+          if-no-files-found: error
+          retention-days: 2
+      - if: failure()
+        run: echo 'Actual OS native picker or persistent profile did not pass. No mocked grants, no alternative file-input claims. First stage in log.' >> "$GITHUB_STEP_SUMMARY"
