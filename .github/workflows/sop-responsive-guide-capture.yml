@@ -1,0 +1,33 @@
+name: Actual SOP guide focused correction and mobile interaction
+on:
+  push:
+    branches: [docs/sop-responsive-guide-capture]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: python3 scripts/build-pages.py pages-output --commit "$GITHUB_SHA"
+      - run: npm ci && npx playwright install --with-deps chromium webkit
+      - run: sudo apt-get install -y -qq fonts-noto-cjk
+      - name: Real fallback desktop capture and mobile actual file selection
+        env:
+          SOP_CAPTURE_DIR: ${{ runner.temp }}/sop-responsive-capture
+        run: node tests/sop-responsive-guide-capture.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sop-responsive-capture
+          path: ${{ runner.temp }}/sop-responsive-capture
+          if-no-files-found: error
+          retention-days: 2
+      - if: failure()
+        run: echo "Expected actual file selection search PDF fit and favorite at 320/375/390/430 on Chromium and WebKit, no horizontal overflow; first assertion is actual boundary." >> "$GITHUB_STEP_SUMMARY"
