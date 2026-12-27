@@ -34,6 +34,13 @@ def guide_assets(source, app_hashes):
     extra={q["file"]:q for d in devices for q in d["evidence"]}
     if set(extra)!=set(WORKFLOW_CAPTURE_NAMES): raise ValueError("Workflow screenshot receipt mismatch")
     captures.update(extra)
+    correction=receipt.get("visualCorrection")
+    if not isinstance(correction,dict) or sha256(json.dumps(correction,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()).hexdigest()!="c56b4762495126b918db91b9e58555e698c85103a2e0be585aaaade5ca004978" or correction["sourceSha256"]!=app_hashes:
+        raise ValueError("Exact actual visual correction receipt mismatch")
+    revised={q.get("file",q.get("name")):q for device in correction["receipts"] for q in device.get("evidence",device.get("captures",[]))}
+    if len(revised)!=14 or not set(revised)<=set(ALL_NAMES):
+        raise ValueError("Actual visual correction scope mismatch")
+    captures.update(revised)
     html=(source/"index.html").read_text()
     if 'data-guide-state="verified-synthetic-screenshots"' not in html or sorted(re.findall(r'<img[^>]+src="images/([^"]+)"',html))!=sorted(ALL_NAMES):
         raise ValueError("Illustrated guide is incomplete")
