@@ -41,8 +41,18 @@ def guide_assets(source, app_hashes):
     if len(revised)!=14 or not set(revised)<=set(ALL_NAMES):
         raise ValueError("Actual visual correction scope mismatch")
     captures.update(revised)
+    current=receipt.get("publicTemplate")
+    if not isinstance(current,dict) or sha256(json.dumps(current,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()).hexdigest()!="8feed90bd0fa7559b64c31f6712f45afc013b3680e1698a204f6d317e08bef06" or current.get("sourceSha256")!=app_hashes:
+        raise ValueError("Exact public publisher guide receipt mismatch")
+    devices=current.get("devices",[])
+    if len(devices)!=2 or any(q.get("schema")!="sop-actual-public-publisher-guide-v1" or q.get("sourceSHA")!=current["publicOriginal"]["sourceSHA"] or q.get("sourceBytes")!=2892117 or q.get("originalPage")!=1 or q.get("returnedPage")!=1 or q.get("workspacePagesObserved")!=8 or q.get("completeTranslationClaim") is not False or q.get("actualSelectedPageChangedPixels") is not True or q.get("outward")!=0 or q.get("physicalPhone") is not False for q in devices):
+        raise ValueError("Actual public source and returned page evidence mismatch")
+    active={q["file"]:q for d in devices for q in d["evidence"]}
+    if set(active)!=set(ALL_NAMES) or sum(len(d["evidence"]) for d in devices)!=len(ALL_NAMES):
+        raise ValueError("Public guide screenshot scope mismatch")
+    captures=active
     html=(source/"index.html").read_text()
-    if 'data-guide-state="verified-synthetic-screenshots"' not in html or sorted(re.findall(r'<img[^>]+src="images/([^"]+)"',html))!=sorted(ALL_NAMES):
+    if 'data-guide-state="verified-public-publisher-screenshots"' not in html or sorted(re.findall(r'<img[^>]+src="images/([^"]+)"',html))!=sorted(ALL_NAMES):
         raise ValueError("Illustrated guide is incomplete")
     if html.count('class="operation-context')!=23 or html.count('<figcaption>手機操作：')!=12 or 'iPhone 操作' in html or re.search(r'<a[^>]+href="images/',html) or html.count('data-mark=')!=5 or html.count('class="operation-pair"')!=11 or html.count('class="single-mobile"')!=1:
         raise ValueError('Readable desktop crop and mobile heading required')
