@@ -18,7 +18,7 @@ jobs:
           node-version: '24'
       - run: python3 scripts/build-pages.py pages-output --commit "$GITHUB_SHA"
       - run: npm ci && npx playwright install --with-deps chromium
-      - run: sudo apt-get install -y -qq fonts-noto-cjk xvfb xdotool openbox imagemagick
+      - run: sudo apt-get install -y -qq fonts-noto-cjk xvfb xdotool openbox imagemagick tesseract-ocr
       - name: Actual isolated native OS chooser and same-profile reopen
         run: |
           set -euo pipefail
