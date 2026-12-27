@@ -35,6 +35,10 @@ class PagesReadback(unittest.TestCase):
                         return subprocess.run(cmd, capture_output=True, text=True, timeout=15)
                     ok = check()
                     self.assertEqual(ok.returncode, 0, ok.stderr)
+                    guide=published / "sop/images/01-select-mobile.png"
+                    original=guide.read_bytes();guide.write_bytes(original[:-1]+bytes([original[-1]^1]))
+                    self.assertNotEqual(check().returncode,0,"changed actual screenshot must fail published readback")
+                    guide.write_bytes(original)
                     (published / "pdf.worker.min.mjs").unlink()
                     missing = check()
                     self.assertNotEqual(missing.returncode, 0)

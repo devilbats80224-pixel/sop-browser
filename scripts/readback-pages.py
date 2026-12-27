@@ -32,6 +32,7 @@ def readback(expected, commit, base):
                 raise ValueError(f"{name}: expected HTTP 200; actual {error}") from error
             if actual != source.read_bytes():
                 raise ValueError(f"{name}: expected exact published bytes ({size}); actual differs ({len(actual)} bytes)")
+            (target / name).parent.mkdir(parents=True,exist_ok=True)
             (target / name).write_bytes(actual)
         (target / ".nojekyll").touch()
         verify(target, commit)

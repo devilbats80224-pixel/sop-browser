@@ -3,15 +3,18 @@ from hashlib import sha256
 from pathlib import Path
 import argparse
 import json
+import runpy
 
 STATIC={"index.html","style.css","app.js","local-reader.js"}
 
-ALLOWED=STATIC|{"mobile-pdf.mjs","pdf.min.mjs","pdf.worker.min.mjs","pdfjs-LICENSE.txt"}
+GUIDE=set(runpy.run_path(str(Path(__file__).with_name("illustrated-sop.py")))["GUIDE"])
+ALLOWED=GUIDE|STATIC|{"mobile-pdf.mjs","pdf.min.mjs","pdf.worker.min.mjs","pdfjs-LICENSE.txt"}
 
 def verify(root, commit=None):
-    files={p.name for p in root.iterdir()}
+    items=list(root.rglob("*"))
+    files={p.relative_to(root).as_posix() for p in items if p.is_file()}
     assert files==ALLOWED|{".nojekyll","build.json"}, ("unexpected Pages files", files^(ALLOWED|{".nojekyll","build.json"}))
-    assert all(p.is_file() and not p.is_symlink() for p in root.iterdir())
+    assert all(not p.is_symlink() and (p.is_file() or p.relative_to(root).as_posix() in {"sop","sop/images"}) for p in items)
     m=json.loads((root/"build.json").read_text())
     if commit: assert m["commit"]==commit
     assert set(m["sha256"])==ALLOWED

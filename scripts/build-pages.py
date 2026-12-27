@@ -6,6 +6,7 @@ import json
 import os
 import re
 import subprocess
+import runpy
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ("index.html", "style.css", "app.js", "local-reader.js")
@@ -38,6 +39,12 @@ def build(dst, commit):
             data=html.encode()
         contents[name]=sha256(data).hexdigest()
         (dst/name).write_bytes(data)
+    guides=runpy.run_path(str(ROOT/"scripts/illustrated-sop.py"))["guide_assets"](ROOT/"illustrated-sop",dict(contents))
+    for name,data in guides.items():
+        target=dst/name
+        target.parent.mkdir(parents=True,exist_ok=True)
+        target.write_bytes(data)
+        contents[name]=sha256(data).hexdigest()
     (dst/".nojekyll").touch(exist_ok=False)
     (dst/"build.json").write_text(json.dumps({"commit":commit,"sha256":contents},indent=2)+"\n",encoding="utf-8")
 
