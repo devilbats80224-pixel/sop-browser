@@ -394,5 +394,257 @@
     "artifactId": 17973055972,
     "artifactSHA": "9d09b0e05e55c87223ff98e399f8213d7b66e727119362870af9175923757850",
     "captureCommit": "d69ee7ebce7fd4ccd2ae1bb094ed634734e4d188"
+  },
+  "completeWorkflow": {
+    "schema": "sop-complete-workflow-hosted-v1",
+    "producerCommit": "74ee4325323c4c3ba08ad2e64ed08b153527f3a3",
+    "run": "52108074621",
+    "artifactSHA": "b749bcbe3965d43688ef6036d0cde79efa8212121c8efeb58683f7ee95711b8f",
+    "sourceCommit": "f6cd2021f8a0c2e65b3cb8d3084e734d7c698658",
+    "peerCommit": "58e5d4a32ffdad385015d7143e3fc9f6ec4f54c1",
+    "sourceSha256": {
+      "index.html": "cdd11a0b3319c4f286895e4abc8e2618055114c20e02db7ab3c0b6b98b25e100",
+      "style.css": "e102c8d7edea27f689d7e864bf4e33be63c253186956eb9b7b5991737c612173",
+      "app.js": "8279d9faab3e10c2fb9de04eb2bfa7f39d3f8004333600339a98b435e612a93f",
+      "local-reader.js": "dca46b5bbfc2dbfb8a1c34fd04d32ab60bf94e2cc3fa4d855d474bc2f29774b9",
+      "mobile-pdf.mjs": "19543dac23ea76e8eb8b738c9e5728d0ae4b1d40dd815626f0393e520336461f",
+      "pdf.min.mjs": "246b088f414359637e6403753a1e815caa4bd20e9c645be4b5ef4c89f405aafa",
+      "pdf.worker.min.mjs": "88b29a656ecf0b104c2ef1b620be099c523be2a57f27fbb8a42bdac6b8c9a4c0",
+      "pdfjs-LICENSE.txt": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
+    },
+    "devices": [
+      {
+        "schema": "sop-actual-complete-workflow-v1",
+        "syntheticOnly": true,
+        "physicalPhone": false,
+        "evidence": [
+          {
+            "file": "desktop-01-translate.png",
+            "sha256": "a313ee5f5f493b9a6c0b2b87d5323667ad907bf1c4fe2801f825288676faec97",
+            "bytes": 24349,
+            "dimensions": [
+              1250,
+              650
+            ],
+            "control": {
+              "x": 532.21875,
+              "y": 4,
+              "width": 76,
+              "height": 32
+            }
+          },
+          {
+            "file": "desktop-02-result.png",
+            "sha256": "70d64a62bf7d75fbc1b70d314f62c057894635059cccaebec4e3c4c8202ddab9",
+            "bytes": 42648,
+            "dimensions": [
+              1250,
+              650
+            ],
+            "control": {
+              "x": 547.21875,
+              "y": 4,
+              "width": 61,
+              "height": 32
+            }
+          },
+          {
+            "file": "desktop-03-workspace.png",
+            "sha256": "59c1bd90c3060801516d91dec9652b6465e0f98c2f78dd7bf9e9b2562669a63f",
+            "bytes": 42671,
+            "dimensions": [
+              1250,
+              650
+            ],
+            "control": {
+              "x": 1135,
+              "y": 4,
+              "width": 31,
+              "height": 32
+            }
+          },
+          {
+            "file": "desktop-04-file.png",
+            "sha256": "5ba8b3c327b7e426f415ff2495d8005d2ec50ce7aadd4c9744778a5c9313dc1a",
+            "bytes": 169049,
+            "dimensions": [
+              1250,
+              650
+            ],
+            "control": {
+              "x": 168,
+              "y": 352.265625,
+              "width": 430,
+              "height": 121.171875
+            }
+          },
+          {
+            "file": "desktop-05-full-preview.png",
+            "sha256": "1278dbd1e637b8e20fc3c3fb4ae97611f8f329c9d05014ef439265358098f6a0",
+            "bytes": 48235,
+            "dimensions": [
+              1250,
+              650
+            ],
+            "control": {
+              "x": 183,
+              "y": 331.28125,
+              "width": 888,
+              "height": 42
+            }
+          },
+          {
+            "file": "desktop-06-return.png",
+            "sha256": "e462e0ecef8dcd96312f4ad7957fd5579740480cd9770d3e61e72f465780b920",
+            "bytes": 48731,
+            "dimensions": [
+              1250,
+              650
+            ],
+            "control": {
+              "x": 135,
+              "y": 8.5,
+              "width": 104.578125,
+              "height": 37
+            }
+          },
+          {
+            "file": "desktop-07-restored.png",
+            "sha256": "550180000d0bd735b1829d0edb9c79e5a86192949e54f0ba6d423d6a1632f7a7",
+            "bytes": 42939,
+            "dimensions": [
+              1250,
+              650
+            ],
+            "control": {
+              "x": 547.21875,
+              "y": 4,
+              "width": 61,
+              "height": 32
+            }
+          }
+        ],
+        "originalPage": 2,
+        "returnedPage": 2,
+        "fullWorkspace": true,
+        "outward": 0
+      },
+      {
+        "schema": "sop-actual-complete-workflow-v1",
+        "syntheticOnly": true,
+        "physicalPhone": false,
+        "evidence": [
+          {
+            "file": "webkit-01-translate.png",
+            "sha256": "272fa38d0f93cacbaf4c6370a8ee58e51267ae177f714adca651c61848d54b0f",
+            "bytes": 32229,
+            "dimensions": [
+              390,
+              664
+            ],
+            "control": {
+              "x": 167,
+              "y": 80,
+              "width": 213,
+              "height": 34
+            }
+          },
+          {
+            "file": "webkit-02-result.png",
+            "sha256": "4d46df5b1e66d7823be71ed71f52220e7014851d495dd6b6096410f0d6b1bdd1",
+            "bytes": 50277,
+            "dimensions": [
+              390,
+              664
+            ],
+            "control": {
+              "x": 167,
+              "y": 80,
+              "width": 213,
+              "height": 34
+            }
+          },
+          {
+            "file": "webkit-03-workspace.png",
+            "sha256": "71f69b4a1f4163863b00945ae618cfb61b4d19e5e86f3d7b58c571b9e3ac86aa",
+            "bytes": 49827,
+            "dimensions": [
+              390,
+              664
+            ],
+            "control": {
+              "x": 167,
+              "y": 262,
+              "width": 213,
+              "height": 34
+            }
+          },
+          {
+            "file": "webkit-04-file.png",
+            "sha256": "64eed012706ed3ca25fe7c437b690a5a1c64c839ff5709ee7770a4cb2a7d8d83",
+            "bytes": 80641,
+            "dimensions": [
+              390,
+              664
+            ],
+            "control": {
+              "x": 32,
+              "y": 311.09375,
+              "width": 326,
+              "height": 122
+            }
+          },
+          {
+            "file": "webkit-05-full-preview.png",
+            "sha256": "200f47791b909b946a3790ceb4626ce5f7642a141e71571cfe648374c14d3e47",
+            "bytes": 45292,
+            "dimensions": [
+              390,
+              664
+            ],
+            "control": {
+              "x": 47,
+              "y": 337.625,
+              "width": 300,
+              "height": 42
+            }
+          },
+          {
+            "file": "webkit-06-return.png",
+            "sha256": "0d94590821818bca78e8843e14a57883e8a44613fdbee186249654335438228e",
+            "bytes": 46808,
+            "dimensions": [
+              390,
+              664
+            ],
+            "control": {
+              "x": 99,
+              "y": 8.5,
+              "width": 80.125,
+              "height": 37
+            }
+          },
+          {
+            "file": "webkit-07-restored.png",
+            "sha256": "26af0d42f93bec2431a405a3fc471574e417b1b5a75c26d9c6f0cdf564d0eff3",
+            "bytes": 50641,
+            "dimensions": [
+              390,
+              664
+            ],
+            "control": {
+              "x": 167,
+              "y": 80,
+              "width": 213,
+              "height": 34
+            }
+          }
+        ],
+        "originalPage": 2,
+        "returnedPage": 2,
+        "fullWorkspace": true,
+        "outward": 0
+      }
+    ]
   }
 }
