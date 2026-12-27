@@ -2,7 +2,8 @@
 from hashlib import sha256
 import json,struct,re
 NAMES = ('01-select-desktop.png', '02-search-desktop.png', '03-preview-desktop.png', '04-favorite-desktop.png', '04-folder-support-desktop.png', '01-select-mobile.png', '01-fallback-mobile.png', '02-search-mobile.png', '03-preview-mobile.png', '04-favorite-mobile.png', '04-folder-support-mobile.png')
-WORKFLOW_NAMES = ('desktop-01-translate.png', 'desktop-02-result.png', 'desktop-03-workspace.png', 'desktop-04-file.png', 'desktop-05-full-preview.png', 'desktop-06-return.png', 'desktop-07-restored.png', 'webkit-01-translate.png', 'webkit-02-result.png', 'webkit-03-workspace.png', 'webkit-04-file.png', 'webkit-05-full-preview.png', 'webkit-06-return.png', 'webkit-07-restored.png')
+WORKFLOW_CAPTURE_NAMES = ('desktop-01-translate.png', 'desktop-02-result.png', 'desktop-03-workspace.png', 'desktop-04-file.png', 'desktop-05-full-preview.png', 'desktop-06-return.png', 'desktop-07-restored.png', 'webkit-01-translate.png', 'webkit-02-result.png', 'webkit-03-workspace.png', 'webkit-04-file.png', 'webkit-05-full-preview.png', 'webkit-06-return.png', 'webkit-07-restored.png')
+WORKFLOW_NAMES = tuple(n for n in WORKFLOW_CAPTURE_NAMES if n not in ('desktop-02-result.png', 'webkit-02-result.png'))
 ALL_NAMES = NAMES + WORKFLOW_NAMES
 GUIDE = ("sop/index.html","sop/style.css",*("sop/images/"+n for n in ALL_NAMES))
 def guide_assets(source, app_hashes):
@@ -31,12 +32,12 @@ def guide_assets(source, app_hashes):
     if len(devices)!=2 or any(q.get("schema")!="sop-actual-complete-workflow-v1" or q.get("syntheticOnly") is not True or q.get("physicalPhone") is not False or q.get("fullWorkspace") is not True or q.get("outward")!=0 or q.get("originalPage")!=2 or q.get("returnedPage")!=2 or len(q.get("evidence",[]))!=7 for q in devices):
         raise ValueError("Actual complete workflow device evidence mismatch")
     extra={q["file"]:q for d in devices for q in d["evidence"]}
-    if set(extra)!=set(WORKFLOW_NAMES): raise ValueError("Workflow screenshot receipt mismatch")
+    if set(extra)!=set(WORKFLOW_CAPTURE_NAMES): raise ValueError("Workflow screenshot receipt mismatch")
     captures.update(extra)
     html=(source/"index.html").read_text()
     if 'data-guide-state="verified-synthetic-screenshots"' not in html or sorted(re.findall(r'<img[^>]+src="images/([^"]+)"',html))!=sorted(ALL_NAMES):
         raise ValueError("Illustrated guide is incomplete")
-    if html.count('class="focus ' )!=12 or html.count('<figcaption>手機操作：')!=13 or 'iPhone 操作' in html:
+    if html.count('class="operation-context')!=23 or html.count('<figcaption>手機操作：')!=12 or 'iPhone 操作' in html or re.search(r'<a[^>]+href="images/',html) or html.count('data-mark=')!=5 or html.count('class="operation-pair"')!=11 or html.count('class="single-mobile"')!=1:
         raise ValueError('Readable desktop crop and mobile heading required')
     workflow_start=html.index('data-guide-section="workflow"'); appendix=html.index('data-guide-section="appendix"')
     if not workflow_start<html.index('id="01-select"')<html.index('id="04-translation"')<html.index('id="05-workspace"')<appendix<html.index('id="04-remember"'):
