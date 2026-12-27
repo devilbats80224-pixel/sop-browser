@@ -1,0 +1,68 @@
+name: Actual public classified library and remembered name capture
+on:
+  push:
+    branches: [docs/actual-library-memory-capture]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Build exact candidate app assets only, no guide or translator
+        run: |
+          python3 - <<'PYAPP'
+          import runpy
+          from pathlib import Path
+          # Use the ordinary app packaging, not candidate guide acceptance.
+          source=Path('scripts/build-pages.py')
+          ns={'__file__':str(source.resolve()),'__name__':'test_app_assets_only'}
+          exec(compile(source.read_text(),str(source),'exec'),ns)
+          original=runpy.run_path
+          def app_only(path,*args,**kwargs):
+              if Path(path).resolve()==Path('scripts/illustrated-sop.py').resolve():
+                  return {'guide_assets':lambda *_:{}}
+              return original(path,*args,**kwargs)
+          runpy.run_path=app_only
+          ns['build'](Path('pair-proof/sop-browser'),__import__('os').environ['GITHUB_SHA'])
+          PYAPP
+      - name: Exact approved public Foamtec library subset (two original files only)
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/applied-materials"
+          mkdir -p "$root/dps-200mm/製程腔體" "$root/endura/PVD 除氣腔室"
+          a="$root/dps-200mm/製程腔體/foamtec-01.pdf"; b="$root/endura/PVD 除氣腔室/foamtec-07.pdf"
+          curl --fail --silent --show-error --proto '=https' --max-time 40 'https://www.foamtecintlwcc.com/wp-content/uploads/2022/10/amat-dps-200mm-chamber.pdf' -o "$a"
+          curl --fail --silent --show-error --proto '=https' --max-time 40 'https://www.foamtecintlwcc.com/wp-content/uploads/2022/10/amat-endura-heater.pdf' -o "$b"
+          echo "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61  $a" | sha256sum --check --strict
+          echo "47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef  $b" | sha256sum --check --strict
+          test "$(wc -c < "$a" | tr -d ' ')" = 2892117
+          test "$(wc -c < "$b" | tr -d ' ')" = 5231010
+      - run: npm ci && npx playwright install --with-deps chromium webkit
+      - run: sudo apt-get install -y -qq fonts-noto-cjk
+      - name: Actual folder navigation, dock and remembered label
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/library-capture"
+          for device in desktop webkit; do
+            node tests/actual-library-memory-capture.mjs pair-proof "$RUNNER_TEMP/applied-materials" "$device" "$RUNNER_TEMP/library-capture"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: library-memory-guide
+          path: |
+            ${{ runner.temp }}/library-capture/*.png
+            ${{ runner.temp }}/library-capture/*.json
+          if-no-files-found: error
+          retention-days: 2
+      - if: always()
+        run: rm -f -- "$RUNNER_TEMP/applied-materials/dps-200mm/製程腔體/foamtec-01.pdf" "$RUNNER_TEMP/applied-materials/endura/PVD 除氣腔室/foamtec-07.pdf"
+      - if: failure()
+        run: echo 'Expected actual public files in exact classified folders, real preview dock and local label without retained folder authority. First failed assertion above.' >> "$GITHUB_STEP_SUMMARY"
