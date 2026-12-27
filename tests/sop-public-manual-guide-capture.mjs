@@ -12,7 +12,7 @@ const [folder,source,profile,shot]=process.argv.slice(2),root=resolve(folder);
 const ios=profile==='webkit',device=ios?'mobile':'desktop',name='amat-dps-200mm-chamber.pdf';
 const sha=b=>createHash('sha256').update(b).digest('hex'),original=await readFile(source);
 assert.equal(original.length,2892117);assert.equal(sha(original),'4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61');
-const evidence=[],scratch=await makeScratch('sop-public-guide-'),mount=useScratch(scratch);
+const evidence=[],scratch=await makeScratch('sop-publicguide-'),mount=useScratch(scratch);
 await copyFile(source,join(mount,name));
 const assets=new Set(['/sop-browser/index.html','/sop-browser/app.js','/sop-browser/local-reader.js','/sop-browser/style.css','/sop-browser/mobile-pdf.mjs','/sop-browser/pdf.min.mjs','/sop-browser/pdf.worker.min.mjs','/offline-manual-translator/sop-pdf.html','/offline-manual-translator/index.html']);
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css'};
