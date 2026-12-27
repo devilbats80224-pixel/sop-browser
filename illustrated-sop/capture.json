@@ -41,6 +41,132 @@
     },
     {
       "name": "03-preview-desktop.png",
+      "sha256": "7136880fba98c2330d262104b711497a2d931dd67d969b63e3e93bd49a24c80e",
+      "bytes": 45779,
+      "dimensions": [
+        1280,
+        840
+      ],
+      "mode": "desktop"
+    },
+    {
+      "name": "04-favorite-desktop.png",
+      "sha256": "165dfcb5f6059cd76791da61bbd87bec6a3b267610da1e70dacdcb29ee89e7cd",
+      "bytes": 140307,
+      "dimensions": [
+        1280,
+        840
+      ],
+      "mode": "desktop",
+      "blob": "cfb3eae096e85945f004dd3bb7eca126305dab68"
+    },
+    {
+      "name": "04-folder-support-desktop.png",
+      "sha256": "1eb272e9fbbecf1abe6ccf9c788b001031711f60ffed49d9d30d6e28e67abd5b",
+      "bytes": 175266,
+      "dimensions": [
+        1280,
+        840
+      ],
+      "mode": "desktop",
+      "blob": "b73e9294927aa05f7c6b349f6c1c09404066bfa3"
+    },
+    {
+      "name": "01-select-mobile.png",
+      "sha256": "23c1756ecaed563775ce333d09f62a870797c4ccbff71302c430848b7da3da66",
+      "bytes": 90943,
+      "dimensions": [
+        390,
+        664
+      ],
+      "mode": "mobile",
+      "blob": "7e6585b06d538f5941b90e572718f6032c37a081"
+    },
+    {
+      "name": "01-fallback-mobile.png",
+      "sha256": "e2cc9eac0a750c7f4bc20a00b76b1488776f91349fcfc3f3118ae16db2195b3b",
+      "bytes": 95789,
+      "dimensions": [
+        390,
+        664
+      ],
+      "mode": "mobile",
+      "blob": "ce6e48e0161dfc3cc24ce644698c9de867aa666d"
+    },
+    {
+      "name": "02-search-mobile.png",
+      "sha256": "c4be0cf5094a7790140dd8c9c8b6fdf60bb1dc83016835f5343d7dc2da0df496",
+      "bytes": 110039,
+      "dimensions": [
+        390,
+        664
+      ],
+      "mode": "mobile",
+      "blob": "7a5e75e9905e3f3215216065c1f04f274eeafc3a"
+    },
+    {
+      "name": "03-preview-mobile.png",
+      "sha256": "f280199d00c2905d1f01c5bd04f8a9db449ccff48f6f6d43918b01e227a698a2",
+      "bytes": 36715,
+      "dimensions": [
+        390,
+        664
+      ],
+      "mode": "mobile",
+      "blob": "9b390c2d3ccfef3fdd5e25be0b5ee22044eeadc2"
+    },
+    {
+      "name": "04-favorite-mobile.png",
+      "sha256": "20bb80f4970450ad88d871e3c18e1c21fab114f752a8964b7146a05251d0ddf8",
+      "bytes": 81799,
+      "dimensions": [
+        390,
+        664
+      ],
+      "mode": "mobile",
+      "blob": "296b859b475ea189c2aa4f8aeed9fee6e4e45625"
+    },
+    {
+      "name": "04-folder-support-mobile.png",
+      "sha256": "fc343b2f498fcd7f7b99a751f8c9378306dffbc4e5e49a9506928a2f94acaa1b",
+      "bytes": 107503,
+      "dimensions": [
+        390,
+        664
+      ],
+      "mode": "mobile",
+      "blob": "c5a6e9392793e3e7f38d2e2360e78281387cacc0"
+    }
+  ],
+  "artifactId": 17970178454,
+  "artifactSHA": "40f2cb75b8a0def15fd33a6e171537b2724502a0283c7db497beb67990c6a4d6",
+  "prHead": "2f8f84d52b9e1da678723a72b1b5aca7a9165ee0",
+  "visualReview": "all 11 actual screenshots individually checked; red targets visible",
+  "originalCaptures": [
+    {
+      "name": "01-select-desktop.png",
+      "sha256": "9c776897e78ba0fc7565b95b8d7d7125b731fb89f5aa40e3fa395cfe1c0f733e",
+      "bytes": 118182,
+      "dimensions": [
+        1280,
+        840
+      ],
+      "mode": "desktop",
+      "blob": "bd8de38e93ed6fe109b7ffce75bcfa3df7c8e98e"
+    },
+    {
+      "name": "02-search-desktop.png",
+      "sha256": "5b6cd96b2249fcf59b12e2ca4f72146076849cccecebc0ecf2a2f5e806b4a4c6",
+      "bytes": 138237,
+      "dimensions": [
+        1280,
+        840
+      ],
+      "mode": "desktop",
+      "blob": "a7c733f1d53709880e1eadcdcff07eca09f3e5a0"
+    },
+    {
+      "name": "03-preview-desktop.png",
       "sha256": "a943586d0f7c94f8d2513afff42b8b13f0f82089c9bd9f25c3b508523e026dd4",
       "bytes": 44495,
       "dimensions": [
@@ -139,8 +265,134 @@
       "blob": "c5a6e9392793e3e7f38d2e2360e78281387cacc0"
     }
   ],
-  "artifactId": 17970178454,
-  "artifactSHA": "40f2cb75b8a0def15fd33a6e171537b2724502a0283c7db497beb67990c6a4d6",
-  "prHead": "2f8f84d52b9e1da678723a72b1b5aca7a9165ee0",
-  "visualReview": "all 11 actual screenshots individually checked; red targets visible"
+  "replacement": {
+    "schema": "sop-browser-dual-synthetic-screenshots-v1",
+    "source": {
+      "commit": "d69ee7ebce7fd4ccd2ae1bb094ed634734e4d188",
+      "sha256": {
+        "index.html": "cdd11a0b3319c4f286895e4abc8e2618055114c20e02db7ab3c0b6b98b25e100",
+        "style.css": "e102c8d7edea27f689d7e864bf4e33be63c253186956eb9b7b5991737c612173",
+        "app.js": "8279d9faab3e10c2fb9de04eb2bfa7f39d3f8004333600339a98b435e612a93f",
+        "local-reader.js": "dca46b5bbfc2dbfb8a1c34fd04d32ab60bf94e2cc3fa4d855d474bc2f29774b9",
+        "mobile-pdf.mjs": "19543dac23ea76e8eb8b738c9e5728d0ae4b1d40dd815626f0393e520336461f",
+        "pdf.min.mjs": "246b088f414359637e6403753a1e815caa4bd20e9c645be4b5ef4c89f405aafa",
+        "pdf.worker.min.mjs": "88b29a656ecf0b104c2ef1b620be099c523be2a57f27fbb8a42bdac6b8c9a4c0",
+        "pdfjs-LICENSE.txt": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+        "sop/index.html": "265be4d8aef83fc8441e13823e1d0948d9552914ca798f5e871e85a67909d3cc",
+        "sop/style.css": "e97ca1828ccb4ea22bd7729c01608e3685976d5c48d280417c799614a659e60e",
+        "sop/images/01-select-desktop.png": "9c776897e78ba0fc7565b95b8d7d7125b731fb89f5aa40e3fa395cfe1c0f733e",
+        "sop/images/02-search-desktop.png": "5b6cd96b2249fcf59b12e2ca4f72146076849cccecebc0ecf2a2f5e806b4a4c6",
+        "sop/images/03-preview-desktop.png": "a943586d0f7c94f8d2513afff42b8b13f0f82089c9bd9f25c3b508523e026dd4",
+        "sop/images/04-favorite-desktop.png": "165dfcb5f6059cd76791da61bbd87bec6a3b267610da1e70dacdcb29ee89e7cd",
+        "sop/images/04-folder-support-desktop.png": "1eb272e9fbbecf1abe6ccf9c788b001031711f60ffed49d9d30d6e28e67abd5b",
+        "sop/images/01-select-mobile.png": "23c1756ecaed563775ce333d09f62a870797c4ccbff71302c430848b7da3da66",
+        "sop/images/01-fallback-mobile.png": "e2cc9eac0a750c7f4bc20a00b76b1488776f91349fcfc3f3118ae16db2195b3b",
+        "sop/images/02-search-mobile.png": "c4be0cf5094a7790140dd8c9c8b6fdf60bb1dc83016835f5343d7dc2da0df496",
+        "sop/images/03-preview-mobile.png": "f280199d00c2905d1f01c5bd04f8a9db449ccff48f6f6d43918b01e227a698a2",
+        "sop/images/04-favorite-mobile.png": "20bb80f4970450ad88d871e3c18e1c21fab114f752a8964b7146a05251d0ddf8",
+        "sop/images/04-folder-support-mobile.png": "fc343b2f498fcd7f7b99a751f8c9378306dffbc4e5e49a9506928a2f94acaa1b"
+      }
+    },
+    "syntheticOnly": true,
+    "externalRequests": 0,
+    "physicalPhone": false,
+    "responsive": [
+      {
+        "mode": "desktop",
+        "width": 1280,
+        "actualFileSelection": true,
+        "actualSearch": true,
+        "actualFit": true,
+        "actualFavorite": true,
+        "outward": 0
+      },
+      {
+        "mode": "chromium-320",
+        "width": 320,
+        "actualFileSelection": true,
+        "actualSearch": true,
+        "actualFit": true,
+        "actualFavorite": true,
+        "outward": 0
+      },
+      {
+        "mode": "chromium-375",
+        "width": 375,
+        "actualFileSelection": true,
+        "actualSearch": true,
+        "actualFit": true,
+        "actualFavorite": true,
+        "outward": 0
+      },
+      {
+        "mode": "chromium-390",
+        "width": 390,
+        "actualFileSelection": true,
+        "actualSearch": true,
+        "actualFit": true,
+        "actualFavorite": true,
+        "outward": 0
+      },
+      {
+        "mode": "chromium-430",
+        "width": 430,
+        "actualFileSelection": true,
+        "actualSearch": true,
+        "actualFit": true,
+        "actualFavorite": true,
+        "outward": 0
+      },
+      {
+        "mode": "webkit-320",
+        "width": 320,
+        "actualFileSelection": true,
+        "actualSearch": true,
+        "actualFit": true,
+        "actualFavorite": true,
+        "outward": 0
+      },
+      {
+        "mode": "webkit-375",
+        "width": 375,
+        "actualFileSelection": true,
+        "actualSearch": true,
+        "actualFit": true,
+        "actualFavorite": true,
+        "outward": 0
+      },
+      {
+        "mode": "webkit-390",
+        "width": 390,
+        "actualFileSelection": true,
+        "actualSearch": true,
+        "actualFit": true,
+        "actualFavorite": true,
+        "outward": 0
+      },
+      {
+        "mode": "webkit-430",
+        "width": 430,
+        "actualFileSelection": true,
+        "actualSearch": true,
+        "actualFit": true,
+        "actualFavorite": true,
+        "outward": 0
+      }
+    ],
+    "captures": [
+      {
+        "name": "03-preview-desktop.png",
+        "sha256": "7136880fba98c2330d262104b711497a2d931dd67d969b63e3e93bd49a24c80e",
+        "bytes": 45779,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "mode": "desktop"
+      }
+    ],
+    "artifactId": 17973055972,
+    "artifactSHA": "9d09b0e05e55c87223ff98e399f8213d7b66e727119362870af9175923757850",
+    "captureCommit": "d69ee7ebce7fd4ccd2ae1bb094ed634734e4d188"
+  }
 }
