@@ -29,7 +29,7 @@ try{
  await p.getByRole('button',{name:'切換到 foamtec-01'}).click();await p.locator('.pdf-viewer[data-rendered-page="1"]:visible').waitFor();await p.locator('#minimize').click();
  await p.locator('#remember-folder-label').click();assert.match(await p.locator('#folder-label-status').innerText(),/已記住名稱：applied-materials/);await capture(profile+'-remember-name.png',p.locator('#remember-folder-label'));
  await p.reload();await p.locator('#folder-label-hint').waitFor();assert.match(await p.locator('#folder-label-status').innerText(),/上次選取名稱：applied-materials/);assert.equal(await p.locator('.card').count(),0);await capture(profile+'-reselect-name.png',p.locator('#folder-label-status'));
- await p.locator('#forget-folder-label').click();assert.match(await p.locator('#folder-label-status').innerText(),/已清除/);
+ await p.locator('#forget-folder-label').click();assert.equal(await p.evaluate(()=>localStorage.getItem('sop-folder-label-v1')),null);assert.ok(await p.locator('#folder-label-status').isVisible());assert.match(await p.locator('#folder-label-status').innerText(),/已清除/);
  assert.deepEqual(outside,[]);assert.deepEqual(errors,[]);
  await writeFile(join(shot,profile+'-library-capture.json'),JSON.stringify({schema:'actual-public-classified-library-v1',commit:process.env.GITHUB_SHA,sourceSHA:['4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61','47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef'],physicalPhone:false,folder:'applied-materials',actualFiles:2,actualDock:2,restored:true,labelOnly:true,outward:0,evidence},null,2));
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
