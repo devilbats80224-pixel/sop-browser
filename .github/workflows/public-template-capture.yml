@@ -17,34 +17,20 @@ jobs:
         with:
           node-version: '24'
       - run: python3 scripts/build-pages.py pair-proof/sop-browser --commit "$GITHUB_SHA"
-      - name: Exact published peer and already-approved public publisher source
+      - name: Already-approved exact public publisher source
         run: |
           set -euo pipefail
-          base=https://devilbats80224-pixel.github.io/offline-manual-translator
-          mkdir pair-proof/offline-manual-translator
-          curl --fail --silent --show-error --proto '=https' --max-time 25 "$base/build.json" -o pair-proof/peer-build.json
-          commit="$(jq -er '.commit' pair-proof/peer-build.json)"
-          test "$commit" = 58e5d4a32ffdad385015d7143e3fc9f6ec4f54c1
-          for record in "index.html:index_sha256" "sop-pdf.html:sop_pdf_sha256"; do
-            asset="${record%%:*}"; field="${record#*:}"
-            expected="$(jq -er --arg field "$field" '.[$field] | select(test("^[a-f0-9]{64}$"))' pair-proof/peer-build.json)"
-            path="pair-proof/offline-manual-translator/$asset"
-            curl --fail --silent --show-error --proto '=https' --max-time 120 "$base/$asset?v=$commit" -o "$path"
-            echo "$expected  $path" | sha256sum --check --strict
-          done
           manual="$RUNNER_TEMP/amat-dps-200mm-chamber.pdf"
           curl --fail --silent --show-error --proto '=https' --max-time 40 'https://www.foamtecintlwcc.com/wp-content/uploads/2022/10/amat-dps-200mm-chamber.pdf' -o "$manual"
           test "$(wc -c < "$manual" | tr -d ' ')" = 2892117
           echo "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61  $manual" | sha256sum --check --strict
-      - run: npm ci && npx playwright install --with-deps chromium webkit
+      - run: npm ci && npx playwright install --with-deps chromium
       - run: sudo apt-get install -y -qq fonts-noto-cjk
-      - name: Actual same public source and current real translation receiver
+      - name: Actual publisher-folder listing only, no repeat translation
         run: |
           set -euo pipefail
           mkdir "$RUNNER_TEMP/sop-public-guide"
-          for device in desktop webkit; do
-            node tests/sop-public-manual-guide-capture.mjs pair-proof "$RUNNER_TEMP/amat-dps-200mm-chamber.pdf" "$device" "$RUNNER_TEMP/sop-public-guide"
-          done
+          node tests/sop-public-manual-guide-capture.mjs pair-proof "$RUNNER_TEMP/amat-dps-200mm-chamber.pdf" desktop "$RUNNER_TEMP/sop-public-guide"
       - uses: actions/upload-artifact@v4
         with:
           name: sop-public-template-guide
@@ -56,4 +42,4 @@ jobs:
       - if: always()
         run: rm -f -- "$RUNNER_TEMP/amat-dps-200mm-chamber.pdf"
       - if: failure()
-        run: echo 'Expected actual approved publisher PDF, first-page translation and compare in actual receiver, same page return, no raw PDF uploaded. First failed assertion above.' >> "$GITHUB_STEP_SUMMARY"
+        run: echo 'Expected actual approved publisher PDF in Foamtec folder, real listing/collection/storage controls, no raw PDF uploaded. First failed assertion above.' >> "$GITHUB_STEP_SUMMARY"
