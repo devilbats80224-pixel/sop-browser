@@ -13,12 +13,20 @@ def guide_assets(source, app_hashes):
     receipt=json.loads((source/"capture.json").read_text())
     if receipt.get("schema")!="sop-browser-dual-synthetic-screenshots-v1" or receipt.get("syntheticOnly") is not True or receipt.get("physicalPhone") is not False or receipt.get("externalRequests")!=0 or receipt["source"]["sha256"]!=app_hashes:
         raise ValueError("Illustrated guide source/capture mismatch")
+    replacement=receipt.get("replacement") or {}
+    if replacement.get("schema")!="sop-browser-dual-synthetic-screenshots-v1" or replacement.get("syntheticOnly") is not True or replacement.get("physicalPhone") is not False or replacement.get("externalRequests")!=0 or {k:v for k,v in replacement.get("source",{}).get("sha256",{}).items() if not k.startswith("sop/")}!=app_hashes or len(replacement.get("responsive",[]))!=9 or len(replacement.get("captures",[]))!=1 or replacement["captures"][0].get("name")!="03-preview-desktop.png":
+        raise ValueError("Exact unobstructed desktop correction receipt missing")
+    original={q["name"]:q for q in receipt["originalCaptures"]}
+    if set(original)!=set(NAMES) or any(q!=original[q["name"]] for q in receipt["captures"] if q["name"]!="03-preview-desktop.png") or next(q for q in receipt["captures"] if q["name"]=="03-preview-desktop.png")!=replacement["captures"][0]:
+        raise ValueError("Correction changed unrelated screenshot receipt")
     captures={q["name"]:q for q in receipt["captures"]}
     if len(receipt["captures"])!=len(NAMES) or set(captures)!=set(NAMES):
         raise ValueError("Illustrated screenshot receipt mismatch")
     html=(source/"index.html").read_text()
     if 'data-guide-state="verified-synthetic-screenshots"' not in html or sorted(re.findall(r'<img[^>]+src="images/([^"]+)"',html))!=sorted(NAMES):
         raise ValueError("Illustrated guide is incomplete")
+    if html.count('class="focus ' )!=5 or html.count('<figcaption>手機操作：')!=6 or 'iPhone 操作' in html:
+        raise ValueError('Readable desktop crop and mobile heading required')
     result={}
     for name in GUIDE:
         data=(source/name[4:]).read_bytes()

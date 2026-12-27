@@ -22,7 +22,7 @@ jobs:
       - name: Real fallback desktop capture and mobile actual file selection
         env:
           SOP_CAPTURE_DIR: ${{ runner.temp }}/sop-responsive-capture
-        run: node tests/sop-responsive-guide-capture.mjs
+        run: node tests/sop-guide-viewport.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: sop-responsive-capture
