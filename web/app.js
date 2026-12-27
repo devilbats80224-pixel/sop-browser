@@ -1071,6 +1071,8 @@ function presentFolderLabel(){
  const chosen=!state.root&&SopLocal.folderHintName(state.chosenRootName),saved=readFolderLabel();
  const fallback=staticPages&&(!rememberFolderSupported||(!directoryHandle(state.root)&&!!chosen));
  $('folder-label-hint').hidden=!fallback;
+ $('sop-storage-folder-label').textContent=saved?'只存名稱：'+saved+'；不存原檔、路徑或授權。':'沒有保存名稱。';
+ $('clear-storage-folder-label').hidden=!saved;
  if(!fallback)return;
  $('remember-folder-label').disabled=!chosen;
  $('forget-folder-label').hidden=!saved;
@@ -1083,11 +1085,12 @@ $('remember-folder-label').onclick=()=>{
  catch{folderLabelNotice='無法保存資料夾名稱。';}
  presentFolderLabel();
 };
-$('forget-folder-label').onclick=()=>{
- if($('folder-label-hint').hidden)return;
+function clearFolderLabel(){
  try{localStorage.removeItem(folderLabelStorageKey);folderLabelNotice='已清除名稱提示，不影響原始檔案。';}catch{folderLabelNotice='無法清除名稱提示。';}
  presentFolderLabel();
-};
+}
+$('forget-folder-label').onclick=()=>{if(!$('folder-label-hint').hidden)clearFolderLabel();};
+$('clear-storage-folder-label').onclick=()=>{if(!$('clear-storage-folder-label').hidden)clearFolderLabel();};
 function presentRememberedFolder(){
  presentFolderLabel();
  if(!rememberFolderSupported)return;

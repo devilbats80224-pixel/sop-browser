@@ -165,7 +165,7 @@ try{
  await page.locator('#sop-storage[open]').waitFor();
  await page.getByText(address,{exact:true}).waitFor();
  assert.match(await page.locator('#sop-storage-cache').textContent(),/沒有.*持久快取/);
- assert.match(await page.locator('#sop-storage-indexeddb').textContent(),/不支援記住 SOP 資料夾/);
+ assert.match(await page.locator('#sop-storage-indexeddb').textContent(),/無法記住資料夾存取授權/);
  assert.match(await page.locator('[data-storage-amount="recent"]').textContent(),/14 B/);
  await page.getByRole('button',{name:'清除最近開啟'}).click();
  assert.match(await page.locator('#sop-storage-affected').textContent(),/將清除 1 筆/);
