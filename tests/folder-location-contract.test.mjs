@@ -53,3 +53,12 @@ test('actual remembered-folder click uses fresh read-only same-entry picker and 
   const {result}=await run(opts);assert.equal(result.length,0,'no activation or scan after cancelled/mismatched/stale picker');
  }
 });
+
+test('folder memory uses actual picker plus storage capability, never UA category',()=>{
+ const picker=()=>{},idb={};for(const ua of ['Android Chrome 132','iPhone','desktop'])assert.equal(local.rememberDirectorySupported({showDirectoryPicker:picker,indexedDB:idb,navigator:{userAgent:ua}}),true);
+ for(const env of [{indexedDB:idb},{showDirectoryPicker:picker},{}])assert.equal(local.rememberDirectorySupported(env),false);
+});
+test('fallback remembers only one exact root label, never a path or raw file list',()=>{
+ for(const value of ['applied-materials','製程 腔體'])assert.equal(local.folderHintName(value),value);
+ for(const value of [null,[],{},'', ' ','.','..','a/b','c\\b','x\nq','x'.repeat(256)])assert.equal(local.folderHintName(value),null);
+});

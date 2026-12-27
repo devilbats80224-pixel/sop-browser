@@ -276,5 +276,7 @@ window.SopLocal=(()=>{
   if(unsafe(value))throw Error('無法讀取純文字；文件含有不支援的控制字元。');
   return {text:value};
  }
- return {walk,snapshots,verifyPreviewSource,folderRootName,directoryPickerOptions,digest,office,text,previewStatus,isText:k=>textKinds.has(k)};
+ function rememberDirectorySupported(env){return typeof env?.showDirectoryPicker==="function"&&typeof env?.indexedDB!=="undefined";}
+ function folderHintName(value){return typeof value==="string"&&value.length<=255&&value.trim()&&value!=="."&&value!==".."&&!/[\\/\x00-\x1f\x7f]/u.test(value)?value:null;}
+ return {rememberDirectorySupported,folderHintName,walk,snapshots,verifyPreviewSource,folderRootName,directoryPickerOptions,digest,office,text,previewStatus,isText:k=>textKinds.has(k)};
 })();

@@ -543,7 +543,7 @@ function presentFolderLocation(){
 }
 function switchFolder(dir,files,{binding=null,rootName=null}={}){
  previewProofEpoch++;activeFolderBinding=binding;
- state.root=dir;state.chosen=files;state.chosenRootName=dir?null:rootName;state.picked=true;presentFolderLocation();state.stamps=new Map();requestCounter++;needsLoad=scanning;
+ folderLabelNotice='';state.root=dir;state.chosen=files;state.chosenRootName=dir?null:rootName;state.picked=true;presentFolderLocation();state.stamps=new Map();requestCounter++;needsLoad=scanning;
  if($('sop-storage').open)refreshSopStorage();
  presentRememberedFolder();
  if(privateLan)$('restore-share').hidden=false;
@@ -1026,8 +1026,7 @@ function pickerStatus(message,scanning=false){
  const status=$('picker-status');status.hidden=false;status.dataset.scanning=String(scanning);status.textContent=message;
 }
 const appleMobile=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const rememberFolderSupported=!appleMobile&&!/Android/i.test(navigator.userAgent)&&navigator.userAgentData?.mobile!==true&&
- typeof window.showDirectoryPicker==='function'&&typeof window.indexedDB!=='undefined';
+const rememberFolderSupported=SopLocal.rememberDirectorySupported(window);
 let rememberedFolder=null,folderPreferenceMode='initial',folderPreferenceNotice='';
 let folderChoiceEpoch=0,scanAuthorizationEpoch=0,activeFolderBinding=null,folderWriteBusy=false,folderPermissionBusy=false,forgetBindingRevision=undefined;
 let folderChannel;
@@ -1065,7 +1064,35 @@ function folderBindingTransaction(change){
   };
  });
 }
+const folderLabelStorageKey='sop-folder-label-v1';
+let folderLabelNotice='';
+function readFolderLabel(){try{return SopLocal.folderHintName(localStorage.getItem(folderLabelStorageKey));}catch{return null;}}
+function presentFolderLabel(){
+ const chosen=!state.root&&SopLocal.folderHintName(state.chosenRootName),saved=readFolderLabel();
+ const fallback=staticPages&&(!rememberFolderSupported||(!directoryHandle(state.root)&&!!(chosen||saved||folderLabelNotice)));
+ $('folder-label-hint').hidden=!fallback;
+ $('sop-storage-folder-label').textContent=saved?'只存名稱：'+saved+'；不存原檔、路徑或授權。':'沒有保存名稱。';
+ $('clear-storage-folder-label').hidden=!saved;
+ if(!fallback)return;
+ $('remember-folder-label').disabled=!chosen;
+ $('forget-folder-label').hidden=!saved;
+ $('folder-label-status').textContent=folderLabelNotice||(saved?'上次選取名稱：'+saved+'。請在系統視窗重新選取資料夾。':'尚未記住資料夾名稱。選擇資料夾後可記住名稱。');
+}
+$('remember-folder-label').onclick=()=>{
+ const name=!state.root&&SopLocal.folderHintName(state.chosenRootName);
+ if(!name||$('folder-label-hint').hidden)return;
+ try{localStorage.setItem(folderLabelStorageKey,name);folderLabelNotice='已記住名稱：'+name+'。下次仍須重新選取資料夾。';}
+ catch{folderLabelNotice='無法保存資料夾名稱。';}
+ presentFolderLabel();
+};
+function clearFolderLabel(){
+ try{localStorage.removeItem(folderLabelStorageKey);folderLabelNotice='已清除名稱提示，不影響原始檔案。';}catch{folderLabelNotice='無法清除名稱提示。';}
+ presentFolderLabel();
+}
+$('forget-folder-label').onclick=()=>{if(!$('folder-label-hint').hidden)clearFolderLabel();};
+$('clear-storage-folder-label').onclick=()=>{if(!$('clear-storage-folder-label').hidden)clearFolderLabel();};
 function presentRememberedFolder(){
+ presentFolderLabel();
  if(!rememberFolderSupported)return;
  $('remembered-folder').hidden=false;
  const name=rememberedFolder?.handle?.name;
@@ -1099,7 +1126,7 @@ function userChoosesFolder(){
 }
 function resetLocalSource(message){
  previewProofEpoch++;activeFolderBinding=null;
- state.root=null;state.chosen=null;state.chosenRootName=null;state.picked=false;presentFolderLocation();state.localFiles.clear();state.stamps=new Map();
+ folderLabelNotice='';state.root=null;state.chosen=null;state.chosenRootName=null;state.picked=false;presentFolderLocation();state.localFiles.clear();state.stamps=new Map();
  requestCounter++;needsLoad=scanning;state.mode='all';state.kind='';state.selectedFolder='';state.expanded.clear();state.collapsedGroups.clear();$('query').value='';
  for(const b of $('formats').children)b.classList.toggle('selected',b.dataset.kind==='');
  for(const id of [...state.open.keys()])closeTab(id);
@@ -1156,6 +1183,7 @@ async function activateRememberedFolder(record,epoch,ticket,granted){
  }
 }
 async function startupRememberedFolder(){
+ presentFolderLabel();
  if(!rememberFolderSupported)return;
  const epoch=folderChoiceEpoch,ticket=scanAuthorizationEpoch;
  presentRememberedFolder();

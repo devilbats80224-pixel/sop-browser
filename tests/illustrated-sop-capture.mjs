@@ -42,7 +42,7 @@ try{for(const mobile of [false,true]){
  await p.locator('#minimize').click();await p.locator('.card[data-card^="pdf-"] .star').waitFor();
  const star=p.locator('.card[data-card^="pdf-"] .star');await shot('04-favorite',star,'④ 收藏');await star.click();assert.equal(await p.locator('.card[data-card^="pdf-"] .star').getAttribute('aria-pressed'),'true');
  assert.equal(await p.locator('#remembered-folder').isVisible(),false,'Fallback has no persistent native directory handle');
- await p.locator('#sop-storage > summary').click();const support=p.locator('#sop-storage-indexeddb');await support.waitFor();assert.match(await support.textContent(),/不支援記住 SOP 資料夾/);
+ await p.locator('#sop-storage > summary').click();const support=p.locator('#sop-storage-indexeddb');await support.waitFor();assert.match(await support.textContent(),/無法記住資料夾存取授權/);
  await shot('04-folder-support',support,'④ 本機儲存支援狀態');
  assert.equal(outward,0);assert.deepEqual(errors,[]);
  }finally{await context?.close();await browser.close();}

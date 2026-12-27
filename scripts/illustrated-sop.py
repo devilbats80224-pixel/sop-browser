@@ -5,19 +5,25 @@ NAMES = ('01-select-desktop.png', '02-search-desktop.png', '03-preview-desktop.p
 WORKFLOW_CAPTURE_NAMES = ('desktop-01-translate.png', 'desktop-02-result.png', 'desktop-03-workspace.png', 'desktop-04-file.png', 'desktop-05-full-preview.png', 'desktop-06-return.png', 'desktop-07-restored.png', 'webkit-01-translate.png', 'webkit-02-result.png', 'webkit-03-workspace.png', 'webkit-04-file.png', 'webkit-05-full-preview.png', 'webkit-06-return.png', 'webkit-07-restored.png')
 WORKFLOW_NAMES = tuple(n for n in WORKFLOW_CAPTURE_NAMES if n not in ('desktop-02-result.png', 'webkit-02-result.png'))
 ALL_NAMES = NAMES + WORKFLOW_NAMES
-GUIDE = ("sop/index.html","sop/style.css",*("sop/images/"+n for n in ALL_NAMES))
+LEGACY_ALL_NAMES = ALL_NAMES
+GUIDE = ('sop/index.html', 'sop/style.css', 'sop/images/01-select-desktop.png', 'sop/images/01-select-mobile.png', 'sop/images/native-desktop-remember-reopen.png', 'sop/images/webkit-remember-name.png', 'sop/images/webkit-reselect-name.png', 'sop/images/native-desktop-tree-memory.png', 'sop/images/webkit-classified.png', 'sop/images/02-search-desktop.png', 'sop/images/02-search-mobile.png', 'sop/images/03-preview-desktop.png', 'sop/images/03-preview-mobile.png', 'sop/images/desktop-minimize.png', 'sop/images/webkit-minimize.png', 'sop/images/native-desktop-multiple-preview.png', 'sop/images/webkit-dock.png', 'sop/images/desktop-01-translate.png', 'sop/images/webkit-01-translate.png', 'sop/images/desktop-slider-original.png', 'sop/images/webkit-slider-original.png', 'sop/images/desktop-slider-split.png', 'sop/images/webkit-slider-split.png', 'sop/images/desktop-slider-chinese.png', 'sop/images/webkit-slider-chinese.png', 'sop/images/desktop-region-control.png', 'sop/images/webkit-region-control.png', 'sop/images/desktop-region-selection.png', 'sop/images/webkit-region-selection.png', 'sop/images/desktop-region-result.png', 'sop/images/webkit-region-result.png', 'sop/images/desktop-03-workspace.png', 'sop/images/webkit-03-workspace.png', 'sop/images/desktop-04-file.png', 'sop/images/webkit-04-file.png', 'sop/images/desktop-05-full-preview.png', 'sop/images/webkit-05-full-preview.png', 'sop/images/desktop-06-return.png', 'sop/images/webkit-06-return.png', 'sop/images/desktop-07-restored.png', 'sop/images/webkit-07-restored.png', 'sop/images/04-favorite-desktop.png', 'sop/images/04-favorite-mobile.png')
 def guide_assets(source, app_hashes):
-    expected={"index.html","style.css","capture.json",*("images/"+n for n in ALL_NAMES)}
+    receipt=json.loads((source/"capture.json").read_text())
+    current_guide=receipt.get("currentGuide")
+    if not isinstance(current_guide,dict) or sha256(json.dumps(current_guide,ensure_ascii=False,sort_keys=True,separators=(",",":")).encode()).hexdigest()!='0ca8a858c07e40d8a83a216dddd5a7048d5c4996e40147aa048a8add73ffa852' or current_guide.get("candidateAppSha256")!=app_hashes: raise ValueError("Current exact guide evidence mismatch")
+    historical_app={'index.html': 'cdd11a0b3319c4f286895e4abc8e2618055114c20e02db7ab3c0b6b98b25e100', 'style.css': 'e102c8d7edea27f689d7e864bf4e33be63c253186956eb9b7b5991737c612173', 'app.js': '8279d9faab3e10c2fb9de04eb2bfa7f39d3f8004333600339a98b435e612a93f', 'local-reader.js': 'dca46b5bbfc2dbfb8a1c34fd04d32ab60bf94e2cc3fa4d855d474bc2f29774b9', 'mobile-pdf.mjs': '19543dac23ea76e8eb8b738c9e5728d0ae4b1d40dd815626f0393e520336461f', 'pdf.min.mjs': '246b088f414359637e6403753a1e815caa4bd20e9c645be4b5ef4c89f405aafa', 'pdf.worker.min.mjs': '88b29a656ecf0b104c2ef1b620be099c523be2a57f27fbb8a42bdac6b8c9a4c0', 'pdfjs-LICENSE.txt': '0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594'}
+    active_names=tuple(q["file"] for q in current_guide["active"])
+    expected={"index.html","style.css","capture.json",*("images/"+n for n in active_names)}
     items=list(source.rglob("*"))
     if source.is_symlink() or any(p.is_symlink() or (not p.is_file() and not p.is_dir()) for p in items):
         raise ValueError("Unexpected guide entry")
     if {p.relative_to(source).as_posix() for p in items if p.is_file()}!=expected:
         raise ValueError("Missing or unexpected illustrated guide assets")
     receipt=json.loads((source/"capture.json").read_text())
-    if receipt.get("schema")!="sop-browser-dual-synthetic-screenshots-v1" or receipt.get("syntheticOnly") is not True or receipt.get("physicalPhone") is not False or receipt.get("externalRequests")!=0 or receipt["source"]["sha256"]!=app_hashes:
+    if receipt.get("schema")!="sop-browser-dual-synthetic-screenshots-v1" or receipt.get("syntheticOnly") is not True or receipt.get("physicalPhone") is not False or receipt.get("externalRequests")!=0 or receipt["source"]["sha256"]!=historical_app:
         raise ValueError("Illustrated guide source/capture mismatch")
     replacement=receipt.get("replacement") or {}
-    if replacement.get("schema")!="sop-browser-dual-synthetic-screenshots-v1" or replacement.get("syntheticOnly") is not True or replacement.get("physicalPhone") is not False or replacement.get("externalRequests")!=0 or {k:v for k,v in replacement.get("source",{}).get("sha256",{}).items() if not k.startswith("sop/")}!=app_hashes or len(replacement.get("responsive",[]))!=9 or len(replacement.get("captures",[]))!=1 or replacement["captures"][0].get("name")!="03-preview-desktop.png":
+    if replacement.get("schema")!="sop-browser-dual-synthetic-screenshots-v1" or replacement.get("syntheticOnly") is not True or replacement.get("physicalPhone") is not False or replacement.get("externalRequests")!=0 or {k:v for k,v in replacement.get("source",{}).get("sha256",{}).items() if not k.startswith("sop/")}!=historical_app or len(replacement.get("responsive",[]))!=9 or len(replacement.get("captures",[]))!=1 or replacement["captures"][0].get("name")!="03-preview-desktop.png":
         raise ValueError("Exact unobstructed desktop correction receipt missing")
     original={q["name"]:q for q in receipt["originalCaptures"]}
     if set(original)!=set(NAMES) or any(q!=original[q["name"]] for q in receipt["captures"] if q["name"]!="03-preview-desktop.png") or next(q for q in receipt["captures"] if q["name"]=="03-preview-desktop.png")!=replacement["captures"][0]:
@@ -26,7 +32,7 @@ def guide_assets(source, app_hashes):
     if len(receipt["captures"])!=len(NAMES) or set(captures)!=set(NAMES):
         raise ValueError("Illustrated screenshot receipt mismatch")
     workflow=receipt.get("completeWorkflow") or {}
-    if workflow.get("schema")!="sop-complete-workflow-hosted-v1" or workflow.get("producerCommit")!="74ee4325323c4c3ba08ad2e64ed08b153527f3a3" or workflow.get("artifactSHA")!="b749bcbe3965d43688ef6036d0cde79efa8212121c8efeb58683f7ee95711b8f" or workflow.get("peerCommit")!="58e5d4a32ffdad385015d7143e3fc9f6ec4f54c1" or workflow.get("sourceSha256")!=app_hashes:
+    if workflow.get("schema")!="sop-complete-workflow-hosted-v1" or workflow.get("producerCommit")!="74ee4325323c4c3ba08ad2e64ed08b153527f3a3" or workflow.get("artifactSHA")!="b749bcbe3965d43688ef6036d0cde79efa8212121c8efeb58683f7ee95711b8f" or workflow.get("peerCommit")!="58e5d4a32ffdad385015d7143e3fc9f6ec4f54c1" or workflow.get("sourceSha256")!=historical_app:
         raise ValueError("Exact hosted complete workflow receipt missing")
     devices=workflow.get("devices",[])
     if len(devices)!=2 or any(q.get("schema")!="sop-actual-complete-workflow-v1" or q.get("syntheticOnly") is not True or q.get("physicalPhone") is not False or q.get("fullWorkspace") is not True or q.get("outward")!=0 or q.get("originalPage")!=2 or q.get("returnedPage")!=2 or len(q.get("evidence",[]))!=7 for q in devices):
@@ -35,14 +41,14 @@ def guide_assets(source, app_hashes):
     if set(extra)!=set(WORKFLOW_CAPTURE_NAMES): raise ValueError("Workflow screenshot receipt mismatch")
     captures.update(extra)
     correction=receipt.get("visualCorrection")
-    if not isinstance(correction,dict) or sha256(json.dumps(correction,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()).hexdigest()!="c56b4762495126b918db91b9e58555e698c85103a2e0be585aaaade5ca004978" or correction["sourceSha256"]!=app_hashes:
+    if not isinstance(correction,dict) or sha256(json.dumps(correction,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()).hexdigest()!="c56b4762495126b918db91b9e58555e698c85103a2e0be585aaaade5ca004978" or correction["sourceSha256"]!=historical_app:
         raise ValueError("Exact actual visual correction receipt mismatch")
     revised={q.get("file",q.get("name")):q for device in correction["receipts"] for q in device.get("evidence",device.get("captures",[]))}
     if len(revised)!=14 or not set(revised)<=set(ALL_NAMES):
         raise ValueError("Actual visual correction scope mismatch")
     captures.update(revised)
     current=receipt.get("publicTemplate")
-    if not isinstance(current,dict) or sha256(json.dumps(current,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()).hexdigest()!="8feed90bd0fa7559b64c31f6712f45afc013b3680e1698a204f6d317e08bef06" or current.get("sourceSha256")!=app_hashes:
+    if not isinstance(current,dict) or sha256(json.dumps(current,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()).hexdigest()!="8feed90bd0fa7559b64c31f6712f45afc013b3680e1698a204f6d317e08bef06" or current.get("sourceSha256")!=historical_app:
         raise ValueError("Exact public publisher guide receipt mismatch")
     devices=current.get("devices",[])
     if len(devices)!=2 or any(q.get("schema")!="sop-actual-public-publisher-guide-v1" or q.get("sourceSHA")!=current["publicOriginal"]["sourceSHA"] or q.get("sourceBytes")!=2892117 or q.get("originalPage")!=1 or q.get("returnedPage")!=1 or q.get("workspacePagesObserved")!=8 or q.get("completeTranslationClaim") is not False or q.get("actualSelectedPageChangedPixels") is not True or q.get("outward")!=0 or q.get("physicalPhone") is not False for q in devices):
@@ -50,22 +56,20 @@ def guide_assets(source, app_hashes):
     active={q["file"]:q for d in devices for q in d["evidence"]}
     if set(active)!=set(ALL_NAMES) or sum(len(d["evidence"]) for d in devices)!=len(ALL_NAMES):
         raise ValueError("Public guide screenshot scope mismatch")
-    captures=active
+    current=current_guide
+    current_captures={q["file"]:q for q in current["active"]}
+    if len(current_captures)!=len(current["active"]) or not all(current["actualNativeChrome"][k] is True for k in ("sameFolderReopened","sameFolderReadPermission","closedReopenedTab","nativePickerOpenedRememberedFolder")): raise ValueError("Current actual library evidence mismatch")
     html=(source/"index.html").read_text()
-    if 'data-guide-state="verified-public-publisher-screenshots"' not in html or sorted(re.findall(r'<img[^>]+src="images/([^"]+)"',html))!=sorted(ALL_NAMES):
-        raise ValueError("Illustrated guide is incomplete")
-    if html.count('class="operation-context')!=23 or html.count('<figcaption>手機操作：')!=12 or 'iPhone 操作' in html or re.search(r'<a[^>]+href="images/',html) or html.count('data-mark=')!=5 or html.count('class="operation-pair"')!=11 or html.count('class="single-mobile"')!=1:
-        raise ValueError('Readable desktop crop and mobile heading required')
-    workflow_start=html.index('data-guide-section="workflow"'); appendix=html.index('data-guide-section="appendix"')
-    if not workflow_start<html.index('id="01-select"')<html.index('id="04-translation"')<html.index('id="05-workspace"')<appendix<html.index('id="04-remember"'):
-        raise ValueError("Complete workflow must precede function detail")
+    if 'data-guide-state="verified-public-publisher-screenshots"' not in html or sorted(re.findall(r'<img[^>]+src="images/([^"]+)"',html))!=sorted(active_names): raise ValueError("Current illustrated guide incomplete")
+    if html.count('class="operation-pair"')!=current["pairs"] or html.count('class="single-mobile"')!=current["singleMobile"] or html.count('<figcaption>手機操作：')!=current["pairs"]+current["singleMobile"] or re.search(r'<a[^>]+href="images/',html): raise ValueError("Current guide dual-device proof mismatch")
+    ids=['01-select','02-search','03-preview','04-multiple','05-translation','06-region','07-workspace','04-remember']
+    order=[html.index('id="'+i+'"') for i in ids]
+    if order!=sorted(order): raise ValueError("Library-first workflow order required")
     result={}
-    for name in GUIDE:
+    for name in ("sop/index.html","sop/style.css",*("sop/images/"+n for n in active_names)):
         data=(source/name[4:]).read_bytes()
         if name.endswith(".png"):
-            q=captures[name.split("/")[-1]]
-            dimensions=(390,664) if "-mobile.png" in name or name.split("/")[-1].startswith("webkit-") else (1250,650) if name.split("/")[-1].startswith("desktop-") else (1280,840)
-            if len(data)!=q["bytes"] or sha256(data).hexdigest()!=q["sha256"] or data[:8]!=b"\x89PNG\r\n\x1a\n" or struct.unpack(">II",data[16:24])!=dimensions or q["dimensions"]!=list(dimensions):
-                raise ValueError("Illustrated screenshot bytes mismatch: "+name)
+            q=current_captures[name.split("/")[-1]]
+            if len(data)!=q["bytes"] or sha256(data).hexdigest()!=q["sha256"] or data[:8]!=b"\x89PNG\r\n\x1a\n" or list(struct.unpack(">II",data[16:24]))!=q["dimensions"]: raise ValueError("Current exact screenshot mismatch: "+name)
         result[name]=data
     return result
