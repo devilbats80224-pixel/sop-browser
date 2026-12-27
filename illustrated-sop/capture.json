@@ -1639,5 +1639,1992 @@
         "outward": 0
       }
     ]
+  },
+  "currentGuide": {
+    "schema": "sop-current-actual-navigation-guide-v1",
+    "candidateAppSha256": {
+      "index.html": "856151f6bbbc8090666855b46505cc70257b522487379c124dc35b3dfa3acb5a",
+      "style.css": "4d6608b6a3c425b72d067bbc9a0b99405cdb57307a29a0647e59d3d909bcd262",
+      "app.js": "75c4cc4b6a9dec418e2d10a71f0e1a5d3d74e1505095812279cc50a61dc17b15",
+      "local-reader.js": "7c0225ff878a9250cfc52f989fcdf55ce0d1e137a2ee660e6612cbbfe30c83d2",
+      "mobile-pdf.mjs": "19543dac23ea76e8eb8b738c9e5728d0ae4b1d40dd815626f0393e520336461f",
+      "pdf.min.mjs": "246b088f414359637e6403753a1e815caa4bd20e9c645be4b5ef4c89f405aafa",
+      "pdf.worker.min.mjs": "88b29a656ecf0b104c2ef1b620be099c523be2a57f27fbb8a42bdac6b8c9a4c0",
+      "pdfjs-LICENSE.txt": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
+    },
+    "historicalAppSha256": {
+      "index.html": "cdd11a0b3319c4f286895e4abc8e2618055114c20e02db7ab3c0b6b98b25e100",
+      "style.css": "e102c8d7edea27f689d7e864bf4e33be63c253186956eb9b7b5991737c612173",
+      "app.js": "8279d9faab3e10c2fb9de04eb2bfa7f39d3f8004333600339a98b435e612a93f",
+      "local-reader.js": "dca46b5bbfc2dbfb8a1c34fd04d32ab60bf94e2cc3fa4d855d474bc2f29774b9",
+      "mobile-pdf.mjs": "19543dac23ea76e8eb8b738c9e5728d0ae4b1d40dd815626f0393e520336461f",
+      "pdf.min.mjs": "246b088f414359637e6403753a1e815caa4bd20e9c645be4b5ef4c89f405aafa",
+      "pdf.worker.min.mjs": "88b29a656ecf0b104c2ef1b620be099c523be2a57f27fbb8a42bdac6b8c9a4c0",
+      "pdfjs-LICENSE.txt": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
+    },
+    "actualNativeChrome": {
+      "commit": "baffecb089d2ba00b0a263928ada32f7fb56b9b4",
+      "browser": "actual desktop Chrome",
+      "source": "actual classified approved public local AMAT folder (24 files, 13 subfolders)",
+      "sameFolderReopened": true,
+      "sameFolderReadPermission": true,
+      "closedReopenedTab": true,
+      "nativePickerOpenedRememberedFolder": true,
+      "sameFilePageRestored": 2,
+      "twoActualOpenFiles": [
+        "foamtec-01.pdf",
+        "foamtec-07.pdf"
+      ],
+      "evidence": [
+        {
+          "file": "native-desktop-tree-memory.png",
+          "sha256": "8c3d4c7b8fef1506b416682d8dcd2303b77f42513c09806056426b07393a6e3f",
+          "bytes": 489064,
+          "dimensions": [
+            2924,
+            1287
+          ],
+          "controls": [
+            {
+              "x": 43,
+              "y": 1080,
+              "width": 404,
+              "height": 166
+            },
+            {
+              "x": 605,
+              "y": 1068,
+              "width": 2200,
+              "height": 109
+            }
+          ]
+        },
+        {
+          "file": "native-desktop-remember-reopen.png",
+          "sha256": "076ccae1e0c43fc8f29d722b01177f0d2a0838016618e94f8d51560703d007b8",
+          "bytes": 413748,
+          "dimensions": [
+            2924,
+            1287
+          ],
+          "controls": [
+            {
+              "x": 605,
+              "y": 595,
+              "width": 241,
+              "height": 80
+            },
+            {
+              "x": 855,
+              "y": 595,
+              "width": 320,
+              "height": 80
+            }
+          ]
+        },
+        {
+          "file": "native-desktop-multiple-preview.png",
+          "sha256": "b9e4076a752f28fa1a0d34ed2ee14dc0a383fdad22e39ef20221ce6f7b06ee07",
+          "bytes": 287351,
+          "dimensions": [
+            2924,
+            1287
+          ],
+          "controls": [
+            {
+              "x": 175,
+              "y": 1183,
+              "width": 700,
+              "height": 81
+            }
+          ]
+        }
+      ]
+    },
+    "region": {
+      "run": 52145082287,
+      "artifact": 17989923240,
+      "artifactSHA": "01830fdfb703de80725faed31319e787b6a37d9799dadb35cb084d3e1283ae27",
+      "devices": [
+        {
+          "schema": "sop-actual-public-region-slider-v1",
+          "commit": "386d9a70668af7647c11921b3572717015a2ae78",
+          "publicSource": "foamtec-01",
+          "sourceSHA": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+          "sourceBytes": 2892117,
+          "physicalPhone": false,
+          "evidence": [
+            {
+              "file": "desktop-region-control.png",
+              "sha256": "1075756219af26ee1ac2fc5b8d3e94785648f782ddec78efe8af0da6cc18a361",
+              "bytes": 313735,
+              "dimensions": [
+                1280,
+                840
+              ],
+              "control": {
+                "x": 720.890625,
+                "y": 4,
+                "width": 76,
+                "height": 32
+              },
+              "controls": [
+                {
+                  "x": 720.890625,
+                  "y": 4,
+                  "width": 76,
+                  "height": 32
+                }
+              ]
+            },
+            {
+              "file": "desktop-region-selection.png",
+              "sha256": "15d3e9864f7e77aefe4acf9a06357a1da15f1a71bfce2c3a097caf6c1a529605",
+              "bytes": 322877,
+              "dimensions": [
+                1280,
+                840
+              ],
+              "control": {
+                "x": 460,
+                "y": 218,
+                "width": 345,
+                "height": 54
+              },
+              "controls": [
+                {
+                  "x": 460,
+                  "y": 218,
+                  "width": 345,
+                  "height": 54
+                }
+              ]
+            },
+            {
+              "file": "desktop-region-result.png",
+              "sha256": "0dd7d626bfbb5098abd84d522895bd4292652c27a9343e52bdc1eef91b695ec8",
+              "bytes": 327507,
+              "dimensions": [
+                1280,
+                840
+              ],
+              "control": {
+                "x": 1149.515625,
+                "y": 752.5,
+                "width": 74,
+                "height": 33
+              },
+              "controls": [
+                {
+                  "x": 1149.515625,
+                  "y": 752.5,
+                  "width": 74,
+                  "height": 33
+                }
+              ]
+            },
+            {
+              "file": "desktop-slider-original.png",
+              "sha256": "78cc488e14cb663b5bb4a415c371e89e057b7180d5f595a672626baba5bf36d9",
+              "bytes": 320915,
+              "dimensions": [
+                1280,
+                840
+              ],
+              "control": {
+                "x": 530.5,
+                "y": 49,
+                "width": 195,
+                "height": 32
+              },
+              "controls": [
+                {
+                  "x": 530.5,
+                  "y": 49,
+                  "width": 195,
+                  "height": 32
+                }
+              ]
+            },
+            {
+              "file": "desktop-slider-chinese.png",
+              "sha256": "53198376195dc91d38dee6ea425a1c0aab3ad3b381cdac65baaed037c4480b5d",
+              "bytes": 302667,
+              "dimensions": [
+                1280,
+                840
+              ],
+              "control": {
+                "x": 530.5,
+                "y": 49,
+                "width": 195,
+                "height": 32
+              },
+              "controls": [
+                {
+                  "x": 530.5,
+                  "y": 49,
+                  "width": 195,
+                  "height": 32
+                }
+              ]
+            },
+            {
+              "file": "desktop-slider-split.png",
+              "sha256": "b9efd24873b90316daa671c4e33ee76a803cb7d61f4c9a324d7f6bd7f8eaaa97",
+              "bytes": 316951,
+              "dimensions": [
+                1280,
+                840
+              ],
+              "control": {
+                "x": 530.5,
+                "y": 49,
+                "width": 195,
+                "height": 32
+              },
+              "controls": [
+                {
+                  "x": 530.5,
+                  "y": 49,
+                  "width": 195,
+                  "height": 32
+                }
+              ]
+            }
+          ],
+          "actualRegionOriginalCanvasUnchanged": true,
+          "actualRegionMask": true,
+          "sliderPositions": [
+            0,
+            50,
+            100
+          ],
+          "outward": 0,
+          "completeTranslationClaim": false
+        },
+        {
+          "schema": "sop-actual-public-region-slider-v1",
+          "commit": "386d9a70668af7647c11921b3572717015a2ae78",
+          "publicSource": "foamtec-01",
+          "sourceSHA": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+          "sourceBytes": 2892117,
+          "physicalPhone": false,
+          "evidence": [
+            {
+              "file": "webkit-region-control.png",
+              "sha256": "7232aec35450e156b4b50e15f2e5b450766bd4b9b8e0afe109306e6c76f1084e",
+              "bytes": 128383,
+              "dimensions": [
+                390,
+                664
+              ],
+              "control": {
+                "x": 167,
+                "y": 154,
+                "width": 213,
+                "height": 34
+              },
+              "controls": [
+                {
+                  "x": 167,
+                  "y": 154,
+                  "width": 213,
+                  "height": 34
+                }
+              ]
+            },
+            {
+              "file": "webkit-region-selection.png",
+              "sha256": "8779f8ad77c6e389dab2dd68f620c0511101b1aa2d33d5cfe211fe6421b49e73",
+              "bytes": 156714,
+              "dimensions": [
+                390,
+                664
+              ],
+              "control": {
+                "x": 91,
+                "y": 150,
+                "width": 208,
+                "height": 32
+              },
+              "controls": [
+                {
+                  "x": 91,
+                  "y": 150,
+                  "width": 208,
+                  "height": 32
+                }
+              ]
+            },
+            {
+              "file": "webkit-region-result.png",
+              "sha256": "ffabee539537dc909ea295f9497cad5be4b5b65e0d5678674b2fbfe9663f5f42",
+              "bytes": 159369,
+              "dimensions": [
+                390,
+                664
+              ],
+              "control": {
+                "x": 260.78125,
+                "y": 576.5,
+                "width": 74,
+                "height": 33
+              },
+              "controls": [
+                {
+                  "x": 260.78125,
+                  "y": 576.5,
+                  "width": 74,
+                  "height": 33
+                }
+              ]
+            },
+            {
+              "file": "webkit-slider-original.png",
+              "sha256": "87040215ac4c139610276a2bc6dbbc422e61b70a8cc13857501d1743b8d50044",
+              "bytes": 154068,
+              "dimensions": [
+                390,
+                664
+              ],
+              "control": {
+                "x": 114.75,
+                "y": 51,
+                "width": 136.5,
+                "height": 32
+              },
+              "controls": [
+                {
+                  "x": 114.75,
+                  "y": 51,
+                  "width": 136.5,
+                  "height": 32
+                }
+              ]
+            },
+            {
+              "file": "webkit-slider-chinese.png",
+              "sha256": "1e61dbebff642f4992970fabc08de2962885ba8ba802528b1cfd35ea450ccfe3",
+              "bytes": 166335,
+              "dimensions": [
+                390,
+                664
+              ],
+              "control": {
+                "x": 114.75,
+                "y": 51,
+                "width": 136.5,
+                "height": 32
+              },
+              "controls": [
+                {
+                  "x": 114.75,
+                  "y": 51,
+                  "width": 136.5,
+                  "height": 32
+                }
+              ]
+            },
+            {
+              "file": "webkit-slider-split.png",
+              "sha256": "60f04848523be50f994438d9b4a9ae6dfef2b3951cc7cef6ffbfaed75fd4828b",
+              "bytes": 164763,
+              "dimensions": [
+                390,
+                664
+              ],
+              "control": {
+                "x": 114.75,
+                "y": 51,
+                "width": 136.5,
+                "height": 32
+              },
+              "controls": [
+                {
+                  "x": 114.75,
+                  "y": 51,
+                  "width": 136.5,
+                  "height": 32
+                }
+              ]
+            }
+          ],
+          "actualRegionOriginalCanvasUnchanged": true,
+          "actualRegionMask": true,
+          "sliderPositions": [
+            0,
+            50,
+            100
+          ],
+          "outward": 0,
+          "completeTranslationClaim": false
+        }
+      ]
+    },
+    "library": {
+      "run": 52146863352,
+      "artifact": 17990977931,
+      "artifactSHA": "0616bcf33bdad3776982bf7c981b069675c266eccbfdb9fc1a622cedcd156543",
+      "devices": [
+        {
+          "schema": "actual-public-classified-library-v1",
+          "commit": "1985992f716e7402ec434056f25bf45a8713a524",
+          "sourceSHA": [
+            "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+            "47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef"
+          ],
+          "physicalPhone": false,
+          "folder": "applied-materials",
+          "actualFiles": 2,
+          "actualDock": 2,
+          "restored": true,
+          "labelOnly": true,
+          "outward": 0,
+          "evidence": [
+            {
+              "file": "desktop-classified.png",
+              "sha256": "a7fa1a2f6007de8086d5830935d49c40a863a5dd55105e8576428e35943ef4ec",
+              "bytes": 161704,
+              "dimensions": [
+                1280,
+                840
+              ],
+              "control": {
+                "x": 65,
+                "y": 451.6875,
+                "width": 130.96875,
+                "height": 18
+              },
+              "controls": [
+                {
+                  "x": 65,
+                  "y": 451.6875,
+                  "width": 130.96875,
+                  "height": 18
+                }
+              ]
+            },
+            {
+              "file": "desktop-minimize.png",
+              "sha256": "f7ffe5df01769ab600099640ec71071b632810340a3a160917c6fb176baa3ce8",
+              "bytes": 425295,
+              "dimensions": [
+                1280,
+                840
+              ],
+              "control": {
+                "x": 1200,
+                "y": 4,
+                "width": 34,
+                "height": 32
+              },
+              "controls": [
+                {
+                  "x": 1200,
+                  "y": 4,
+                  "width": 34,
+                  "height": 32
+                }
+              ]
+            },
+            {
+              "file": "desktop-dock.png",
+              "sha256": "91dd2156093364ce5785feeaf5092d29232ee11465ffc0f92432f73846b195d3",
+              "bytes": 115209,
+              "dimensions": [
+                1280,
+                840
+              ],
+              "control": {
+                "x": 80.03125,
+                "y": 793.5,
+                "width": 150.046875,
+                "height": 37
+              },
+              "controls": [
+                {
+                  "x": 80.03125,
+                  "y": 793.5,
+                  "width": 150.046875,
+                  "height": 37
+                }
+              ]
+            },
+            {
+              "file": "desktop-remember-name.png",
+              "sha256": "70c060c8a287227afe0169761bda1d83c5f877fbecb92fec77ee1040471b8a3f",
+              "bytes": 118626,
+              "dimensions": [
+                1280,
+                840
+              ],
+              "control": {
+                "x": 273.390625,
+                "y": 74.25,
+                "width": 110,
+                "height": 36
+              },
+              "controls": [
+                {
+                  "x": 273.390625,
+                  "y": 74.25,
+                  "width": 110,
+                  "height": 36
+                }
+              ]
+            },
+            {
+              "file": "desktop-reselect-name.png",
+              "sha256": "42518d226a641d0ca6656e41a64453630f8e54bd2f59511bb7f289ea00a2fb45",
+              "bytes": 148308,
+              "dimensions": [
+                1280,
+                840
+              ],
+              "control": {
+                "x": 273.390625,
+                "y": 347.25,
+                "width": 968.21875,
+                "height": 17
+              },
+              "controls": [
+                {
+                  "x": 273.390625,
+                  "y": 347.25,
+                  "width": 968.21875,
+                  "height": 17
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "schema": "actual-public-classified-library-v1",
+          "commit": "1985992f716e7402ec434056f25bf45a8713a524",
+          "sourceSHA": [
+            "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+            "47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef"
+          ],
+          "physicalPhone": false,
+          "folder": "applied-materials",
+          "actualFiles": 2,
+          "actualDock": 2,
+          "restored": true,
+          "labelOnly": true,
+          "outward": 0,
+          "evidence": [
+            {
+              "file": "webkit-classified.png",
+              "sha256": "1d4fcd51fd7b45d068f8fd369206652c2466e11bc6a2d12bc13585da1cefecd8",
+              "bytes": 84431,
+              "dimensions": [
+                390,
+                664
+              ],
+              "control": {
+                "x": 13,
+                "y": 379.25,
+                "width": 364,
+                "height": 39
+              },
+              "controls": [
+                {
+                  "x": 13,
+                  "y": 379.25,
+                  "width": 364,
+                  "height": 39
+                }
+              ]
+            },
+            {
+              "file": "webkit-minimize.png",
+              "sha256": "eb37a57bca60a193d2eebd1d2adb3f4c0c63f216ba835697944c7acee54e10f5",
+              "bytes": 152907,
+              "dimensions": [
+                390,
+                664
+              ],
+              "control": {
+                "x": 286.015625,
+                "y": 4,
+                "width": 34,
+                "height": 34
+              },
+              "controls": [
+                {
+                  "x": 286.015625,
+                  "y": 4,
+                  "width": 34,
+                  "height": 34
+                }
+              ]
+            },
+            {
+              "file": "webkit-dock.png",
+              "sha256": "03e84f75089aa2027e9094344ca999f7a62fcc9bfc896887c51d6fa716773d80",
+              "bytes": 60851,
+              "dimensions": [
+                390,
+                664
+              ],
+              "control": {
+                "x": 68.484375,
+                "y": 617.5,
+                "width": 162,
+                "height": 37
+              },
+              "controls": [
+                {
+                  "x": 68.484375,
+                  "y": 617.5,
+                  "width": 162,
+                  "height": 37
+                }
+              ]
+            },
+            {
+              "file": "webkit-remember-name.png",
+              "sha256": "26cf7c716917992912d114be7bfb5cdbf4493e869b630912041347ca388bfaa0",
+              "bytes": 113614,
+              "dimensions": [
+                390,
+                664
+              ],
+              "control": {
+                "x": 13,
+                "y": 312,
+                "width": 110,
+                "height": 36
+              },
+              "controls": [
+                {
+                  "x": 13,
+                  "y": 312,
+                  "width": 110,
+                  "height": 36
+                }
+              ]
+            },
+            {
+              "file": "webkit-reselect-name.png",
+              "sha256": "f50982687db83ae3c5f5449e664c6445de97d7894f753a3690f48111cc12d832",
+              "bytes": 101628,
+              "dimensions": [
+                390,
+                664
+              ],
+              "control": {
+                "x": 13,
+                "y": 278,
+                "width": 364,
+                "height": 34
+              },
+              "controls": [
+                {
+                  "x": 13,
+                  "y": 278,
+                  "width": 364,
+                  "height": 34
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "mobileDockCorrection": {
+      "run": 52147218731,
+      "artifact": 17991456250,
+      "artifactSHA": "ed2e23f7ae3375c19be40270d79242f8ee5928f1fd68d571fb9076229195ad6b",
+      "device": {
+        "schema": "actual-public-classified-library-v1",
+        "commit": "81298ef394e67d451429d372159fe6d9ec9ea938",
+        "sourceSHA": [
+          "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+          "47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef"
+        ],
+        "physicalPhone": false,
+        "folder": "applied-materials",
+        "actualFiles": 2,
+        "actualDock": 2,
+        "restored": true,
+        "fullNames": true,
+        "names": [
+          {
+            "name": "切換到 foamtec-01",
+            "text": "PDFfoamtec-01",
+            "client": 131,
+            "scroll": 131
+          },
+          {
+            "name": "切換到 foamtec-07",
+            "text": "PDFfoamtec-07",
+            "client": 131,
+            "scroll": 131
+          }
+        ],
+        "outward": 0,
+        "evidence": [
+          {
+            "file": "webkit-dock.png",
+            "sha256": "b2850ca98858b7b632c1a6dd84f6af00c51958f1be64001458580f83c4532b08",
+            "bytes": 63463,
+            "dimensions": [
+              390,
+              664
+            ],
+            "control": {
+              "x": 68.484375,
+              "y": 617.5,
+              "width": 163.34375,
+              "height": 37
+            },
+            "controls": [
+              {
+                "x": 68.484375,
+                "y": 617.5,
+                "width": 163.34375,
+                "height": 37
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "active": [
+      {
+        "file": "01-select-desktop.png",
+        "sha256": "e0e9d74c5e0531ca18a0a5979df519fbc2e4f641066b319ef7006d8699953f78",
+        "bytes": 115837,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "control": {
+          "x": 836.4375,
+          "y": 120.125,
+          "width": 129,
+          "height": 38
+        },
+        "controls": [
+          {
+            "x": 836.4375,
+            "y": 120.125,
+            "width": 129,
+            "height": 38
+          }
+        ]
+      },
+      {
+        "file": "01-select-mobile.png",
+        "sha256": "b016d28da31e5d8d3afd06c7a757bdd6904f1e5bc3b5f8846b1cde4aa8c54c72",
+        "bytes": 88571,
+        "dimensions": [
+          390,
+          664
+        ],
+        "control": {
+          "x": 253,
+          "y": 71,
+          "width": 124,
+          "height": 35
+        },
+        "controls": [
+          {
+            "x": 253,
+            "y": 71,
+            "width": 124,
+            "height": 35
+          }
+        ]
+      },
+      {
+        "file": "native-desktop-remember-reopen.png",
+        "sha256": "076ccae1e0c43fc8f29d722b01177f0d2a0838016618e94f8d51560703d007b8",
+        "bytes": 413748,
+        "dimensions": [
+          2924,
+          1287
+        ],
+        "controls": [
+          {
+            "x": 605,
+            "y": 595,
+            "width": 241,
+            "height": 80
+          },
+          {
+            "x": 855,
+            "y": 595,
+            "width": 320,
+            "height": 80
+          }
+        ]
+      },
+      {
+        "file": "webkit-remember-name.png",
+        "sha256": "26cf7c716917992912d114be7bfb5cdbf4493e869b630912041347ca388bfaa0",
+        "bytes": 113614,
+        "dimensions": [
+          390,
+          664
+        ],
+        "control": {
+          "x": 13,
+          "y": 312,
+          "width": 110,
+          "height": 36
+        },
+        "controls": [
+          {
+            "x": 13,
+            "y": 312,
+            "width": 110,
+            "height": 36
+          }
+        ]
+      },
+      {
+        "file": "webkit-reselect-name.png",
+        "sha256": "f50982687db83ae3c5f5449e664c6445de97d7894f753a3690f48111cc12d832",
+        "bytes": 101628,
+        "dimensions": [
+          390,
+          664
+        ],
+        "control": {
+          "x": 13,
+          "y": 278,
+          "width": 364,
+          "height": 34
+        },
+        "controls": [
+          {
+            "x": 13,
+            "y": 278,
+            "width": 364,
+            "height": 34
+          }
+        ]
+      },
+      {
+        "file": "native-desktop-tree-memory.png",
+        "sha256": "8c3d4c7b8fef1506b416682d8dcd2303b77f42513c09806056426b07393a6e3f",
+        "bytes": 489064,
+        "dimensions": [
+          2924,
+          1287
+        ],
+        "controls": [
+          {
+            "x": 43,
+            "y": 1080,
+            "width": 404,
+            "height": 166
+          },
+          {
+            "x": 605,
+            "y": 1068,
+            "width": 2200,
+            "height": 109
+          }
+        ]
+      },
+      {
+        "file": "webkit-classified.png",
+        "sha256": "1d4fcd51fd7b45d068f8fd369206652c2466e11bc6a2d12bc13585da1cefecd8",
+        "bytes": 84431,
+        "dimensions": [
+          390,
+          664
+        ],
+        "control": {
+          "x": 13,
+          "y": 379.25,
+          "width": 364,
+          "height": 39
+        },
+        "controls": [
+          {
+            "x": 13,
+            "y": 379.25,
+            "width": 364,
+            "height": 39
+          }
+        ]
+      },
+      {
+        "file": "02-search-desktop.png",
+        "sha256": "e0b1ae9ea88fecfb319897def700db47b52f6d87a492a7bf301bb25d9fddf539",
+        "bytes": 130343,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "control": {
+          "x": 313.390625,
+          "y": 393.75,
+          "width": 880.1875,
+          "height": 17
+        },
+        "controls": [
+          {
+            "x": 313.390625,
+            "y": 393.75,
+            "width": 880.1875,
+            "height": 17
+          }
+        ]
+      },
+      {
+        "file": "02-search-mobile.png",
+        "sha256": "8676bc9ae1ada98f99cf1630fca959f4cfd9d2fded0e7c064691cbc362c1027a",
+        "bytes": 109706,
+        "dimensions": [
+          390,
+          664
+        ],
+        "control": {
+          "x": 52.5625,
+          "y": 501,
+          "width": 309.4375,
+          "height": 18
+        },
+        "controls": [
+          {
+            "x": 52.5625,
+            "y": 501,
+            "width": 309.4375,
+            "height": 18
+          }
+        ]
+      },
+      {
+        "file": "03-preview-desktop.png",
+        "sha256": "7a0c85e834efdad1b962613f399be4cb48c8ce618e62b2f5601ca5ba7299cf79",
+        "bytes": 427483,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "control": {
+          "x": 1085,
+          "y": 4,
+          "width": 76,
+          "height": 32
+        },
+        "controls": [
+          {
+            "x": 1085,
+            "y": 4,
+            "width": 76,
+            "height": 32
+          }
+        ]
+      },
+      {
+        "file": "03-preview-mobile.png",
+        "sha256": "60f7b436f51432c3d586f4d699ac4b3a809befb00df3014ae92eda588069bdf8",
+        "bytes": 129588,
+        "dimensions": [
+          390,
+          664
+        ],
+        "control": {
+          "x": 167,
+          "y": 226,
+          "width": 213,
+          "height": 34
+        },
+        "controls": [
+          {
+            "x": 167,
+            "y": 226,
+            "width": 213,
+            "height": 34
+          }
+        ]
+      },
+      {
+        "file": "desktop-minimize.png",
+        "sha256": "f7ffe5df01769ab600099640ec71071b632810340a3a160917c6fb176baa3ce8",
+        "bytes": 425295,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "control": {
+          "x": 1200,
+          "y": 4,
+          "width": 34,
+          "height": 32
+        },
+        "controls": [
+          {
+            "x": 1200,
+            "y": 4,
+            "width": 34,
+            "height": 32
+          }
+        ]
+      },
+      {
+        "file": "webkit-minimize.png",
+        "sha256": "eb37a57bca60a193d2eebd1d2adb3f4c0c63f216ba835697944c7acee54e10f5",
+        "bytes": 152907,
+        "dimensions": [
+          390,
+          664
+        ],
+        "control": {
+          "x": 286.015625,
+          "y": 4,
+          "width": 34,
+          "height": 34
+        },
+        "controls": [
+          {
+            "x": 286.015625,
+            "y": 4,
+            "width": 34,
+            "height": 34
+          }
+        ]
+      },
+      {
+        "file": "native-desktop-multiple-preview.png",
+        "sha256": "b9e4076a752f28fa1a0d34ed2ee14dc0a383fdad22e39ef20221ce6f7b06ee07",
+        "bytes": 287351,
+        "dimensions": [
+          2924,
+          1287
+        ],
+        "controls": [
+          {
+            "x": 175,
+            "y": 1183,
+            "width": 700,
+            "height": 81
+          }
+        ]
+      },
+      {
+        "file": "webkit-dock.png",
+        "sha256": "b2850ca98858b7b632c1a6dd84f6af00c51958f1be64001458580f83c4532b08",
+        "bytes": 63463,
+        "dimensions": [
+          390,
+          664
+        ],
+        "control": {
+          "x": 68.484375,
+          "y": 617.5,
+          "width": 163.34375,
+          "height": 37
+        },
+        "controls": [
+          {
+            "x": 68.484375,
+            "y": 617.5,
+            "width": 163.34375,
+            "height": 37
+          }
+        ]
+      },
+      {
+        "file": "desktop-01-translate.png",
+        "sha256": "aab3487cdc63011a4c20ccfb0abe37102601588431ffbee6d2ec04eb09e18320",
+        "bytes": 204572,
+        "dimensions": [
+          1250,
+          650
+        ],
+        "control": {
+          "x": 532.21875,
+          "y": 4,
+          "width": 76,
+          "height": 32
+        },
+        "controls": [
+          {
+            "x": 532.21875,
+            "y": 4,
+            "width": 76,
+            "height": 32
+          }
+        ]
+      },
+      {
+        "file": "webkit-01-translate.png",
+        "sha256": "cc9ff5148fcfa462cdc3311ab2732f7d1db88433b1c4122acb02068bbd2b769a",
+        "bytes": 129573,
+        "dimensions": [
+          390,
+          664
+        ],
+        "control": {
+          "x": 167,
+          "y": 80,
+          "width": 213,
+          "height": 34
+        },
+        "controls": [
+          {
+            "x": 167,
+            "y": 80,
+            "width": 213,
+            "height": 34
+          }
+        ]
+      },
+      {
+        "file": "desktop-slider-original.png",
+        "sha256": "78cc488e14cb663b5bb4a415c371e89e057b7180d5f595a672626baba5bf36d9",
+        "bytes": 320915,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "control": {
+          "x": 530.5,
+          "y": 49,
+          "width": 195,
+          "height": 32
+        },
+        "controls": [
+          {
+            "x": 530.5,
+            "y": 49,
+            "width": 195,
+            "height": 32
+          }
+        ]
+      },
+      {
+        "file": "webkit-slider-original.png",
+        "sha256": "87040215ac4c139610276a2bc6dbbc422e61b70a8cc13857501d1743b8d50044",
+        "bytes": 154068,
+        "dimensions": [
+          390,
+          664
+        ],
+        "control": {
+          "x": 114.75,
+          "y": 51,
+          "width": 136.5,
+          "height": 32
+        },
+        "controls": [
+          {
+            "x": 114.75,
+            "y": 51,
+            "width": 136.5,
+            "height": 32
+          }
+        ]
+      },
+      {
+        "file": "desktop-slider-split.png",
+        "sha256": "b9efd24873b90316daa671c4e33ee76a803cb7d61f4c9a324d7f6bd7f8eaaa97",
+        "bytes": 316951,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "control": {
+          "x": 530.5,
+          "y": 49,
+          "width": 195,
+          "height": 32
+        },
+        "controls": [
+          {
+            "x": 530.5,
+            "y": 49,
+            "width": 195,
+            "height": 32
+          }
+        ]
+      },
+      {
+        "file": "webkit-slider-split.png",
+        "sha256": "60f04848523be50f994438d9b4a9ae6dfef2b3951cc7cef6ffbfaed75fd4828b",
+        "bytes": 164763,
+        "dimensions": [
+          390,
+          664
+        ],
+        "control": {
+          "x": 114.75,
+          "y": 51,
+          "width": 136.5,
+          "height": 32
+        },
+        "controls": [
+          {
+            "x": 114.75,
+            "y": 51,
+            "width": 136.5,
+            "height": 32
+          }
+        ]
+      },
+      {
+        "file": "desktop-slider-chinese.png",
+        "sha256": "53198376195dc91d38dee6ea425a1c0aab3ad3b381cdac65baaed037c4480b5d",
+        "bytes": 302667,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "control": {
+          "x": 530.5,
+          "y": 49,
+          "width": 195,
+          "height": 32
+        },
+        "controls": [
+          {
+            "x": 530.5,
+            "y": 49,
+            "width": 195,
+            "height": 32
+          }
+        ]
+      },
+      {
+        "file": "webkit-slider-chinese.png",
+        "sha256": "1e61dbebff642f4992970fabc08de2962885ba8ba802528b1cfd35ea450ccfe3",
+        "bytes": 166335,
+        "dimensions": [
+          390,
+          664
+        ],
+        "control": {
+          "x": 114.75,
+          "y": 51,
+          "width": 136.5,
+          "height": 32
+        },
+        "controls": [
+          {
+            "x": 114.75,
+            "y": 51,
+            "width": 136.5,
+            "height": 32
+          }
+        ]
+      },
+      {
+        "file": "desktop-region-control.png",
+        "sha256": "1075756219af26ee1ac2fc5b8d3e94785648f782ddec78efe8af0da6cc18a361",
+        "bytes": 313735,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "control": {
+          "x": 720.890625,
+          "y": 4,
+          "width": 76,
+          "height": 32
+        },
+        "controls": [
+          {
+            "x": 720.890625,
+            "y": 4,
+            "width": 76,
+            "height": 32
+          }
+        ]
+      },
+      {
+        "file": "webkit-region-control.png",
+        "sha256": "7232aec35450e156b4b50e15f2e5b450766bd4b9b8e0afe109306e6c76f1084e",
+        "bytes": 128383,
+        "dimensions": [
+          390,
+          664
+        ],
+        "control": {
+          "x": 167,
+          "y": 154,
+          "width": 213,
+          "height": 34
+        },
+        "controls": [
+          {
+            "x": 167,
+            "y": 154,
+            "width": 213,
+            "height": 34
+          }
+        ]
+      },
+      {
+        "file": "desktop-region-selection.png",
+        "sha256": "15d3e9864f7e77aefe4acf9a06357a1da15f1a71bfce2c3a097caf6c1a529605",
+        "bytes": 322877,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "control": {
+          "x": 460,
+          "y": 218,
+          "width": 345,
+          "height": 54
+        },
+        "controls": [
+          {
+            "x": 460,
+            "y": 218,
+            "width": 345,
+            "height": 54
+          }
+        ]
+      },
+      {
+        "file": "webkit-region-selection.png",
+        "sha256": "8779f8ad77c6e389dab2dd68f620c0511101b1aa2d33d5cfe211fe6421b49e73",
+        "bytes": 156714,
+        "dimensions": [
+          390,
+          664
+        ],
+        "control": {
+          "x": 91,
+          "y": 150,
+          "width": 208,
+          "height": 32
+        },
+        "controls": [
+          {
+            "x": 91,
+            "y": 150,
+            "width": 208,
+            "height": 32
+          }
+        ]
+      },
+      {
+        "file": "desktop-region-result.png",
+        "sha256": "0dd7d626bfbb5098abd84d522895bd4292652c27a9343e52bdc1eef91b695ec8",
+        "bytes": 327507,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "control": {
+          "x": 1149.515625,
+          "y": 752.5,
+          "width": 74,
+          "height": 33
+        },
+        "controls": [
+          {
+            "x": 1149.515625,
+            "y": 752.5,
+            "width": 74,
+            "height": 33
+          }
+        ]
+      },
+      {
+        "file": "webkit-region-result.png",
+        "sha256": "ffabee539537dc909ea295f9497cad5be4b5b65e0d5678674b2fbfe9663f5f42",
+        "bytes": 159369,
+        "dimensions": [
+          390,
+          664
+        ],
+        "control": {
+          "x": 260.78125,
+          "y": 576.5,
+          "width": 74,
+          "height": 33
+        },
+        "controls": [
+          {
+            "x": 260.78125,
+            "y": 576.5,
+            "width": 74,
+            "height": 33
+          }
+        ]
+      },
+      {
+        "file": "desktop-03-workspace.png",
+        "sha256": "128b330624e6f90ae329717aaec9651f604a95e3ad5150b65ba786ce7d4bef0e",
+        "bytes": 203111,
+        "dimensions": [
+          1250,
+          650
+        ],
+        "control": {
+          "x": 1135,
+          "y": 4,
+          "width": 31,
+          "height": 32
+        },
+        "controls": [
+          {
+            "x": 1135,
+            "y": 4,
+            "width": 31,
+            "height": 32
+          }
+        ]
+      },
+      {
+        "file": "webkit-03-workspace.png",
+        "sha256": "91514c44133d89cec1d34696fe04a9675886833d835ee30ec2abc6ab9241d809",
+        "bytes": 138592,
+        "dimensions": [
+          390,
+          664
+        ],
+        "control": {
+          "x": 167,
+          "y": 262,
+          "width": 213,
+          "height": 34
+        },
+        "controls": [
+          {
+            "x": 167,
+            "y": 262,
+            "width": 213,
+            "height": 34
+          }
+        ]
+      },
+      {
+        "file": "desktop-04-file.png",
+        "sha256": "17067e5b8ae8e3859780035f598be2f92efecce427055d0aa18744cb816bea92",
+        "bytes": 167446,
+        "dimensions": [
+          1250,
+          650
+        ],
+        "control": {
+          "x": 168,
+          "y": 352.265625,
+          "width": 430,
+          "height": 121.171875
+        },
+        "controls": [
+          {
+            "x": 168,
+            "y": 352.265625,
+            "width": 430,
+            "height": 121.171875
+          }
+        ]
+      },
+      {
+        "file": "webkit-04-file.png",
+        "sha256": "f9a61f2d742221918607c625d75283b71c5a2633a43ab715cdce829e776e8461",
+        "bytes": 79145,
+        "dimensions": [
+          390,
+          664
+        ],
+        "control": {
+          "x": 32,
+          "y": 311.09375,
+          "width": 326,
+          "height": 122
+        },
+        "controls": [
+          {
+            "x": 32,
+            "y": 311.09375,
+            "width": 326,
+            "height": 122
+          }
+        ]
+      },
+      {
+        "file": "desktop-05-full-preview.png",
+        "sha256": "a4a58765133535ba2758901d7e15bb4fa2b35ac8a13f004b50e71dbbea6e5f7e",
+        "bytes": 183168,
+        "dimensions": [
+          1250,
+          650
+        ],
+        "control": {
+          "x": 183,
+          "y": 331.453125,
+          "width": 888,
+          "height": 42
+        },
+        "controls": [
+          {
+            "x": 183,
+            "y": 331.453125,
+            "width": 888,
+            "height": 42
+          }
+        ]
+      },
+      {
+        "file": "webkit-05-full-preview.png",
+        "sha256": "53e4fa49d617b35d5d38389b849cb364c30fc4a88d8f404e4c3f165ef9f4d1fb",
+        "bytes": 118001,
+        "dimensions": [
+          390,
+          664
+        ],
+        "control": {
+          "x": 47,
+          "y": 337.625,
+          "width": 300,
+          "height": 42
+        },
+        "controls": [
+          {
+            "x": 47,
+            "y": 337.625,
+            "width": 300,
+            "height": 42
+          }
+        ]
+      },
+      {
+        "file": "desktop-06-return.png",
+        "sha256": "8e98aa115e516243797ba53e3c11cbdcbd865e357e83bc2591211927bdd48360",
+        "bytes": 183249,
+        "dimensions": [
+          1250,
+          650
+        ],
+        "control": {
+          "x": 135,
+          "y": 8.5,
+          "width": 104.578125,
+          "height": 37
+        },
+        "controls": [
+          {
+            "x": 135,
+            "y": 8.5,
+            "width": 104.578125,
+            "height": 37
+          }
+        ]
+      },
+      {
+        "file": "webkit-06-return.png",
+        "sha256": "61eddcdb695f496d4498a6abaff6a6b877d99daee369732c46b50f96ceeb1c90",
+        "bytes": 118041,
+        "dimensions": [
+          390,
+          664
+        ],
+        "control": {
+          "x": 99,
+          "y": 8.5,
+          "width": 80.125,
+          "height": 37
+        },
+        "controls": [
+          {
+            "x": 99,
+            "y": 8.5,
+            "width": 80.125,
+            "height": 37
+          }
+        ]
+      },
+      {
+        "file": "desktop-07-restored.png",
+        "sha256": "fd2c536cf509b6bf14632f2e2e170f6b3c2ea5c5cbea5d055136728fe8038938",
+        "bytes": 203861,
+        "dimensions": [
+          1250,
+          650
+        ],
+        "control": {
+          "x": 467.21875,
+          "y": 4,
+          "width": 61,
+          "height": 32
+        },
+        "controls": [
+          {
+            "x": 467.21875,
+            "y": 4,
+            "width": 61,
+            "height": 32
+          },
+          {
+            "x": 372.53125,
+            "y": 4,
+            "width": 45,
+            "height": 32
+          },
+          {
+            "x": 515.5,
+            "y": 49,
+            "width": 195,
+            "height": 32
+          }
+        ]
+      },
+      {
+        "file": "webkit-07-restored.png",
+        "sha256": "dd33aac5e0f9c2e621bed7cc050243e411f38ea5bfdf9b3b1f2a5e258e7e12e4",
+        "bytes": 132290,
+        "dimensions": [
+          390,
+          664
+        ],
+        "control": {
+          "x": 167,
+          "y": 80,
+          "width": 213,
+          "height": 34
+        },
+        "controls": [
+          {
+            "x": 167,
+            "y": 80,
+            "width": 213,
+            "height": 34
+          },
+          {
+            "x": 22.203125,
+            "y": 4,
+            "width": 40.5,
+            "height": 34
+          }
+        ]
+      },
+      {
+        "file": "04-favorite-desktop.png",
+        "sha256": "5361ea80aec96c72b37b9f7f4ea15b445d578ba098193ceb32247072df09136d",
+        "bytes": 134122,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "control": {
+          "x": 1194.609375,
+          "y": 620.75,
+          "width": 46,
+          "height": 62
+        },
+        "controls": [
+          {
+            "x": 1194.609375,
+            "y": 620.75,
+            "width": 46,
+            "height": 62
+          }
+        ]
+      },
+      {
+        "file": "04-favorite-mobile.png",
+        "sha256": "94ac8691edf9f1c25c8dfba86a2a26dece063b44cd237d59cc05f1cac78a1909",
+        "bytes": 83835,
+        "dimensions": [
+          390,
+          664
+        ],
+        "control": {
+          "x": 338,
+          "y": 529,
+          "width": 38,
+          "height": 54
+        },
+        "controls": [
+          {
+            "x": 338,
+            "y": 529,
+            "width": 38,
+            "height": 54
+          }
+        ]
+      }
+    ],
+    "pairs": 20,
+    "singleMobile": 1,
+    "marks": [
+      {
+        "class": "guide-native-desktop-remember-reopen-0",
+        "control": {
+          "x": 605,
+          "y": 595,
+          "width": 241,
+          "height": 80
+        },
+        "dimensions": [
+          2924,
+          1287
+        ]
+      },
+      {
+        "class": "guide-native-desktop-remember-reopen-1",
+        "control": {
+          "x": 855,
+          "y": 595,
+          "width": 320,
+          "height": 80
+        },
+        "dimensions": [
+          2924,
+          1287
+        ]
+      },
+      {
+        "class": "guide-webkit-remember-name-0",
+        "control": {
+          "x": 13,
+          "y": 312,
+          "width": 110,
+          "height": 36
+        },
+        "dimensions": [
+          390,
+          664
+        ]
+      },
+      {
+        "class": "guide-webkit-reselect-name-0",
+        "control": {
+          "x": 13,
+          "y": 278,
+          "width": 364,
+          "height": 34
+        },
+        "dimensions": [
+          390,
+          664
+        ]
+      },
+      {
+        "class": "guide-native-desktop-tree-memory-0",
+        "control": {
+          "x": 43,
+          "y": 1080,
+          "width": 404,
+          "height": 166
+        },
+        "dimensions": [
+          2924,
+          1287
+        ]
+      },
+      {
+        "class": "guide-native-desktop-tree-memory-1",
+        "control": {
+          "x": 605,
+          "y": 1068,
+          "width": 2200,
+          "height": 109
+        },
+        "dimensions": [
+          2924,
+          1287
+        ]
+      },
+      {
+        "class": "guide-webkit-classified-0",
+        "control": {
+          "x": 13,
+          "y": 379.25,
+          "width": 364,
+          "height": 39
+        },
+        "dimensions": [
+          390,
+          664
+        ]
+      },
+      {
+        "class": "guide-desktop-minimize-0",
+        "control": {
+          "x": 1200,
+          "y": 4,
+          "width": 34,
+          "height": 32
+        },
+        "dimensions": [
+          1280,
+          840
+        ]
+      },
+      {
+        "class": "guide-webkit-minimize-0",
+        "control": {
+          "x": 286.015625,
+          "y": 4,
+          "width": 34,
+          "height": 34
+        },
+        "dimensions": [
+          390,
+          664
+        ]
+      },
+      {
+        "class": "guide-native-desktop-multiple-preview-0",
+        "control": {
+          "x": 175,
+          "y": 1183,
+          "width": 700,
+          "height": 81
+        },
+        "dimensions": [
+          2924,
+          1287
+        ]
+      },
+      {
+        "class": "guide-webkit-dock-0",
+        "control": {
+          "x": 68.484375,
+          "y": 617.5,
+          "width": 163.34375,
+          "height": 37
+        },
+        "dimensions": [
+          390,
+          664
+        ]
+      },
+      {
+        "class": "guide-desktop-slider-original-0",
+        "control": {
+          "x": 530.5,
+          "y": 49,
+          "width": 195,
+          "height": 32
+        },
+        "dimensions": [
+          1280,
+          840
+        ]
+      },
+      {
+        "class": "guide-webkit-slider-original-0",
+        "control": {
+          "x": 114.75,
+          "y": 51,
+          "width": 136.5,
+          "height": 32
+        },
+        "dimensions": [
+          390,
+          664
+        ]
+      },
+      {
+        "class": "guide-desktop-slider-split-0",
+        "control": {
+          "x": 530.5,
+          "y": 49,
+          "width": 195,
+          "height": 32
+        },
+        "dimensions": [
+          1280,
+          840
+        ]
+      },
+      {
+        "class": "guide-webkit-slider-split-0",
+        "control": {
+          "x": 114.75,
+          "y": 51,
+          "width": 136.5,
+          "height": 32
+        },
+        "dimensions": [
+          390,
+          664
+        ]
+      },
+      {
+        "class": "guide-desktop-slider-chinese-0",
+        "control": {
+          "x": 530.5,
+          "y": 49,
+          "width": 195,
+          "height": 32
+        },
+        "dimensions": [
+          1280,
+          840
+        ]
+      },
+      {
+        "class": "guide-webkit-slider-chinese-0",
+        "control": {
+          "x": 114.75,
+          "y": 51,
+          "width": 136.5,
+          "height": 32
+        },
+        "dimensions": [
+          390,
+          664
+        ]
+      },
+      {
+        "class": "guide-desktop-region-control-0",
+        "control": {
+          "x": 720.890625,
+          "y": 4,
+          "width": 76,
+          "height": 32
+        },
+        "dimensions": [
+          1280,
+          840
+        ]
+      },
+      {
+        "class": "guide-webkit-region-control-0",
+        "control": {
+          "x": 167,
+          "y": 154,
+          "width": 213,
+          "height": 34
+        },
+        "dimensions": [
+          390,
+          664
+        ]
+      },
+      {
+        "class": "guide-desktop-region-result-0",
+        "control": {
+          "x": 1149.515625,
+          "y": 752.5,
+          "width": 74,
+          "height": 33
+        },
+        "dimensions": [
+          1280,
+          840
+        ]
+      },
+      {
+        "class": "guide-webkit-region-result-0",
+        "control": {
+          "x": 260.78125,
+          "y": 576.5,
+          "width": 74,
+          "height": 33
+        },
+        "dimensions": [
+          390,
+          664
+        ]
+      }
+    ]
   }
 }
