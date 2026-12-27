@@ -30,7 +30,7 @@ figure.desktop .focus{position:relative;overflow:hidden;aspect-ratio:var(--ratio
 @media(max-width:900px){.operation-pair{grid-template-columns:1fr}.operation-pair .mobile{max-width:410px;justify-self:center}}
 .guide-native-desktop-remember-reopen-0{left:20.69083447%;top:46.23154623%;width:8.24213406%;height:6.21600622%}
 .guide-native-desktop-remember-reopen-1{left:29.24076607%;top:46.23154623%;width:10.94391245%;height:6.21600622%}
-.guide-webkit-remember-name-0{left:3.33333333%;top:46.98795181%;width:28.20512821%;height:5.42168675%}
+.guide-webkit-remember-name-0{left:3.33333333%;top:51.57024793%;width:28.20512821%;height:5.95041322%}
 .guide-webkit-reselect-name-0{left:3.33333333%;top:41.86746988%;width:93.33333333%;height:5.12048193%}
 .guide-native-desktop-tree-memory-0{left:1.47058824%;top:83.91608392%;width:13.81668947%;height:12.89821290%}
 .guide-native-desktop-tree-memory-1{left:20.69083447%;top:82.98368298%;width:75.23939808%;height:8.46930847%}
