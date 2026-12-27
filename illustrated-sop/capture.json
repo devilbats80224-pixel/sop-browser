@@ -1696,6 +1696,12 @@
               "y": 1068,
               "width": 2200,
               "height": 109
+            },
+            {
+              "x": 1815,
+              "y": 265,
+              "width": 387,
+              "height": 84
             }
           ]
         },
@@ -2528,6 +2534,12 @@
             "y": 1068,
             "width": 2200,
             "height": 109
+          },
+          {
+            "x": 1815,
+            "y": 265,
+            "width": 387,
+            "height": 84
           }
         ]
       },
@@ -3623,6 +3635,19 @@
         "dimensions": [
           390,
           664
+        ]
+      },
+      {
+        "class": "guide-native-desktop-tree-memory-2",
+        "control": {
+          "x": 1815,
+          "y": 265,
+          "width": 387,
+          "height": 84
+        },
+        "dimensions": [
+          2924,
+          1287
         ]
       }
     ]

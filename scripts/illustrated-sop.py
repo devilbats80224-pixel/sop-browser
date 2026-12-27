@@ -10,7 +10,7 @@ GUIDE = ('sop/index.html', 'sop/style.css', 'sop/images/01-select-desktop.png', 
 def guide_assets(source, app_hashes):
     receipt=json.loads((source/"capture.json").read_text())
     current_guide=receipt.get("currentGuide")
-    if not isinstance(current_guide,dict) or sha256(json.dumps(current_guide,ensure_ascii=False,sort_keys=True,separators=(",",":")).encode()).hexdigest()!='6b3fc94721088563205021167efebb554f37528e9f2c7b77751588caad0bc7fe' or current_guide.get("candidateAppSha256")!=app_hashes: raise ValueError("Current exact guide evidence mismatch")
+    if not isinstance(current_guide,dict) or sha256(json.dumps(current_guide,ensure_ascii=False,sort_keys=True,separators=(",",":")).encode()).hexdigest()!='0ca8a858c07e40d8a83a216dddd5a7048d5c4996e40147aa048a8add73ffa852' or current_guide.get("candidateAppSha256")!=app_hashes: raise ValueError("Current exact guide evidence mismatch")
     historical_app={'index.html': 'cdd11a0b3319c4f286895e4abc8e2618055114c20e02db7ab3c0b6b98b25e100', 'style.css': 'e102c8d7edea27f689d7e864bf4e33be63c253186956eb9b7b5991737c612173', 'app.js': '8279d9faab3e10c2fb9de04eb2bfa7f39d3f8004333600339a98b435e612a93f', 'local-reader.js': 'dca46b5bbfc2dbfb8a1c34fd04d32ab60bf94e2cc3fa4d855d474bc2f29774b9', 'mobile-pdf.mjs': '19543dac23ea76e8eb8b738c9e5728d0ae4b1d40dd815626f0393e520336461f', 'pdf.min.mjs': '246b088f414359637e6403753a1e815caa4bd20e9c645be4b5ef4c89f405aafa', 'pdf.worker.min.mjs': '88b29a656ecf0b104c2ef1b620be099c523be2a57f27fbb8a42bdac6b8c9a4c0', 'pdfjs-LICENSE.txt': '0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594'}
     active_names=tuple(q["file"] for q in current_guide["active"])
     expected={"index.html","style.css","capture.json",*("images/"+n for n in active_names)}
