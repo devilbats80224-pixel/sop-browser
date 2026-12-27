@@ -2,9 +2,11 @@
 from hashlib import sha256
 import json,struct,re
 NAMES = ('01-select-desktop.png', '02-search-desktop.png', '03-preview-desktop.png', '04-favorite-desktop.png', '04-folder-support-desktop.png', '01-select-mobile.png', '01-fallback-mobile.png', '02-search-mobile.png', '03-preview-mobile.png', '04-favorite-mobile.png', '04-folder-support-mobile.png')
-GUIDE = ("sop/index.html","sop/style.css",*("sop/images/"+n for n in NAMES))
+WORKFLOW_NAMES = ('desktop-01-translate.png', 'desktop-02-result.png', 'desktop-03-workspace.png', 'desktop-04-file.png', 'desktop-05-full-preview.png', 'desktop-06-return.png', 'desktop-07-restored.png', 'webkit-01-translate.png', 'webkit-02-result.png', 'webkit-03-workspace.png', 'webkit-04-file.png', 'webkit-05-full-preview.png', 'webkit-06-return.png', 'webkit-07-restored.png')
+ALL_NAMES = NAMES + WORKFLOW_NAMES
+GUIDE = ("sop/index.html","sop/style.css",*("sop/images/"+n for n in ALL_NAMES))
 def guide_assets(source, app_hashes):
-    expected={"index.html","style.css","capture.json",*("images/"+n for n in NAMES)}
+    expected={"index.html","style.css","capture.json",*("images/"+n for n in ALL_NAMES)}
     items=list(source.rglob("*"))
     if source.is_symlink() or any(p.is_symlink() or (not p.is_file() and not p.is_dir()) for p in items):
         raise ValueError("Unexpected guide entry")
@@ -22,17 +24,29 @@ def guide_assets(source, app_hashes):
     captures={q["name"]:q for q in receipt["captures"]}
     if len(receipt["captures"])!=len(NAMES) or set(captures)!=set(NAMES):
         raise ValueError("Illustrated screenshot receipt mismatch")
+    workflow=receipt.get("completeWorkflow") or {}
+    if workflow.get("schema")!="sop-complete-workflow-hosted-v1" or workflow.get("producerCommit")!="74ee4325323c4c3ba08ad2e64ed08b153527f3a3" or workflow.get("artifactSHA")!="b749bcbe3965d43688ef6036d0cde79efa8212121c8efeb58683f7ee95711b8f" or workflow.get("peerCommit")!="58e5d4a32ffdad385015d7143e3fc9f6ec4f54c1" or workflow.get("sourceSha256")!=app_hashes:
+        raise ValueError("Exact hosted complete workflow receipt missing")
+    devices=workflow.get("devices",[])
+    if len(devices)!=2 or any(q.get("schema")!="sop-actual-complete-workflow-v1" or q.get("syntheticOnly") is not True or q.get("physicalPhone") is not False or q.get("fullWorkspace") is not True or q.get("outward")!=0 or q.get("originalPage")!=2 or q.get("returnedPage")!=2 or len(q.get("evidence",[]))!=7 for q in devices):
+        raise ValueError("Actual complete workflow device evidence mismatch")
+    extra={q["file"]:q for d in devices for q in d["evidence"]}
+    if set(extra)!=set(WORKFLOW_NAMES): raise ValueError("Workflow screenshot receipt mismatch")
+    captures.update(extra)
     html=(source/"index.html").read_text()
-    if 'data-guide-state="verified-synthetic-screenshots"' not in html or sorted(re.findall(r'<img[^>]+src="images/([^"]+)"',html))!=sorted(NAMES):
+    if 'data-guide-state="verified-synthetic-screenshots"' not in html or sorted(re.findall(r'<img[^>]+src="images/([^"]+)"',html))!=sorted(ALL_NAMES):
         raise ValueError("Illustrated guide is incomplete")
-    if html.count('class="focus ' )!=5 or html.count('<figcaption>手機操作：')!=6 or 'iPhone 操作' in html:
+    if html.count('class="focus ' )!=12 or html.count('<figcaption>手機操作：')!=13 or 'iPhone 操作' in html:
         raise ValueError('Readable desktop crop and mobile heading required')
+    workflow_start=html.index('data-guide-section="workflow"'); appendix=html.index('data-guide-section="appendix"')
+    if not workflow_start<html.index('id="01-select"')<html.index('id="04-translation"')<html.index('id="05-workspace"')<appendix<html.index('id="04-remember"'):
+        raise ValueError("Complete workflow must precede function detail")
     result={}
     for name in GUIDE:
         data=(source/name[4:]).read_bytes()
         if name.endswith(".png"):
             q=captures[name.split("/")[-1]]
-            dimensions=(390,664) if "-mobile.png" in name else (1280,840)
+            dimensions=(390,664) if "-mobile.png" in name or name.split("/")[-1].startswith("webkit-") else (1250,650) if name.split("/")[-1].startswith("desktop-") else (1280,840)
             if len(data)!=q["bytes"] or sha256(data).hexdigest()!=q["sha256"] or data[:8]!=b"\x89PNG\r\n\x1a\n" or struct.unpack(">II",data[16:24])!=dimensions or q["dimensions"]!=list(dimensions):
                 raise ValueError("Illustrated screenshot bytes mismatch: "+name)
         result[name]=data
