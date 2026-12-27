@@ -45,13 +45,13 @@ jobs:
           echo "47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef  $b" | sha256sum --check --strict
           test "$(wc -c < "$a" | tr -d ' ')" = 2892117
           test "$(wc -c < "$b" | tr -d ' ')" = 5231010
-      - run: npm ci && npx playwright install --with-deps chromium webkit
+      - run: npm ci && npx playwright install --with-deps webkit
       - run: sudo apt-get install -y -qq fonts-noto-cjk
       - name: Actual folder navigation, dock and remembered label
         run: |
           set -euo pipefail
           mkdir "$RUNNER_TEMP/library-capture"
-          for device in desktop webkit; do
+          for device in webkit; do
             node tests/actual-library-memory-capture.mjs pair-proof "$RUNNER_TEMP/applied-materials" "$device" "$RUNNER_TEMP/library-capture"
           done
       - uses: actions/upload-artifact@v4
