@@ -43,7 +43,7 @@ try{for(const [mode,mobile,engine,width] of [['desktop',false,chromium,1280],...
  const fit=await pdfTool(p,'button','適合整頁');await shot('03-preview',fit,'③ 適合整頁');if(mobile){await fit.tap();assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width,mode+' preview overflow');}else await fit.click();
  await p.locator('#minimize').click();await p.locator('.card[data-card^="pdf-"] .star').waitFor();
  const star=p.locator('.card[data-card^="pdf-"] .star');await shot('04-favorite',star,'④ 收藏');await star.click();assert.equal(await p.locator('.card[data-card^="pdf-"] .star').getAttribute('aria-pressed'),'true');
- assert.equal(await p.locator('#remembered-folder').isVisible(),false,'Fallback has no persistent native directory handle');
+ if(!mobile)assert.equal(await p.locator('#remembered-folder').isVisible(),false,'Fallback has no persistent native directory handle');else if(await p.locator('#remembered-folder').isVisible()){assert.ok(await p.locator('#remember-folder').isDisabled(),'File selection cannot save directory handle');assert.match(await p.locator('#remembered-folder-status').textContent(),/尚未記住資料夾/);}
  await p.locator('#sop-storage > summary').click();const support=p.locator('#sop-storage-indexeddb');await support.waitFor();if(!mobile)assert.match(await support.textContent(),/不支援記住 SOP 資料夾/);
  await shot('04-folder-support',support,'④ 本機儲存支援狀態');
  assert.equal(outward,0);assert.deepEqual(errors,[]);responsive.push({mode,width,actualFileSelection:true,actualSearch:true,actualFit:true,actualFavorite:true,outward:0});
