@@ -1069,7 +1069,7 @@ let folderLabelNotice='';
 function readFolderLabel(){try{return SopLocal.folderHintName(localStorage.getItem(folderLabelStorageKey));}catch{return null;}}
 function presentFolderLabel(){
  const chosen=!state.root&&SopLocal.folderHintName(state.chosenRootName),saved=readFolderLabel();
- const fallback=staticPages&&(!rememberFolderSupported||(!directoryHandle(state.root)&&!!chosen));
+ const fallback=staticPages&&(!rememberFolderSupported||(!directoryHandle(state.root)&&!!(chosen||saved)));
  $('folder-label-hint').hidden=!fallback;
  $('sop-storage-folder-label').textContent=saved?'只存名稱：'+saved+'；不存原檔、路徑或授權。':'沒有保存名稱。';
  $('clear-storage-folder-label').hidden=!saved;
