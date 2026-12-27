@@ -68,6 +68,40 @@ jobs:
             if [[ -f browser.log ]]; then tail -25 browser.log; fi
           } >> "$GITHUB_STEP_SUMMARY"
 
+  illustrated-sop-capture:
+    name: Actual illustrated SOP desktop and iPhone WebKit capture
+    if: github.event_name == 'pull_request' && github.head_ref == 'docs/illustrated-operation-sop'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build and load exact isolated synthetic app
+        run: |
+          python3 scripts/build-pages.py pages-output --commit "$GITHUB_SHA"
+          python3 scripts/verify-pages.py pages-output --commit "$GITHUB_SHA"
+          npm ci
+          npx playwright install --with-deps chromium webkit
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk
+      - name: Capture actual desktop and phone operation screens
+        env:
+          SOP_CAPTURE_DIR: ${{ runner.temp }}/sop-guide
+        run: node tests/illustrated-sop-capture.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sop-browser-illustrated-capture
+          path: |
+            ${{ runner.temp }}/sop-guide/*.png
+            ${{ runner.temp }}/sop-guide/capture.json
+          if-no-files-found: error
+          retention-days: 2
+      - name: Report first failed screenshot stage
+        if: failure()
+        run: echo 'Expected actual synthetic folder or file picker, search, PDF preview, favorite, and device support status; see first failed source or capture assertion.' >> "$GITHUB_STEP_SUMMARY"
+
   pages-bundle:
     name: Build code-only Pages artifact
     runs-on: ubuntu-24.04
