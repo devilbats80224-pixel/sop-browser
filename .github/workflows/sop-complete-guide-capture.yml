@@ -1,0 +1,54 @@
+name: Actual complete SOP workflow guide capture
+on:
+  push:
+    branches: [docs/sop-complete-workflow-capture]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: python3 scripts/build-pages.py pair-proof/sop-browser --commit "$GITHUB_SHA"
+      - name: Exact currently deployed translator assets
+        run: |
+          set -euo pipefail
+          base=https://devilbats80224-pixel.github.io/offline-manual-translator
+          mkdir pair-proof/offline-manual-translator
+          curl --fail --silent --show-error --proto '=https' --max-time 25 "$base/build.json" -o pair-proof/peer-build.json
+          commit="$(jq -er '.commit' pair-proof/peer-build.json)"
+          test "$commit" = 58e5d4a32ffdad385015d7143e3fc9f6ec4f54c1
+          for record in "index.html:index_sha256" "sop-pdf.html:sop_pdf_sha256"; do
+            asset="${record%%:*}"; field="${record#*:}"
+            expected="$(jq -er --arg field "$field" '.[$field] | select(test("^[a-f0-9]{64}$"))' pair-proof/peer-build.json)"
+            path="pair-proof/offline-manual-translator/$asset"
+            curl --fail --silent --show-error --proto '=https' --max-time 120 "$base/$asset?v=$commit" -o "$path"
+            echo "$expected  $path" | sha256sum --check --strict
+          done
+      - run: npm ci && npx playwright install --with-deps chromium webkit
+      - run: sudo apt-get install -y -qq fonts-noto-cjk
+      - name: Actual synthetic full workspace and return same page on both devices
+        env:
+          SOP_REAL_RECEIVER_SMOKE: '1'
+        run: |
+          set -euo pipefail
+          python3 tests/make_demo.py --bridge-smoke pair-proof/input
+          mkdir "$RUNNER_TEMP/sop-complete"
+          for device in desktop webkit; do
+            node tests/translation-complete-guide-capture.mjs pair-proof pair-proof/input/demo-sop.pdf "$device" "$RUNNER_TEMP/sop-complete"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sop-complete-guide
+          path: ${{ runner.temp }}/sop-complete
+          if-no-files-found: error
+          retention-days: 2
+      - if: failure()
+        run: echo 'Expected same actual deployed receiver, local synthetic page-2 translation, all three workspace pages, current paired preview and return same page; first failed assertion is actual boundary.' >> "$GITHUB_STEP_SUMMARY"
