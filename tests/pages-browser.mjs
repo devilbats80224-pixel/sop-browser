@@ -226,7 +226,7 @@ try{
  for(const kind of ['pdf','docx','pptx','xlsx','txt','md'])await card(kind).waitFor();
  assert.equal(await page.locator('.card').count(),8);
  assert.equal(await page.locator('#open-current-folder').isVisible(),false,'Fallback has no directory handle to designate picker start');
- assert.match(await page.locator('#folder-location-help').textContent(),/不是完整磁碟路徑.*無法指定系統選取視窗/);
+ assert.match(await page.locator('#folder-location-help').textContent(),ios?/手機網頁無法取得完整路徑；可記住檔案 App 的所在位置/:/不是完整磁碟路徑.*無法指定系統選取視窗/);
  if(!mobile){
    assert.match(await page.locator('#folder-state').textContent(),/目前本機根資料夾：測試資料夾/);
    assert.match(await page.locator('#scope-path').textContent(),/測試資料夾/);

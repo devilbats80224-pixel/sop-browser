@@ -525,7 +525,7 @@ async function load(){
    if(source.binding&&(!await checkActiveFolderBinding(source.binding)||!active()))return;
    ({docs,folders}=result);state.localFiles=result.files;state.stamps=result.stamps;
    if(selectedScan)pickerStatus(docs.length?(docs.some(d=>d.preview!=='ready')?'已找到 '+docs.length+' 份本機文件（含僅列名的檔案）。':'已讀取 '+docs.length+' 份本機文件。'):'沒有找到可預覽的檔案。支援 PDF、DOCX、PPTX、XLSX 和純文字（2 MB 以內）。');
-   presentFolderLocation();
+   presentFolderLocation(docs);
   }else if(staticPages){
    docs=[];folders=[];
   }else{
@@ -547,7 +547,7 @@ async function load(){
  }
  finally{scanning=false;if(needsLoad){needsLoad=false;load();}}
 }
-function presentFolderLocation(){
+function presentFolderLocation(documents=null){
  const name=state.root?.name||state.chosenRootName;
  const canStart=state.picked&&state.root?.kind==='directory'&&typeof state.root.entries==='function'&&typeof state.root.isSameEntry==='function'&&typeof window.showDirectoryPicker==='function';
  $('open-current-folder').hidden=!canStart;
@@ -555,7 +555,14 @@ function presentFolderLocation(){
  $('picker-help').hidden=!appleMobile||privateLan||state.picked;
  if(!state.picked)return;
  $('folder-state').textContent=(name?'目前本機根資料夾：'+name:'目前選取的本機文件')+' · 只在瀏覽器本機讀取（唯讀）'+(state.root?'，自動檢查變更。':'；有變更時可重選。');
- if(appleMobile&&!state.root){help.textContent='檔案 App 位置不是完整磁碟路徑；無法指定系統選取視窗的起始資料夾。';return;}
+ if(appleMobile&&!state.root){
+  help.textContent='手機網頁無法取得完整路徑；可記住檔案 App 的所在位置。';
+  if(name){
+   $('folder-state').textContent=name+' · '+(Array.isArray(documents)?documents.length+' 份'+(documents.some(d=>d.preview!=='ready')?'（含僅列名）':''):'掃描中');
+   if(Array.isArray(documents)&&documents.length>0)$('picker-status').hidden=true;
+  }
+  return;
+ }
  help.textContent='資料夾下的相對位置不是完整磁碟路徑。可在設定貼上完整路徑，複製後在 Finder 或檔案總管定位。'+(canStart?'「從目前資料夾重新選取」會嘗試在這個根資料夾開啟系統選取視窗。':'這個選取方式無法指定系統選取視窗的起始資料夾；仍可手動選取。');
 }
 function switchFolder(dir,files,{binding=null,rootName=null}={}){
@@ -1114,7 +1121,7 @@ function saveMobileLocation(provider,relative,root=state.chosenRootName){
  const raw=JSON.stringify({root,provider,relative,location});
  try{localStorage.setItem(mobileLocationKey,raw);if(mobileLocationRaw()!==raw)throw Error('storage changed');activeMobileLocation=raw;}
  catch{$('mobile-folder-result').textContent='瀏覽器不允許記住位置。';return;}
- $('mobile-folder-result').textContent='已記住位置。';
+ $('mobile-folder-result').textContent='';
  $('mobile-folder-provider').value=provider;$('mobile-folder-relative').value=relative;presentFolderPath();
 }
 $('save-mobile-folder').onclick=()=>saveMobileLocation($('mobile-folder-provider').value,$('mobile-folder-relative').value);
@@ -1133,13 +1140,16 @@ function presentMobileLocation(){
  $('folder-path-display').hidden=!state.picked&&!previous;
  $('mobile-folder-location').hidden=!state.picked||!root;
  $('mobile-folder-prior').hidden=!state.picked||!root||!previous;
- $('mobile-folder-prior').textContent=previous?'上次記住：'+previous.location+'（僅名稱相同，請確認為同一個實際位置再使用）':'';
+ $('mobile-folder-prior').textContent=previous?'上次位置：'+previous.location+'。確認是同一位置後才使用。':'';
  $('confirm-mobile-folder').hidden=!state.picked||!root||!previous;
- $('folder-path-status').textContent=current?'目前檔案 App 位置（自行確認，非完整磁碟路徑）：'+current.location:
-  root?'已選資料夾名稱：'+root+'（相對名稱，不是完整磁碟路徑）；可直接複製名稱或在下方記住實際位置。':
-  state.picked?'目前只選取文件，沒有可確認的共同資料夾名稱；若要記住位置，請改選資料夾。':
-  previous?'上次記住的檔案 App 位置（未重新選取，非完整磁碟路徑）：'+previous.location:'請選取資料夾。';
- presentCopyLocation(current?.location||root||(!state.picked?previous?.location:null),current?'複製檔案 App 位置':root?'複製資料夾名稱':'複製上次位置');
+ $('folder-path-status').textContent=current?'檔案 App 位置（自行確認）：'+current.location:
+  root?'':
+  state.picked?'只選取文件。請改選資料夾後記住位置。':
+  previous?'上次記住的檔案 App 位置（尚未重新選取）：'+previous.location:'';
+ // A browser relative root is only a name, never a copyable path. A stored
+ // past location is only a locator before selection, never assigned to a
+ // newly selected same-name directory until the user confirms it.
+ presentCopyLocation(current?.location||(!state.picked?previous?.location:null),'複製路徑');
  updateMobileLocationAction();
 }
 function presentFolderPath(){
