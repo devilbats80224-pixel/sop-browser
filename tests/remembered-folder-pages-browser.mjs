@@ -2,10 +2,13 @@ import {makeScratch,useScratch,closeServer} from './test-scratch.mjs';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createServer} from 'node:http';
-import {readFile} from 'node:fs/promises';
+import {readFile,mkdir,writeFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
 import {basename,join,resolve} from 'node:path';
 import {chromium} from 'playwright';
 
+const captureDir=process.env.SOP_FOLDER_CAPTURE_DIR;
+if(captureDir)await mkdir(captureDir,{recursive:true});
 const output=resolve(process.argv[2]??'pages-output'), prefix='/sop-browser/';
 const assets=new Map([['index.html','text/html'],['app.js','text/javascript'],['local-reader.js','text/javascript'],['style.css','text/css'],['manifest.webmanifest','application/manifest+json'],...['icon-180.png','icon-192.png','icon-512.png'].map(n=>[n,'image/png'])]);
 const unexpected=[],errors=[];
@@ -100,7 +103,7 @@ try{
   page.on('pageerror',err=>errors.push(String(err)));
   await page.goto(origin+prefix);return page;
  };
- const text=(page,id,pattern)=>page.locator('#'+id).filter({hasText:pattern}).waitFor();
+ const text=(page,id,pattern)=>page.locator('#'+id).filter({hasText:pattern}).waitFor({state:'attached'});
  const stored=page=>page.evaluate(()=>new Promise((resolve,reject)=>{
   const open=indexedDB.open('sop-browser-folder-preferences',1);
   open.onerror=()=>reject(open.error);
@@ -111,18 +114,28 @@ try{
     const row=q.result;db.close();resolve(row?{
      recordKeys:Object.keys(row).sort(),name:row.handle?.name??null,
      nativeHandle:row.handle instanceof FileSystemDirectoryHandle,
-     revision:typeof row.revision
+     path:row.path??null,revision:typeof row.revision
     }:null);
    };
   };
  }));
- const optional=page=>page.getByRole('button',{name:'記住目前資料夾',exact:true});
+
  const select=page=>page.getByRole('button',{name:'選擇本機資料夾',exact:true}).click();
  const page=await newPage();
+ const shot=async(name,selectors)=>{
+  if(!captureDir)return;
+  await page.evaluate(()=>document.fonts?.ready.then(()=>undefined));
+  const controls=await page.evaluate(selectors=>selectors.map(selector=>{const e=document.querySelector(selector),b=e.getBoundingClientRect();return {selector,x:b.x+scrollX,y:b.y+scrollY,width:b.width,height:b.height};}),selectors);
+  const png=await page.screenshot({path:join(captureDir,name),fullPage:true,animations:'disabled',scale:'css'});
+  const dimensions=[png.readUInt32BE(16),png.readUInt32BE(20)];
+  assert.ok(controls.every(b=>b.width>0&&b.height>0&&b.x>=0&&b.y>=0&&b.x+b.width<=dimensions[0]+1&&b.y+b.height<=dimensions[1]+1),'Exact screenshot control bounds');
+  await writeFile(join(captureDir,name+'.json'),JSON.stringify({name,sha256:createHash('sha256').update(png).digest('hex'),bytes:png.length,dimensions,controls}));
+ };
  await text(page,'remembered-folder-status',/尚未記住資料夾/);
  assert.equal(await stored(page),null,'No binding on first visit');
- assert.equal(await optional(page).isEnabled(),false,'No remembering before a directory is chosen');
+ assert.equal(await page.locator('#remember-folder').count(),0,'No extra remember action');
  assert.equal(await page.locator('#open-current-folder').isVisible(),false);
+ await shot('native-desktop-select.png',['#pick-folder']);
  await page.evaluate(async()=>{
   const hub=await navigator.storage.getDirectory();
   for(const name of ['Primary','Replacement']){
@@ -140,7 +153,16 @@ try{
  await page.getByRole('button',{name:'預覽 Primary-test',exact:true}).waitFor();
  const reopen=page.getByRole('button',{name:'從目前資料夾重新選取',exact:true});
  await reopen.waitFor();
+ assert.equal(await page.locator('#folder-more').evaluate(e=>e.open),false,'Reverse location visible without opening More');
+ assert.equal(await page.locator('#folder-path-display #open-current-folder').count(),1);
  await text(page,'folder-location-help',/相對位置.*不是完整磁碟路徑/);
+ await text(page,'remembered-folder-status',/已記住：Primary/);
+ await page.locator('#sop-storage > summary').click();
+ await page.locator('#folder-path-input').fill('C:\\SOP\\Primary');await page.locator('#save-folder-path').click();
+ await text(page,'folder-path-status',/目前資料夾.*Primary/);
+ assert.equal((await stored(page)).path,'C:\\SOP\\Primary');
+ await shot('native-desktop-path-settings.png',['#folder-path-display','#folder-path-input','#save-folder-path']);
+ await page.locator('#sop-storage > summary').click();
  await page.locator('#folder-select').selectOption('機型A');
  await page.getByRole('button',{name:'預覽 Primary-test',exact:true}).click();
  await page.getByText('Primary synthetic bytes',{exact:true}).waitFor();
@@ -185,7 +207,7 @@ try{
  assert.deepEqual(await page.evaluate(()=>fixtureCalls.pickerStarts),[null,'Primary']);
  assert.equal(await page.locator('#folder-select').inputValue(),'機型A');
  assert.equal(await page.locator('.dock-tab').count(),1);
- assert.equal(await stored(page),null,'Opening current picker does not remember it');
+ assert.equal((await stored(page)).name,'Primary','Cancellation preserves original stored folder');
  await page.evaluate(()=>sessionStorage.removeItem('fixture-pick'));
  await reopen.click();
  await text(page,'picker-status',/仍使用目前資料夾/);
@@ -198,7 +220,7 @@ try{
   await text(page,'picker-status',/無法核對目前資料夾.*保留內容/);
   assert.equal(await page.locator('#folder-select').inputValue(),'機型A');
   assert.equal(await page.locator('.dock-tab').count(),1);
-  assert.equal(await stored(page),null);
+  assert.equal((await stored(page)).name,'Primary');
   await page.evaluate(()=>{sessionStorage.removeItem('fixture-compare');fixtureRestoreCompare();});
  }
  // An in-flight exact preview source lookup must not reopen the old
@@ -220,19 +242,28 @@ try{
  assert.equal(await page.locator('.dock-tab').count(),0);
  assert.equal(await page.locator('#preview').isVisible(),false);
  await page.evaluate(()=>sessionStorage.removeItem('fixture-pick'));
- await page.reload();
- await text(page,'remembered-folder-status',/尚未記住資料夾/);
- assert.equal(await page.getByRole('button',{name:'預覽 Primary-test',exact:true}).count(),0,'Picker alone does not persist');
- await select(page);await optional(page).click();
+ await text(page,'remembered-folder-status',/已記住：Replacement/);
+ assert.equal((await stored(page)).path,null,'Different folder cannot inherit first path');
+ await page.reload();await page.getByRole('button',{name:'預覽 Replacement-test',exact:true}).waitFor();
+ assert.equal(await page.getByRole('button',{name:'預覽 Primary-test',exact:true}).count(),0,'New folder restored automatically');
+ await select(page);
  await text(page,'remembered-folder-status',/已記住：Primary/);
- assert.deepEqual(await stored(page),{recordKeys:['handle','revision'],name:'Primary',nativeHandle:true,revision:'string'});
+ assert.deepEqual(await stored(page),{recordKeys:['handle','path','revision'],name:'Primary',nativeHandle:true,path:null,revision:'string'});
+ await page.locator('#sop-storage > summary').click();
+ await page.locator('#folder-path-input').fill('C:\\SOP\\Primary');await page.locator('#save-folder-path').click();
+ await text(page,'folder-path-status',/目前資料夾.*Primary/);
+ assert.equal((await stored(page)).path,'C:\\SOP\\Primary');
+ await page.locator('#sop-storage > summary').click();
  await page.reload();await page.getByRole('button',{name:'預覽 Primary-test',exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>fixtureCalls.picker),0,'Granted restore never opens a picker');
+ await text(page,'folder-path-status',/目前資料夾.*Primary/);
  await page.locator('#folder-select').selectOption('機型A');
  await text(page,'scope-path',/Primary.*機型A/);
  await page.evaluate(()=>sessionStorage.setItem('fixture-permission','prompt'));
  await page.reload();
  await text(page,'remembered-folder-status',/重新選取同一資料夾/);
+ await text(page,'folder-path-status',/尚未核對為目前資料夾.*Primary/);
+ await shot('native-desktop-auto-reopen.png',['#restore-remembered-folder','#folder-path-display']);
  assert.deepEqual(await page.evaluate(()=>[fixtureCalls.request,fixtureCalls.scan]),[0,[]]);
  const rememberedRevision=()=>page.evaluate(()=>new Promise((resolve,reject)=>{
   const q=indexedDB.open('sop-browser-folder-preferences',1);q.onerror=()=>reject(q.error);
@@ -251,6 +282,7 @@ try{
  await restore.click();
  await page.getByRole('button',{name:'預覽 Primary-test',exact:true}).waitFor();
  assert.equal(await rememberedRevision(),revision);
+ await text(page,'folder-path-status',/目前資料夾.*Primary/);
  assert.deepEqual(await page.evaluate(()=>[fixtureCalls.request,fixtureCalls.pickerStarts,fixtureCalls.scan]),[0,['Primary','Primary','Primary'],['Primary']]);
  await page.evaluate(()=>sessionStorage.setItem('fixture-permission','denied'));await page.reload();
  await text(page,'remembered-folder-status',/請重新選取/);
@@ -284,6 +316,8 @@ try{
   globalThis.fixtureHoldScan=new Promise(resolve=>{globalThis.fixtureReleaseScan=resolve;});
   sessionStorage.setItem('fixture-pick','Replacement');
  });
+ await page.evaluate(()=>sessionStorage.removeItem('fixture-pick'));
+ await select(page);await text(page,'remembered-folder-status',/已記住：Primary/);
  await scanRace.goto(origin+prefix);
  await scanRace.waitForFunction(()=>fixtureCalls.scan.includes('Primary'));
  await select(scanRace);
@@ -291,39 +325,41 @@ try{
  await scanRace.getByRole('button',{name:'預覽 Replacement-test',exact:true}).waitFor();
  assert.equal(await scanRace.getByRole('button',{name:'預覽 Primary-test',exact:true}).count(),0);
  await scanRace.close();
+ await select(page);await text(page,'remembered-folder-status',/已記住：Primary/);
  // A real in-flight startIn picker must not revive the old remembered
  // handle after another tab replaces the binding (no local chooser epoch change).
+ const pickerPrior=await page.evaluate(()=>({resolved:fixtureCalls.pickerResolved,started:fixtureCalls.pickerStarts.length}));
  await page.evaluate(()=>{
   sessionStorage.removeItem('fixture-pick');
   globalThis.fixtureHoldPicker=new Promise(resolve=>{globalThis.fixtureReleasePicker=resolve;});
  });
  await page.getByRole('button',{name:'從目前資料夾重新選取',exact:true}).click();
- await page.waitForFunction(()=>fixtureCalls.pickerStarts.includes('Primary'));
+ await page.waitForFunction(n=>fixtureCalls.pickerStarts.length===n+1&&fixtureCalls.pickerStarts.at(-1)==='Primary',pickerPrior.started);
  // An explicit newer choice may replace the binding; the current folder of a tab
  // that only auto-restored the old grant must not remain accessible via the stale scan.
- await optional(race).click();
+ await select(race);
  await text(race,'remembered-folder-status',/已記住：Replacement/);
  await text(page,'remembered-folder-status',/另一個分頁/);
  assert.equal(await page.getByRole('button',{name:'預覽 Primary-test',exact:true}).count(),0);
  await page.evaluate(()=>{fixtureReleasePicker();globalThis.fixtureHoldPicker=null;});
  // Wait for actual returned handle rather than a timing guess; reset scope
  // stays empty after the pending chooser promise resolves.
- await page.waitForFunction(()=>fixtureCalls.pickerResolved===1);
+ await page.waitForFunction(n=>fixtureCalls.pickerResolved===n+1,pickerPrior.resolved);
  assert.equal(await page.getByRole('button',{name:'預覽 Primary-test',exact:true}).count(),0);
  assert.equal(await page.locator('#open-current-folder').isVisible(),false);
  assert.equal((await stored(page)).name,'Replacement');
  await race.locator('#sop-storage > summary').click();
  await text(race,'sop-storage-indexeddb',/Replacement/);
- await race.getByRole('button',{name:'忘記資料夾',exact:true}).click();
- await text(race,'forget-folder-info',/不會刪除原始檔/);
+ await race.locator('[data-storage-clear="folder"]').check();await race.locator('#sop-storage-clear').click();
+ await text(race,'sop-storage-warning',/不會刪除原始檔/);
  assert.equal((await stored(race)).name,'Replacement','No deletion before confirmation');
- await race.getByRole('button',{name:'確認忘記資料夾',exact:true}).click();
+ await race.getByRole('button',{name:'確認清除已記住的資料夾',exact:true}).click();
  await text(race,'remembered-folder-status',/尚未記住資料夾/);
- assert.deepEqual(await stored(race),{recordKeys:['handle','revision'],name:null,nativeHandle:false,revision:'string'});
+ assert.deepEqual(await stored(race),{recordKeys:['handle','path','revision'],name:null,nativeHandle:false,path:null,revision:'string'});
  await race.getByRole('button',{name:'預覽 Replacement-test',exact:true}).waitFor();
  assert.deepEqual(await race.evaluate(()=>[localStorage.getItem('sop-favorites'),localStorage.getItem('translator-folder-sentinel')]),['["favorite-must-stay"]','keep']);
  await race.reload();await text(race,'remembered-folder-status',/尚未記住資料夾/);
  assert.equal(await race.getByRole('button',{name:'預覽 Replacement-test',exact:true}).count(),0);
  assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
- console.log('SOP remembered-folder: desktop Chromium packaged origin, serialized handle, read only, opt-in, reload, grant/prompt/denied/moved, cancellation, stale chooser and cross-tab, isolated cleanup; synthetic fixture, no actual user data.');
+ console.log('SOP remembered-folder: desktop Chromium packaged origin, serialized handle, read only, automatic remember and identity-bound path, reload, grant/prompt/denied/moved, cancellation, stale chooser and cross-tab, isolated cleanup; synthetic fixture, no actual user data.');
 }finally{await scratch.close();}

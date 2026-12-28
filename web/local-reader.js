@@ -278,5 +278,15 @@ window.SopLocal=(()=>{
  }
  function rememberDirectorySupported(env){return typeof env?.showDirectoryPicker==="function"&&typeof env?.indexedDB!=="undefined";}
  function folderHintName(value){return typeof value==="string"&&value.length<=255&&value.trim()&&value!=="."&&value!==".."&&!/[\\/\x00-\x1f\x7f]/u.test(value)?value:null;}
- return {rememberDirectorySupported,folderHintName,walk,snapshots,verifyPreviewSource,folderRootName,directoryPickerOptions,digest,office,text,previewStatus,isText:k=>textKinds.has(k)};
+ // A manually supplied location is a private display label, never a file URL or access grant.
+ function manualFolderPath(value){
+  if(typeof value!=='string'||!value||value.length>4096||/[\x00-\x1f\x7f]/u.test(value)||value!==value.trim())return null;
+  const posix=value.startsWith('/')&&!value.startsWith('//');
+  const drive=/^[A-Za-z]:[\\/]/u.test(value);
+  const unc=/^\\\\[^\\/]+[\\/][^\\/]+(?:[\\/]|$)/u.test(value);
+  if(!posix&&!drive&&!unc)return null;
+  if(value.split(/[\\/]/u).some(part=>part==='.'||part==='..'))return null;
+  return value;
+ }
+ return {manualFolderPath,rememberDirectorySupported,folderHintName,walk,snapshots,verifyPreviewSource,folderRootName,directoryPickerOptions,digest,office,text,previewStatus,isText:k=>textKinds.has(k)};
 })();

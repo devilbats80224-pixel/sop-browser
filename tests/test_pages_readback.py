@@ -2,6 +2,8 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import runpy
+import json
+from hashlib import sha256
 import subprocess
 import sys
 from sop_test_scratch import TemporaryDirectory
@@ -18,6 +20,22 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 class PagesReadback(unittest.TestCase):
+    def test_current_app_and_historical_guide_are_independently_pinned(self):
+        with TemporaryDirectory() as directory:
+            root=Path(directory)/"package"
+            build=runpy.run_path(str(ROOT/"scripts/build-pages.py"))["build"]
+            verify=runpy.run_path(str(ROOT/"scripts/verify-pages.py"))["verify"]
+            build(root,COMMIT)
+            verify(root,COMMIT)
+            for name in ("app.js","sop/images/01-select-mobile.png","sop/images/native-desktop-path-settings.png"):
+                path=root/name;old=path.read_bytes()
+                manifest=root/"build.json";original=manifest.read_bytes()
+                changed=old+b"x";path.write_bytes(changed)
+                listing=json.loads(original);listing["sha256"][name]=sha256(changed).hexdigest()
+                manifest.write_text(json.dumps(listing))
+                with self.assertRaises(AssertionError):verify(root,COMMIT)
+                path.write_bytes(old);manifest.write_bytes(original)
+
     def test_exact_artifact_and_missing_or_changed_worker(self):
         with TemporaryDirectory() as directory:
             published = Path(directory) / "published"

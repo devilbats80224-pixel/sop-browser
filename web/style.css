@@ -235,3 +235,9 @@ body[data-reading=true].with-workspace .shell.has-preview .preview{inset:0;borde
 .storage-panel [role=status]:empty{display:none}
 
 .preview-source-status{margin:0;padding:5px 12px;font-size:12px;color:#264b60;background:#eef7fb;border-bottom:1px solid #cdd8e4;overflow-wrap:anywhere}
+
+.folder-more{position:relative;align-self:center}.folder-more summary{cursor:pointer;padding:7px 10px;border:1px solid #cbdad7;border-radius:8px;min-height:38px;display:flex;align-items:center}.folder-more[open]{flex-basis:100%;display:flex;text-align:left}.folder-more[open] button{margin:4px 4px 0 0}.folder-more[open] summary{width:max-content}
+#folder-path-input{display:block;width:100%;max-width:40rem;min-width:0;box-sizing:border-box;margin:.4rem 0;padding:8px;border:1px solid #b6c9c5;border-radius:6px}
+#folder-path-status{overflow-wrap:anywhere;margin:0 0 4px}
+
+.folder-more{order:2}.storage-choices{border:1px solid #d9e2df;border-radius:8px;padding:8px 10px;display:grid;gap:8px;margin:8px 0}.storage-choices label{display:flex;align-items:center;flex-wrap:wrap;gap:7px;cursor:pointer}.storage-choices span{color:#52667b;font-size:12px}.storage-choices input{flex:none}

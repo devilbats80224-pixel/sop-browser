@@ -15,6 +15,19 @@ ICON_ASSETS = {'icon-180.png': '19532d350dda36118a93b967e8a2b6aa347867cdebd3e745
 ICON_META = '<meta name="apple-mobile-web-app-title" content="SOP 檔案庫"><link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png"><link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png"><link rel="manifest" href="./manifest.webmanifest">'
 CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; worker-src 'self'; frame-src 'self' blob:; img-src 'self' data: blob:; form-action 'none'; base-uri 'none'; object-src 'none'"
 
+def render_static_index(data):
+    html=data.decode()
+    assert html.count('<html lang="zh-Hant-TW">')==1 and html.count("<head>")==1
+    html=html.replace('<html lang="zh-Hant-TW">','<html lang="zh-Hant-TW" data-static-pages="true">')
+    html=html.replace("<head>",f'<head><meta http-equiv="Content-Security-Policy" content="{CSP}">')
+    for asset in ASSETS[1:]:
+        old='"/'+asset+'"'
+        assert html.count(old)==1
+        html=html.replace(old,'"./'+asset+'"')
+    assert html.count('href="/"')==1
+    html=html.replace('href="/"','href="./"').replace('目前顯示內建試點資料夾。','請選擇本機資料夾；這個網頁不會上傳文件。')
+    return html.encode()
+
 def build(dst, commit):
     if dst.is_symlink() or (dst.exists() and (not dst.is_dir() or any(dst.iterdir()))):
         raise ValueError("Pages build requires a clean new output directory")
@@ -28,17 +41,7 @@ def build(dst, commit):
             raise ValueError("Missing verified static UI asset: "+name)
         data=path.read_bytes()
         if name=="index.html":
-            html=data.decode()
-            assert html.count('<html lang="zh-Hant-TW">')==1 and html.count("<head>")==1
-            html=html.replace('<html lang="zh-Hant-TW">','<html lang="zh-Hant-TW" data-static-pages="true">')
-            html=html.replace("<head>",f'<head><meta http-equiv="Content-Security-Policy" content="{CSP}">')
-            for asset in ASSETS[1:]:
-                old='"/'+asset+'"'
-                assert html.count(old)==1
-                html=html.replace(old,'"./'+asset+'"')
-            assert html.count('href="/"')==1
-            html=html.replace('href="/"','href="./"').replace('目前顯示內建試點資料夾。','請選擇本機資料夾；這個網頁不會上傳文件。')
-            data=html.encode()
+            data=render_static_index(data)
         contents[name]=sha256(data).hexdigest()
         (dst/name).write_bytes(data)
     guides=runpy.run_path(str(ROOT/"scripts/illustrated-sop.py"))["guide_assets"](ROOT/"illustrated-sop",dict(contents))
@@ -47,8 +50,8 @@ def build(dst, commit):
         target.parent.mkdir(parents=True,exist_ok=True)
         target.write_bytes(data)
         contents[name]=sha256(data).hexdigest()
-    # Guide evidence stays bound to the exact previously captured visible
-    # app. Only non-rendering launch metadata is added after that proof.
+    # The guide retains independently pinned historical capture evidence.
+    # Current app bytes and launch metadata are verified independently.
     index=(dst/"index.html").read_text(encoding="utf-8")
     assert index.count(CSP)==1 and index.count("</head>")==1
     data=index.replace(CSP,CSP+"; manifest-src 'self'",1).replace("</head>",ICON_META+"</head>",1).encode()

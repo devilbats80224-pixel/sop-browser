@@ -50,3 +50,16 @@ figure.desktop .focus{position:relative;overflow:hidden;aspect-ratio:var(--ratio
 .guide-desktop-region-result-0{left:89.80590820%;top:89.58333333%;width:5.78125000%;height:3.92857143%}
 .guide-webkit-region-result-0{left:66.86698718%;top:86.82228916%;width:18.97435897%;height:4.96987952%}
 .guide-native-desktop-tree-memory-2{left:62.07250342%;top:20.59052059%;width:13.23529412%;height:6.52680653%}
+
+/* Exact actual current folder-control rectangles from hosted browser capture. */
+.guide-folder-ui-0-0{left:73.86230469%;top:16.68402778%;width:10.07812500%;height:5.27777778%}
+.guide-folder-ui-1-0{left:68.97435897%;top:8.41232227%;width:27.69230769%;height:4.14691943%}
+.guide-folder-ui-2-0{left:21.35864258%;top:39.89583333%;width:75.64208984%;height:7.91666667%}
+.guide-folder-ui-2-1{left:22.43286133%;top:74.16666667%;width:46.87500000%;height:4.86111111%}
+.guide-folder-ui-2-2{left:22.43286133%;top:79.86111111%;width:6.71875000%;height:5.00000000%}
+.guide-folder-ui-3-0{left:6.85897436%;top:72.83767773%;width:86.28205128%;height:4.26540284%}
+.guide-folder-ui-3-1{left:6.85897436%;top:77.81398104%;width:22.05128205%;height:4.26540284%}
+.guide-folder-ui-4-0{left:21.35864258%;top:37.53472222%;width:11.40625000%;height:5.00000000%}
+.guide-folder-ui-4-1{left:21.35864258%;top:43.64583333%;width:75.64208984%;height:7.91666667%}
+.guide-folder-ui-5-0{left:3.33333333%;top:27.72511848%;width:93.33333333%;height:8.41232227%}
+.guide-folder-ui-5-1{left:68.97435897%;top:8.41232227%;width:27.69230769%;height:4.14691943%}
