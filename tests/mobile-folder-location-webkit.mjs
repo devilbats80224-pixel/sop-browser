@@ -38,6 +38,7 @@ try{
  const at=id=>p.locator('#'+id),status=()=>at('folder-path-status').textContent(),state=()=>p.evaluate(()=>localStorage.getItem('sop-mobile-location-v1'));
  const waitStatus=pattern=>at('folder-path-status').filter({hasText:pattern}).waitFor();
  const select=async(dir,name)=>{
+  await p.bringToFront();
   const [chooser]=await Promise.all([p.waitForEvent('filechooser'),at('pick-folder').click()]);
   assert.equal(await chooser.element().getAttribute('id'),'folder-files');await chooser.setFiles(dir);
   await p.locator('.card').filter({hasText:name}).waitFor();
@@ -79,7 +80,7 @@ try{
  await select(roots[1],'source-1');await waitStatus(/已選資料夾名稱：Downloads/);await at('confirm-mobile-folder').click();await waitStatus(/我的 iPhone／Downloads/);
  const otherTab=await context.newPage();await otherTab.goto(origin+prefix);await otherTab.evaluate(()=>localStorage.setItem('sop-mobile-location-v1',JSON.stringify({root:'Downloads',provider:'icloud',relative:'其他／Downloads',location:'iCloud Drive／其他／Downloads'})));await waitStatus(/已選資料夾名稱：Downloads/);
  assert.ok(await at('confirm-mobile-folder').isVisible(),'A different tab cannot silently rebind the selected folder');
- await copy('複製資料夾名稱','Downloads');await otherTab.close();
+ await copy('複製資料夾名稱','Downloads');await otherTab.close();await p.bringToFront();
  await at('mobile-folder-provider').selectOption('iphone');await at('save-mobile-folder').click();await waitStatus(/我的 iPhone／Downloads/);
  await select(roots[2],'source-2');await waitStatus(/已選資料夾名稱：Other/);
  assert.equal(await at('confirm-mobile-folder').isVisible(),false);assert.doesNotMatch(await status(),/Downloads/);
