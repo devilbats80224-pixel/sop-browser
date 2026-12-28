@@ -1,0 +1,43 @@
+name: Actual confirmed mobile and absolute desktop location control
+on:
+  push:
+    branches: [qa/confirmed-mobile-and-desktop-final-20261229]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Verify exact packaged source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 'c2956fb968beb6cd22cba25e38714e6297692df1'
+          test "$(git diff --name-only 'c2956fb968beb6cd22cba25e38714e6297692df1' HEAD)" = '.github/workflows/current-confirmed-path-capture.yml'
+          python3 scripts/build-pages.py pages-output --commit "$GITHUB_SHA"
+          python3 scripts/verify-pages.py pages-output --commit "$GITHUB_SHA"
+          npm ci
+          npx playwright install --with-deps chromium webkit
+      - name: Actual desktop user-entered absolute and UNC path clipboard
+        run: node tests/remembered-folder-pages-browser.mjs pages-output
+      - name: Actual iPhone relative name cannot be copied, confirmed logical location can
+        run: |
+          set -euo pipefail
+          SOP_FOLDER_CAPTURE_DIR="$RUNNER_TEMP/confirmed-mobile-guide" node tests/mobile-folder-location-webkit.mjs pages-output
+          cp pages-output/build.json "$RUNNER_TEMP/confirmed-mobile-guide/source-build.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: confirmed-mobile-guide
+          path: ${{ runner.temp }}/confirmed-mobile-guide/
+          if-no-files-found: error
+          retention-days: 7
