@@ -288,5 +288,13 @@ window.SopLocal=(()=>{
   if(value.split(/[\\/]/u).some(part=>part==='.'||part==='..'))return null;
   return value;
  }
- return {manualFolderPath,rememberDirectorySupported,folderHintName,walk,snapshots,verifyPreviewSource,folderRootName,directoryPickerOptions,digest,office,text,previewStatus,isText:k=>textKinds.has(k)};
+ // Files app labels are user assertions, never OS paths or access grants.
+ const mobileLocationProviders=Object.freeze({icloud:'iCloud Drive',iphone:'我的 iPhone',ipad:'我的 iPad',other:''});
+ function mobileFolderLocation(provider,value,root){
+  if(!Object.hasOwn(mobileLocationProviders,provider)||!folderHintName(root)||typeof value!=='string'||!value||value.length>1024||value!==value.trim()||/[:\\\x00-\x1f\x7f]/u.test(value))return null;
+  const parts=value.split(/[／/]/u);
+  if(parts.some(p=>!folderHintName(p)||p!==p.trim())||parts.at(-1)!==root||(provider==='other'&&parts.length<2))return null;
+  return [...(provider==='other'?[]:[mobileLocationProviders[provider]]),...parts].join('／');
+ }
+ return {mobileFolderLocation,manualFolderPath,rememberDirectorySupported,folderHintName,walk,snapshots,verifyPreviewSource,folderRootName,directoryPickerOptions,digest,office,text,previewStatus,isText:k=>textKinds.has(k)};
 })();

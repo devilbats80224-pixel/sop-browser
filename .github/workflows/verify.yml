@@ -126,6 +126,7 @@ jobs:
           SOP_FOLDER_CAPTURE_DIR="$RUNNER_TEMP/current-folder-guide" SOP_CAPTURE_DIR="$audit_tmp/app" node tests/sop-responsive-guide-capture.mjs 2>&1 | tee -a pages-browser.log
           SOP_CAPTURE_DIR="$RUNNER_TEMP/complete-guide-viewport" node tests/sop-guide-viewport.mjs 2>&1 | tee -a pages-browser.log
           SOP_FOLDER_CAPTURE_DIR="$RUNNER_TEMP/current-folder-guide" node tests/remembered-folder-pages-browser.mjs pages-output 2>&1 | tee -a pages-browser.log
+          SOP_FOLDER_CAPTURE_DIR="$RUNNER_TEMP/current-folder-guide" node tests/mobile-folder-location-webkit.mjs pages-output 2>&1 | tee -a pages-browser.log
           node tests/pdf-pan-boundary-browser.mjs pages-output 2>&1 | tee -a pages-browser.log
           node tests/office-coverage-browser.mjs pages-output 2>&1 | tee -a pages-browser.log
           node tests/office-coverage-browser.mjs pages-output --webkit 2>&1 | tee -a pages-browser.log

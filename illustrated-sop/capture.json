@@ -3991,5 +3991,190 @@
         ]
       }
     ]
+  },
+  "mobileFilesLocationUpdate": {
+    "schema": "sop-current-ios-files-location-hosted-v1",
+    "sourceCommit": "fd60f9700fecfc7f370dd0bed895b58c7b79fb4e",
+    "sourceTree": "e69c383556958cdbab0c3287d0cf151c829484f3",
+    "producerCommit": "5c81970bd2e40249b7644b4ac50d5330c3d914dd",
+    "workflowRun": 52376553567,
+    "screenshotArtifact": 18084071882,
+    "screenshotArchiveSHA": "72dc509fcd8e6cc06fdf7954ccb89112532020fbb7627be516289938b4a357e1",
+    "appSourceSha256": {
+      "index.html": "62d2d5960699e3ed60f27ec39408479e89f0fe103ba37a14c1bdc76580b803d4",
+      "app.js": "6d899287013818c0241a8ff7c81ea72a03719c60adf2cb0bb1daffd279e60660",
+      "local-reader.js": "4b04f400f92d007438973d85ffdb128ee6d360bcd13739c101c535599bf4e7c7",
+      "style.css": "5795756b523129bf96e5f134b748fc4aa42f35411450e06921468aa735494dea"
+    },
+    "actualBrowser": "iPhone 13 profile WebKit with genuine directory input and native clipboard, actual hosted isolated local files",
+    "syntheticFolderOnly": true,
+    "physicalPhone": false,
+    "externalRequests": 0,
+    "replacedFolderMarks": [
+      "guide-folder-ui-3-0",
+      "guide-folder-ui-3-1",
+      "guide-folder-ui-5-0",
+      "guide-folder-ui-5-1"
+    ],
+    "active": [
+      {
+        "file": "webkit-remember-name.png",
+        "producerFile": "webkit-folder-path-settings.png",
+        "sha256": "4b6e038018e506ceaeb30a6f6e4b487345131192942664f42dbd68d6b7fba905",
+        "bytes": 89862,
+        "dimensions": [
+          390,
+          664
+        ],
+        "controls": [
+          {
+            "selector": "#folder-path-status",
+            "x": 13,
+            "y": 320,
+            "width": 364,
+            "height": 34
+          },
+          {
+            "selector": "#copy-folder-path",
+            "x": 13,
+            "y": 358,
+            "width": 129.078125,
+            "height": 36
+          },
+          {
+            "selector": "#mobile-folder-provider",
+            "x": 22,
+            "y": 433,
+            "width": 170.5,
+            "height": 47
+          },
+          {
+            "selector": "#save-mobile-folder",
+            "x": 22,
+            "y": 485,
+            "width": 62,
+            "height": 36
+          }
+        ]
+      },
+      {
+        "file": "webkit-reselect-name.png",
+        "producerFile": "webkit-folder-path-reopen.png",
+        "sha256": "a6170d6a975d1c9a1a58bad99706d033bdaa870a5bc4ba6413f5ca40ed3414b9",
+        "bytes": 99640,
+        "dimensions": [
+          390,
+          664
+        ],
+        "controls": [
+          {
+            "selector": "#folder-path-display",
+            "x": 13,
+            "y": 277,
+            "width": 364,
+            "height": 74
+          },
+          {
+            "selector": "#pick-folder",
+            "x": 269,
+            "y": 71,
+            "width": 108,
+            "height": 35
+          }
+        ]
+      }
+    ],
+    "marks": [
+      {
+        "class": "guide-mobile-files-0-0",
+        "file": "webkit-remember-name.png",
+        "selector": "#folder-path-status",
+        "control": {
+          "x": 13,
+          "y": 320,
+          "width": 364,
+          "height": 34
+        },
+        "dimensions": [
+          390,
+          664
+        ]
+      },
+      {
+        "class": "guide-mobile-files-0-1",
+        "file": "webkit-remember-name.png",
+        "selector": "#copy-folder-path",
+        "control": {
+          "x": 13,
+          "y": 358,
+          "width": 129.078125,
+          "height": 36
+        },
+        "dimensions": [
+          390,
+          664
+        ]
+      },
+      {
+        "class": "guide-mobile-files-0-2",
+        "file": "webkit-remember-name.png",
+        "selector": "#mobile-folder-provider",
+        "control": {
+          "x": 22,
+          "y": 433,
+          "width": 170.5,
+          "height": 47
+        },
+        "dimensions": [
+          390,
+          664
+        ]
+      },
+      {
+        "class": "guide-mobile-files-0-3",
+        "file": "webkit-remember-name.png",
+        "selector": "#save-mobile-folder",
+        "control": {
+          "x": 22,
+          "y": 485,
+          "width": 62,
+          "height": 36
+        },
+        "dimensions": [
+          390,
+          664
+        ]
+      },
+      {
+        "class": "guide-mobile-files-1-0",
+        "file": "webkit-reselect-name.png",
+        "selector": "#folder-path-display",
+        "control": {
+          "x": 13,
+          "y": 277,
+          "width": 364,
+          "height": 74
+        },
+        "dimensions": [
+          390,
+          664
+        ]
+      },
+      {
+        "class": "guide-mobile-files-1-1",
+        "file": "webkit-reselect-name.png",
+        "selector": "#pick-folder",
+        "control": {
+          "x": 269,
+          "y": 71,
+          "width": 108,
+          "height": 35
+        },
+        "dimensions": [
+          390,
+          664
+        ]
+      }
+    ]
   }
 }

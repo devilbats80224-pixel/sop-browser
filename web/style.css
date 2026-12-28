@@ -241,3 +241,20 @@ body[data-reading=true].with-workspace .shell.has-preview .preview{inset:0;borde
 #folder-path-status{overflow-wrap:anywhere;margin:0 0 4px}
 
 .folder-more{order:2}.storage-choices{border:1px solid #d9e2df;border-radius:8px;padding:8px 10px;display:grid;gap:8px;margin:8px 0}.storage-choices label{display:flex;align-items:center;flex-wrap:wrap;gap:7px;cursor:pointer}.storage-choices span{color:#52667b;font-size:12px}.storage-choices input{flex:none}
+
+#mobile-folder-location{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin-top:8px;max-width:40rem;padding:8px;border:1px solid #cbdad7;border-radius:8px}
+#mobile-folder-location[hidden],#desktop-folder-path-settings[hidden]{display:none}
+#mobile-folder-location label{font-weight:650}
+#mobile-folder-location select,#mobile-folder-location input{width:100%;min-width:0;box-sizing:border-box;font:inherit;font-size:16px;padding:8px;border:1px solid #b6c9c5;border-radius:6px}
+#mobile-folder-location button{justify-self:start}
+#mobile-folder-location p{margin:2px 0;overflow-wrap:anywhere}
+#mobile-folder-location [role=status]:empty{display:none}
+
+@media(min-width:360px){
+ #mobile-folder-location{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+ #mobile-folder-location label[for=mobile-folder-provider]{grid-column:1;grid-row:1}
+ #mobile-folder-provider{grid-column:1;grid-row:2}
+ #mobile-folder-location label[for=mobile-folder-relative]{grid-column:2;grid-row:1}
+ #mobile-folder-relative{grid-column:2;grid-row:2}
+ #mobile-folder-location p,#confirm-mobile-folder{grid-column:1/-1}
+}
