@@ -28,8 +28,13 @@ def verify(root, commit=None):
     meta=BUILD["ICON_META"];policy=BUILD["CSP"]+"; manifest-src 'self'"
     assert text.count(meta)==1 and text.count(policy)==1
     visible=text.replace(meta,"",1).replace(policy,BUILD["CSP"],1)
-    receipt=json.loads((Path(__file__).resolve().parents[1]/"illustrated-sop/capture.json").read_text())
-    assert sha256(visible.encode()).hexdigest()==receipt["currentGuide"]["candidateAppSha256"]["index.html"], "icon-only head change must reproduce exact captured app"
+    source=Path(__file__).resolve().parents[1]/"web"
+    assert visible.encode()==BUILD["render_static_index"]((source/"index.html").read_bytes()), "packaged index must match exact current source"
+    for name in (STATIC-{"index.html"})|set(BUILD["PDF_ASSETS"]):
+        assert m["sha256"][name]==sha256((source/name).read_bytes()).hexdigest(), ("packaged source bytes differ",name)
+    guide_source=source.parent/"illustrated-sop"
+    verified_guides=runpy.run_path(str(Path(__file__).with_name("illustrated-sop.py")))["guide_assets"](guide_source,{})
+    for name,data in verified_guides.items(): assert (root/name).read_bytes()==data, ("packaged guide bytes differ",name)
     for name,digest in BUILD["ICON_ASSETS"].items(): assert m["sha256"][name]==digest
     manifest=json.loads((root/"manifest.webmanifest").read_text())
     assert (manifest["id"],manifest["start_url"],manifest["scope"],manifest["display"])==("./","./","./","browser")

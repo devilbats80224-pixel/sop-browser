@@ -33,7 +33,7 @@ try{for(const [mode,mobile,engine,width] of [['desktop',false,chromium,1280],...
   captures.push({name,sha256:H(png),bytes:png.length,dimensions:[png.readUInt32BE(16),png.readUInt32BE(20)],mode});
  }
  await shot('01-select',p.locator('#pick-folder'),'① 選擇資料夾');
- if(mobile){const [c]=await Promise.all([p.waitForEvent('filechooser'),p.locator('#pick-files').click()]);await c.setFiles([join(fixture,'demo-sop.pdf'),txt]);}
+ if(mobile){await p.locator('#folder-more > summary').click();const [c]=await Promise.all([p.waitForEvent('filechooser'),p.locator('#pick-files').click()]);await c.setFiles([join(fixture,'demo-sop.pdf'),txt]);}
  else{const [c]=await Promise.all([p.waitForEvent('filechooser'),p.locator('#pick-folder').click()]);await c.setFiles(folder);}
  await p.locator('.card[data-card^="pdf-"]').waitFor();assert.ok(await p.locator('.card').count()>=2);
  await p.locator('#query').fill('demo-sop.pdf');assert.equal(await p.locator('.card').count(),1);
@@ -54,29 +54,23 @@ try{for(const [mode,mobile,engine,width] of [['desktop',false,chromium,1280],...
  }
 
  const star=p.locator('.card[data-card^="pdf-"] .star');await shot('04-favorite',star,'④ 收藏');await star.click();assert.equal(await p.locator('.card[data-card^="pdf-"] .star').getAttribute('aria-pressed'),'true');
- if(!mobile)assert.equal(await p.locator('#remembered-folder').isVisible(),false,'Fallback has no persistent native directory handle');else if(await p.locator('#remembered-folder').isVisible()){assert.ok(await p.locator('#remember-folder').isDisabled(),'File selection cannot save directory handle');assert.match(await p.locator('#remembered-folder-status').textContent(),/尚未記住資料夾/);}
+ assert.equal(await p.locator('#remember-folder').count(),0);
  await p.locator('#sop-storage > summary').click();const support=p.locator('#sop-storage-indexeddb');await support.waitFor();if(!mobile)assert.match(await support.textContent(),/無法記住資料夾存取授權/);
- await shot('04-folder-support',support,'④ 本機儲存支援狀態');
- if(!mobile){
- const hint=p.locator('#folder-label-hint');assert.ok(await hint.isVisible());assert.equal(await p.evaluate(()=>localStorage.getItem('sop-folder-label-v1')),null);
- await p.locator('#remember-folder-label').click();assert.equal(await p.evaluate(()=>localStorage.getItem('sop-folder-label-v1')),'synthetic-folder');assert.match(await p.locator('#folder-label-status').textContent(),/下次仍須重新選取資料夾/);
- await p.reload();await p.locator('#folder-label-hint').waitFor();assert.match(await p.locator('#folder-label-status').textContent(),/上次選取名稱：synthetic-folder/);assert.equal(await p.locator('.card').count(),0,'Name hint cannot reopen or read a source');assert.ok(await p.locator('#remember-folder-label').isDisabled());
- await p.locator('#forget-folder-label').click();assert.equal(await p.evaluate(()=>localStorage.getItem('sop-folder-label-v1')),null);
- // Existing native-capable Chromium choosing fallback deliberately: the label
- // survives reload, never opens files, and clear remains visible and deletes it.
- const nativeContext=await browser.newContext({viewport:{width:1280,height:840},serviceWorkers:'block'});
- try{
-   await nativeContext.route(/^https?:/,r=>r.request().url().startsWith(origin+prefix)?r.continue():(outward++,r.abort()));
-   const n=await nativeContext.newPage();n.on('pageerror',e=>errors.push(e.name));await n.goto(origin+prefix);
-   assert.equal(await n.evaluate(()=>typeof showDirectoryPicker),'function');
-   await n.locator('#folder-files').setInputFiles(folder);await n.locator('.card').first().waitFor();
-   await n.locator('#remember-folder-label').click();await n.reload();
-   await n.locator('#folder-label-hint').waitFor();assert.match(await n.locator('#folder-label-status').innerText(),/上次選取名稱：synthetic-folder/);
-   assert.equal(await n.locator('.card').count(),0);assert.ok(await n.locator('#remember-folder-label').isDisabled());
-   await n.locator('#forget-folder-label').click();assert.equal(await n.evaluate(()=>localStorage.getItem('sop-folder-label-v1')),null);
-   assert.ok(await n.locator('#folder-label-status').isVisible());assert.match(await n.locator('#folder-label-status').innerText(),/已清除/);
- }finally{await nativeContext.close();}
-
+ await shot('04-folder-support',support,'④ 本機設定');
+ if(!mobile||mode==='webkit-390'){
+  await p.locator('#folder-path-input').fill('/Volumes/Synthetic/SOP');
+  await p.locator('#save-folder-path').click();
+  assert.equal(await p.evaluate(()=>localStorage.getItem('sop-manual-path-v1')),'/Volumes/Synthetic/SOP');
+  assert.match(await p.locator('#folder-path-status').textContent(),mobile?/尚未核對為目前資料夾/:/目前資料夾/);
+  if(mode==='webkit-390'&&process.env.SOP_FOLDER_CAPTURE_DIR){await mkdir(process.env.SOP_FOLDER_CAPTURE_DIR,{recursive:true});await p.screenshot({path:join(process.env.SOP_FOLDER_CAPTURE_DIR,'webkit-folder-path-settings.png'),fullPage:true});}
+  await p.reload();await p.locator('#folder-path-display').waitFor();
+  assert.match(await p.locator('#folder-path-status').textContent(),/尚未核對為目前資料夾/);
+  assert.equal(await p.locator('.card').count(),0,'Manual path cannot reopen or read a source');
+  if(mode==='webkit-390'&&process.env.SOP_FOLDER_CAPTURE_DIR)await p.screenshot({path:join(process.env.SOP_FOLDER_CAPTURE_DIR,'webkit-folder-path-reopen.png'),fullPage:true});
+  await p.locator('#sop-storage > summary').click();
+  assert.ok(await p.locator('#save-folder-path').isDisabled());
+  await p.locator('[data-storage-clear="folder"]').check();await p.locator('#sop-storage-clear').click();await p.locator('#sop-storage-apply').click();
+  assert.equal(await p.evaluate(()=>localStorage.getItem('sop-manual-path-v1')),null);
  }
  assert.equal(outward,0);assert.deepEqual(errors,[]);responsive.push({mode,width,actualFileSelection:true,actualSearch:true,actualFit:true,actualFavorite:true,outward:0});
  }finally{await context?.close();await browser.close();}

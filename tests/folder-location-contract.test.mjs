@@ -21,7 +21,7 @@ test('fallback reports only identical browser relative root names, never an infe
 test('actual remembered-folder click uses fresh read-only same-entry picker and retires stale choices',async()=>{
  const app=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
  const start=app.indexOf("$('restore-remembered-folder').onclick=");
- const end=app.indexOf("$('forget-folder').onclick=",start);
+ const end=app.indexOf("function fallbackFolderSnapshot",start);
  assert.ok(start>=0&&end>start);
  const run=async({selection='same',retire=false,mode='prompt'}={})=>{
   const read={kind:'directory',name:'Primary',entries(){},queryPermission:async opts=>{assert.equal(opts.mode,'read');return 'granted';}};
@@ -61,4 +61,9 @@ test('folder memory uses actual picker plus storage capability, never UA categor
 test('fallback remembers only one exact root label, never a path or raw file list',()=>{
  for(const value of ['applied-materials','製程 腔體'])assert.equal(local.folderHintName(value),value);
  for(const value of [null,[],{},'', ' ','.','..','a/b','c\\b','x\nq','x'.repeat(256)])assert.equal(local.folderHintName(value),null);
+});
+
+test('manual local path is explicit absolute location only, never a guessed name or web URL',()=>{
+ for(const path of ['/Volumes/Share/SOP','C:\\SOP\\Primary','\\\\server\\share\\SOP'])assert.equal(local.manualFolderPath(path),path);
+ for(const path of ['Primary','../Primary','https://example.com/file','file:///tmp/a','/tmp/a\n','C:folder','\\\\server','/tmp/../a'])assert.equal(local.manualFolderPath(path),null);
 });

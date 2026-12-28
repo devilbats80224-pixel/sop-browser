@@ -159,7 +159,9 @@ try{
  // and geometry when the first folder control becomes reachable.
  await page.evaluate(()=>document.fonts?.ready.then(()=>undefined));
  const storageToggle=page.locator('#sop-storage > summary');
- assert.equal(await storageToggle.textContent(),'本機儲存與清理');
+ assert.equal(await storageToggle.textContent(),'設定');
+ assert.equal(await page.locator('#sop-storage-clear').isDisabled(),true);assert.equal(await page.locator('[name="sop-clear"]:checked').count(),0);
+ assert.match(await page.locator('#sop-storage-summary').textContent(),/本機儲存 約 .*預覽持久快取 0 B.*非記憶體 RAM/);
  try{await storageToggle.click();}
  catch(error){
   console.error('Expected the SOP storage summary to be clickable; actual layout '+JSON.stringify(await storageToggle.evaluate(el=>{
@@ -170,27 +172,27 @@ try{
   throw error;
  }
  await page.locator('#sop-storage[open]').waitFor();
- await page.getByText(address,{exact:true}).waitFor();
- assert.match(await page.locator('#sop-storage-cache').textContent(),/沒有.*持久快取/);
+ assert.equal(await page.locator('#sop-storage-cache').count(),0,'No non-actionable cache filler');
+ assert.equal(await page.locator('#sop-storage-origin').count(),0,'No technical storage origin');
  assert.match(await page.locator('#sop-storage-indexeddb').textContent(),/無法記住資料夾存取授權/);
- assert.match(await page.locator('[data-storage-amount="recent"]').textContent(),/14 B/);
- await page.getByRole('button',{name:'清除最近開啟'}).click();
+ assert.match(await page.locator('[data-storage-amount="recent"]').textContent(),/1 筆 · 約 24 B/);
+ await page.locator('[data-storage-clear="recent"]').check();await page.locator('#sop-storage-clear').click();
  assert.match(await page.locator('#sop-storage-affected').textContent(),/將清除 1 筆/);
  assert.match(await page.locator('#sop-storage-warning').textContent(),/不會清除收藏/);
  assert.equal(await page.evaluate(()=>localStorage.getItem('sop-recent')),'["historical"]','No deletion before confirmation');
  await page.getByRole('button',{name:'取消清除'}).click();
  assert.equal(await page.evaluate(()=>localStorage.getItem('sop-recent')),'["historical"]');
- await page.getByRole('button',{name:'清除最近開啟'}).click();
- await page.getByRole('button',{name:'確認清除最近開啟'}).click();
+ await page.locator('[data-storage-clear="recent"]').check();await page.locator('#sop-storage-clear').click();
+ await page.getByRole('button',{name:'確認清除開啟紀錄'}).click();
  assert.deepEqual(await page.evaluate(()=>['sop-recent','sop-favorites','sop-future-unlisted','translator-shared-origin-sentinel'].map(k=>localStorage.getItem(k))),[null,'["favorite"]','keep','keep']);
- assert.match(await page.locator('[data-storage-amount="recent"]').textContent(),/0 B/);
- await page.getByRole('button',{name:'清除我的收藏'}).click();
+ assert.match(await page.locator('[data-storage-amount="recent"]').textContent(),/0 筆/);
+ await page.locator('[data-storage-clear="favorites"]').check();await page.locator('#sop-storage-clear').click();
  assert.match(await page.locator('#sop-storage-warning').textContent(),/不會清除最近開啟/);
  await page.evaluate(()=>localStorage.setItem('sop-favorites','["favorite","fresh"]'));
  await page.getByRole('button',{name:'確認清除我的收藏'}).click();
  assert.match(await page.locator('#sop-storage-result').textContent(),/清單已更新，尚未清除/);
  assert.equal(await page.evaluate(()=>localStorage.getItem('sop-favorites')),'["favorite","fresh"]');
- await page.getByRole('button',{name:'清除我的收藏'}).click();
+ await page.locator('[data-storage-clear="favorites"]').check();await page.locator('#sop-storage-clear').click();
  assert.match(await page.locator('#sop-storage-affected').textContent(),/將清除 2 筆/);
  await page.getByRole('button',{name:'確認清除我的收藏'}).click();
  assert.deepEqual(await page.evaluate(()=>['sop-favorites','sop-future-unlisted','translator-shared-origin-sentinel'].map(k=>localStorage.getItem(k))),[null,'keep','keep']);
@@ -208,6 +210,7 @@ try{
    if(android)assert.match(await page.evaluate(()=>navigator.userAgent),/Android/u);
    await page.locator('#folder-files').dispatchEvent('cancel');
    assert.match(await page.locator('#picker-status').textContent(),/沒有選取/);
+   await page.locator('#folder-more > summary').click();
    const [picker]=await Promise.all([page.waitForEvent('filechooser'),page.locator('#pick-files').click()]);
    assert.equal(await picker.element().getAttribute('id'),'single-files');
    await page.evaluate(()=>{const status=document.querySelector('#picker-status');window.scanMessages=[];new MutationObserver(()=>window.scanMessages.push(status.textContent)).observe(status,{childList:true});});
