@@ -34,11 +34,21 @@
    <p id="folder-path-status" role="status" aria-live="polite"></p>
    <button class="outline" id="copy-folder-path" type="button" hidden>複製路徑</button>
    <button id="open-current-folder" type="button" class="outline" hidden>從目前資料夾重新選取</button>
+   <div id="mobile-folder-location" hidden>
+    <label for="mobile-folder-provider">檔案 App 位置</label>
+    <select id="mobile-folder-provider"><option value="">請選擇實際位置</option><option value="icloud">iCloud Drive</option><option value="iphone">我的 iPhone</option><option value="ipad">我的 iPad</option><option value="other">其他位置（自行填寫）</option></select>
+    <label for="mobile-folder-relative">資料夾與子路徑</label>
+    <input id="mobile-folder-relative" type="text" autocomplete="off" spellcheck="false" placeholder="例如 Downloads">
+    <button id="save-mobile-folder" class="outline" type="button" disabled>記住位置</button>
+    <p id="mobile-folder-prior" hidden></p>
+    <button id="confirm-mobile-folder" class="outline" type="button" hidden>確認使用上次位置</button>
+    <p id="mobile-folder-result" role="status"></p>
+   </div>
   </section>
   <p id="sop-storage-summary" class="folder-state" aria-live="polite">正在查詢本機用量…</p>
   <details id="sop-storage" class="storage-panel">
    <summary>設定</summary>
-   <dl class="storage-rows">
+   <dl class="storage-rows" id="desktop-folder-path-settings">
     <div><dt>本機資料夾路徑</dt><dd>
      <p>瀏覽器無法取得完整磁碟路徑。先選取資料夾或檔案，再自行貼上 Finder／檔案總管的完整路徑（含網路共享路徑）；只存於此瀏覽器，不會上傳，也不會取得額外存取權。</p>
      <label for="folder-path-input">完整路徑</label>

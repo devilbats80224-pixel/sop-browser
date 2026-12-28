@@ -68,16 +68,14 @@ try{for(const [mode,mobile,engine,width] of [['desktop',false,chromium,1280],...
  assert.equal(await p.locator('#remember-folder').count(),0);
  await p.locator('#sop-storage > summary').click();const support=p.locator('#sop-storage-indexeddb');await support.waitFor();if(!mobile)assert.match(await support.textContent(),/無法記住資料夾存取授權/);
  await shot('04-folder-support',support,'④ 本機設定');
- if(!mobile||mode==='webkit-390'){
+ if(!mobile){
   await p.locator('#folder-path-input').fill('/Volumes/Synthetic/SOP');
   await p.locator('#save-folder-path').click();
   assert.equal(await p.evaluate(()=>localStorage.getItem('sop-manual-path-v1')),'/Volumes/Synthetic/SOP');
   assert.match(await p.locator('#folder-path-status').textContent(),mobile?/尚未核對為目前資料夾/:/目前資料夾/);
-  await folderShot('webkit-folder-path-settings.png',['#folder-path-input','#save-folder-path']);
   await p.reload();await p.locator('#folder-path-display').waitFor();
   assert.match(await p.locator('#folder-path-status').textContent(),/尚未核對為目前資料夾/);
   assert.equal(await p.locator('.card').count(),0,'Manual path cannot reopen or read a source');
-  await folderShot('webkit-folder-path-reopen.png',['#folder-path-display','#pick-folder']);
   await p.locator('#sop-storage > summary').click();
   assert.ok(await p.locator('#save-folder-path').isDisabled());
   if(!mobile){await p.locator('#folder-files').setInputFiles(folder);await p.locator('.card').first().waitFor();assert.match(await p.locator('#folder-path-status').textContent(),/尚未核對為目前資料夾/);}

@@ -67,3 +67,12 @@ test('manual local path is explicit absolute location only, never a guessed name
  for(const path of ['/Volumes/Share/SOP','C:\\SOP\\Primary','\\\\server\\share\\SOP'])assert.equal(local.manualFolderPath(path),path);
  for(const path of ['Primary','../Primary','https://example.com/file','file:///tmp/a','/tmp/a\n','C:folder','\\\\server','/tmp/../a'])assert.equal(local.manualFolderPath(path),null);
 });
+
+test('Files app location is explicit logical provider and exact selected root, never inferred absolute path',()=>{
+ const root='Downloads';
+ assert.equal(local.mobileFolderLocation('icloud','Downloads',root),'iCloud Drive／Downloads');
+ assert.equal(local.mobileFolderLocation('iphone','參考／Downloads',root),'我的 iPhone／參考／Downloads');
+ assert.equal(local.mobileFolderLocation('ipad','Downloads',root),'我的 iPad／Downloads');
+ assert.equal(local.mobileFolderLocation('other','外接磁碟／Downloads',root),'外接磁碟／Downloads');
+ for(const [provider,path,name] of [['','Downloads',root],['icloud','Downloads','Other'],['other','Downloads',root],['icloud','/Downloads',root],['icloud','https://example.com/Downloads',root],['iphone','../Downloads',root],['iphone','C:\\Downloads',root],['ipad','Downloads',null],['icloud','Downloads\n',root],['unknown','Downloads',root]])assert.equal(local.mobileFolderLocation(provider,path,name),null);
+});

@@ -43,7 +43,7 @@ function byteLabel(bytes){return bytes>=1048576?(bytes/1048576).toFixed(2)+' MB'
 function refreshStorageSummary(){
  let bytes=0,known=true;
  try{
-  for(const k of ['sop-recent','sop-favorites','sop-manual-path-v1','sop-folder-label-v1']){
+  for(const k of ['sop-recent','sop-favorites','sop-manual-path-v1','sop-folder-label-v1','sop-mobile-location-v1']){
    const value=localStorage.getItem(k);if(value!==null)bytes+=new TextEncoder().encode(k+value).length;
   }
   if(rememberedFolder?.path)bytes+=new TextEncoder().encode(rememberedFolder.path).length;
@@ -78,7 +78,7 @@ $('sop-storage').addEventListener('toggle',()=>{
  else{finishSopStoragePrompt();cancelForgetBinding();}
 });
 addEventListener('storage',event=>{
- if(event.key===null||event.key.startsWith('sop-')){if(activeManualPath&&activeManualPath!==fallbackPath())activeManualPath=null;refreshSopStorage();presentFolderPath();}
+ if(event.key===null||event.key.startsWith('sop-')){if(activeManualPath&&activeManualPath!==fallbackPath())activeManualPath=null;if(activeMobileLocation&&activeMobileLocation!==mobileLocationRaw())activeMobileLocation=null;refreshSopStorage();presentFolderPath();}
 });
 for(const radio of $('sop-storage').querySelectorAll('[data-storage-clear]'))radio.onchange=()=>{finishSopStoragePrompt();updateClearAction();};
 $('sop-storage-clear').onclick=()=>{
@@ -554,11 +554,12 @@ function presentFolderLocation(){
  const help=$('folder-location-help');help.hidden=!state.picked;
  if(!state.picked)return;
  $('folder-state').textContent=(name?'目前本機根資料夾：'+name:'目前選取的本機文件')+' · 只在瀏覽器本機讀取（唯讀）'+(state.root?'，自動檢查變更。':'；有變更時可重選。');
+ if(appleMobile&&!state.root){help.textContent='下方顯示所選名稱或自行確認的檔案 App 位置，不是完整磁碟路徑。此選取方式無法指定系統選取視窗的起始資料夾。';return;}
  help.textContent='資料夾下的相對位置不是完整磁碟路徑。可在設定貼上完整路徑，複製後在 Finder 或檔案總管定位。'+(canStart?'「從目前資料夾重新選取」會嘗試在這個根資料夾開啟系統選取視窗。':'這個選取方式無法指定系統選取視窗的起始資料夾；仍可手動選取。');
 }
 function switchFolder(dir,files,{binding=null,rootName=null}={}){
  previewProofEpoch++;activeFolderBinding=binding;if(pendingFolderSelection!==dir)pendingFolderSelection=null;
- activeManualPath=null;state.root=dir;state.chosen=files;state.chosenRootName=dir?null:rootName;state.picked=true;presentFolderLocation();state.stamps=new Map();requestCounter++;needsLoad=scanning;
+ activeManualPath=null;activeMobileLocation=null;state.root=dir;state.chosen=files;state.chosenRootName=dir?null:rootName;state.picked=true;resetMobileLocationEditor();presentFolderLocation();state.stamps=new Map();requestCounter++;needsLoad=scanning;
  if($('sop-storage').open)refreshSopStorage();
  presentRememberedFolder();
  if(privateLan)$('restore-share').hidden=false;
@@ -1081,11 +1082,67 @@ function folderBindingTransaction(change){
   };
  });
 }
-const manualPathKey='sop-manual-path-v1';
-let activeManualPath=null,pendingFolderSelection=null,folderSelectionWrites=Promise.resolve();
+const manualPathKey='sop-manual-path-v1',mobileLocationKey='sop-mobile-location-v1';
+let activeManualPath=null,activeMobileLocation=null,pendingFolderSelection=null,folderSelectionWrites=Promise.resolve();
 function fallbackPath(){try{return SopLocal.manualFolderPath(localStorage.getItem(manualPathKey));}catch{return null;}}
+function mobileLocationRaw(){try{return localStorage.getItem(mobileLocationKey);}catch{return null;}}
+function mobileLocationRecord(raw=mobileLocationRaw()){
+ try{const r=JSON.parse(raw);return r&&Object.keys(r).sort().join(',')==='location,provider,relative,root'&&typeof r.location==='string'&&!!r.location&&SopLocal.mobileFolderLocation(r.provider,r.relative,r.root)===r.location?r:null;}catch{return null;}
+}
+const mobileFilesLocationMode=()=>appleMobile&&!state.root&&(state.picked||!rememberFolderSupported);
+function resetMobileLocationEditor(){
+ $('mobile-folder-provider').value='';$('mobile-folder-relative').value=state.chosenRootName??'';
+ $('mobile-folder-result').textContent='';
+}
+function updateMobileLocationAction(){
+ $('save-mobile-folder').disabled=!mobileFilesLocationMode()||!state.picked||!SopLocal.mobileFolderLocation($('mobile-folder-provider').value,$('mobile-folder-relative').value,state.chosenRootName);
+}
+$('mobile-folder-provider').onchange=()=>{
+ $('mobile-folder-relative').placeholder=$('mobile-folder-provider').value==='other'?'例如 外接磁碟／Downloads':'例如 Downloads';
+ updateMobileLocationAction();
+};
+$('mobile-folder-relative').oninput=updateMobileLocationAction;
+function saveMobileLocation(provider,relative,root=state.chosenRootName){
+ if(!mobileFilesLocationMode()||!state.picked||!root||root!==state.chosenRootName)return;
+ const location=SopLocal.mobileFolderLocation(provider,relative,root);
+ if(!location){$('mobile-folder-result').textContent='請選擇實際位置，子路徑最後一層須是已選資料夾名稱。';return;}
+ const raw=JSON.stringify({root,provider,relative,location});
+ try{localStorage.setItem(mobileLocationKey,raw);if(mobileLocationRaw()!==raw)throw Error('storage changed');activeMobileLocation=raw;}
+ catch{$('mobile-folder-result').textContent='瀏覽器不允許記住位置。';return;}
+ $('mobile-folder-result').textContent='已記住自行確認的位置；不代表已取得磁碟路徑或下次開啟權限。';
+ $('mobile-folder-provider').value=provider;$('mobile-folder-relative').value=relative;presentFolderPath();
+}
+$('save-mobile-folder').onclick=()=>saveMobileLocation($('mobile-folder-provider').value,$('mobile-folder-relative').value);
+$('confirm-mobile-folder').onclick=()=>{
+ const r=mobileLocationRecord();if(r&&r.root===state.chosenRootName&&state.picked)saveMobileLocation(r.provider,r.relative,r.root);
+};
+function presentCopyLocation(value,label){
+ const button=$('copy-folder-path'),status=$('folder-path-status');button.hidden=!value;button.textContent=label;
+ const ownedStatus=status.textContent;
+ button.onclick=async()=>{if(!value)return;try{await navigator.clipboard.writeText(value);if(status.textContent===ownedStatus)status.textContent+='（已複製）';}catch{if(status.textContent===ownedStatus)status.textContent+='（無法直接複製，可選取文字複製）';}};
+}
+function presentMobileLocation(){
+ const root=state.chosenRootName,record=mobileLocationRecord(),active=activeMobileLocation===mobileLocationRaw()?mobileLocationRecord(activeMobileLocation):null;
+ const current=active&&root&&active.root===root?active:null;
+ const previous=!current&&record&&(!state.picked||root===record.root)?record:null;
+ $('folder-path-display').hidden=!state.picked&&!previous;
+ $('mobile-folder-location').hidden=!state.picked||!root;
+ $('mobile-folder-prior').hidden=!state.picked||!root||!previous;
+ $('mobile-folder-prior').textContent=previous?'上次記住：'+previous.location+'（僅名稱相同，請確認為同一個實際位置再使用）':'';
+ $('confirm-mobile-folder').hidden=!state.picked||!root||!previous;
+ $('folder-path-status').textContent=current?'目前檔案 App 位置（自行確認，非完整磁碟路徑）：'+current.location:
+  root?'已選資料夾名稱：'+root+'（相對名稱，不是完整磁碟路徑）；可直接複製名稱或在下方記住實際位置。':
+  state.picked?'目前只選取文件，沒有可確認的共同資料夾名稱；若要記住位置，請改選資料夾。':
+  previous?'上次記住的檔案 App 位置（未重新選取，非完整磁碟路徑）：'+previous.location:'請選取資料夾。';
+ presentCopyLocation(current?.location||root||(!state.picked?previous?.location:null),current?'複製檔案 App 位置':root?'複製資料夾名稱':'複製上次位置');
+ updateMobileLocationAction();
+}
 function presentFolderPath(){
  refreshStorageSummary();
+ const mobile=mobileFilesLocationMode();
+ $('desktop-folder-path-settings').hidden=mobile;
+ $('mobile-folder-location').hidden=true;
+ if(mobile){$('save-folder-path').disabled=true;presentMobileLocation();refreshFolderClear();updateClearAction();return;}
  const nativePath=SopLocal.manualFolderPath(rememberedFolder?.path);
  // Unverified fallback values are only a locator for the last manually supplied path.
  // Never attach one to a newly picked folder by its name.
@@ -1097,12 +1154,12 @@ function presentFolderPath(){
  $('folder-path-status').textContent=path?'目前資料夾（自行提供的路徑）：'+path:
   previous?'上次手動提供的路徑（尚未核對為目前資料夾）：'+previous:
   '完整路徑由瀏覽器保護；可在設定中貼上一次。';
- $('copy-folder-path').hidden=!shown;
- $('copy-folder-path').onclick=async()=>{try{await navigator.clipboard.writeText(shown);$('folder-path-status').textContent+='（已複製）';}catch{$('folder-path-status').textContent+='（無法直接複製，可選取文字複製）';}};
+ presentCopyLocation(shown,'複製路徑');
  $('save-folder-path').disabled=folderWriteBusy||!state.picked||(!currentNative&&!( !state.root||!rememberFolderSupported||folderPreferenceMode==='unavailable'));
  refreshFolderClear();updateClearAction();
 }
 $('save-folder-path').onclick=async()=>{
+ if(mobileFilesLocationMode())return;
  const path=SopLocal.manualFolderPath($('folder-path-input').value);
  if(!path){$('folder-path-result').textContent='請貼上完整本機或網路共享路徑，不是網頁網址或資料夾名稱。';return;}
  if(state.root&&activeFolderBinding&&activeFolderBinding===rememberedFolder?.revision){
@@ -1141,7 +1198,7 @@ async function rememberSelectedFolder(handle,epoch){
 }
 function presentRememberedFolder(){
  presentFolderPath();
- if(!rememberFolderSupported){$('sop-storage-indexeddb').textContent='此瀏覽器無法記住資料夾存取授權；手動路徑只供重新選取時參考。';return;}
+ if(!rememberFolderSupported){$('sop-storage-indexeddb').textContent=mobileFilesLocationMode()?'此瀏覽器無法記住資料夾存取授權；自行確認的檔案 App 位置只供重新選取時參考。':'此瀏覽器無法記住資料夾存取授權；手動路徑只供重新選取時參考。';return;}
  $('remembered-folder').hidden=!(folderPreferenceMode==='prompt'||folderPreferenceMode==='denied'||folderPreferenceMode==='removed'||folderPreferenceMode==='unavailable'||folderPreferenceNotice);
  const name=rememberedFolder?.handle?.name;
  const status='remembered-folder-status';
@@ -1171,7 +1228,7 @@ function userChoosesFolder(){
 }
 function resetLocalSource(message){
  previewProofEpoch++;activeFolderBinding=null;pendingFolderSelection=null;
- activeManualPath=null;state.root=null;state.chosen=null;state.chosenRootName=null;state.picked=false;presentFolderLocation();state.localFiles.clear();state.stamps=new Map();
+ activeManualPath=null;activeMobileLocation=null;state.root=null;state.chosen=null;state.chosenRootName=null;state.picked=false;resetMobileLocationEditor();presentFolderLocation();state.localFiles.clear();state.stamps=new Map();
  requestCounter++;needsLoad=scanning;state.mode='all';state.kind='';state.selectedFolder='';state.expanded.clear();state.collapsedGroups.clear();$('query').value='';
  for(const b of $('formats').children)b.classList.toggle('selected',b.dataset.kind==='');
  for(const id of [...state.open.keys()])closeTab(id);
@@ -1229,7 +1286,7 @@ async function activateRememberedFolder(record,epoch,ticket,granted){
 }
 async function startupRememberedFolder(){
  presentFolderPath();
- if(!rememberFolderSupported){$('sop-storage-indexeddb').textContent='此瀏覽器無法記住資料夾存取授權；手動路徑只供重新選取時參考。';return;}
+ if(!rememberFolderSupported){$('sop-storage-indexeddb').textContent=mobileFilesLocationMode()?'此瀏覽器無法記住資料夾存取授權；自行確認的檔案 App 位置只供重新選取時參考。':'此瀏覽器無法記住資料夾存取授權；手動路徑只供重新選取時參考。';return;}
  const epoch=folderChoiceEpoch,ticket=scanAuthorizationEpoch;
  presentRememberedFolder();
  let record;
@@ -1283,7 +1340,7 @@ $('restore-remembered-folder').onclick=async()=>{
  }finally{folderPermissionBusy=false;presentRememberedFolder();}
 };
 function fallbackFolderSnapshot(){
- try{return [localStorage.getItem(manualPathKey),localStorage.getItem('sop-folder-label-v1')];}catch{return null;}
+ try{return [localStorage.getItem(manualPathKey),localStorage.getItem('sop-folder-label-v1'),localStorage.getItem(mobileLocationKey)];}catch{return null;}
 }
 function refreshFolderClear(){
  const control=$('sop-storage').querySelector('[data-storage-clear="folder"]'),fallback=fallbackFolderSnapshot();
@@ -1312,8 +1369,8 @@ async function confirmForgetBinding(){
  }
  try{
   if(!sameFallback())throw Error('changed');
-  if(snapshot.fallback!==null){localStorage.removeItem(manualPathKey);localStorage.removeItem('sop-folder-label-v1');}
-  activeManualPath=null;$('sop-storage-result').textContent=rememberFolderSupported&&folderPreferenceMode==='unavailable'?'已清除可讀的手動路徑；瀏覽器資料夾記錄無法核對。':'已清除已記住的資料夾及路徑。';
+  if(snapshot.fallback!==null){localStorage.removeItem(manualPathKey);localStorage.removeItem('sop-folder-label-v1');localStorage.removeItem(mobileLocationKey);}
+  activeManualPath=null;activeMobileLocation=null;resetMobileLocationEditor();$('sop-storage-result').textContent=rememberFolderSupported&&folderPreferenceMode==='unavailable'?'已清除可讀的手動路徑；瀏覽器資料夾記錄無法核對。':'已清除已記住的資料夾及路徑。';
  }catch{$('sop-storage-result').textContent='手動路徑未清除，請重新確認。';}
  finishSopStoragePrompt();for(const el of $('sop-storage').querySelectorAll('[name="sop-clear"]'))el.checked=false;presentRememberedFolder();refreshSopStorage();
 }
