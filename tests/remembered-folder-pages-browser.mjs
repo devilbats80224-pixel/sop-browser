@@ -126,6 +126,7 @@ try{
  assert.equal(await stored(page),null,'No binding on first visit');
  assert.equal(await page.locator('#remember-folder').count(),0,'No extra remember action');
  assert.equal(await page.locator('#open-current-folder').isVisible(),false);
+ await shot('native-desktop-select.png');
  await page.evaluate(async()=>{
   const hub=await navigator.storage.getDirectory();
   for(const name of ['Primary','Replacement']){
@@ -237,13 +238,20 @@ try{
  await select(page);
  await text(page,'remembered-folder-status',/已記住：Primary/);
  assert.deepEqual(await stored(page),{recordKeys:['handle','path','revision'],name:'Primary',nativeHandle:true,path:null,revision:'string'});
+ await page.locator('#sop-storage > summary').click();
+ await page.locator('#folder-path-input').fill('C:\\SOP\\Primary');await page.locator('#save-folder-path').click();
+ await text(page,'folder-path-status',/目前資料夾.*Primary/);
+ assert.equal((await stored(page)).path,'C:\\SOP\\Primary');
+ await page.locator('#sop-storage > summary').click();
  await page.reload();await page.getByRole('button',{name:'預覽 Primary-test',exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>fixtureCalls.picker),0,'Granted restore never opens a picker');
+ await text(page,'folder-path-status',/目前資料夾.*Primary/);
  await page.locator('#folder-select').selectOption('機型A');
  await text(page,'scope-path',/Primary.*機型A/);
  await page.evaluate(()=>sessionStorage.setItem('fixture-permission','prompt'));
  await page.reload();
  await text(page,'remembered-folder-status',/重新選取同一資料夾/);
+ await text(page,'folder-path-status',/尚未核對為目前資料夾.*Primary/);
  await shot('native-desktop-auto-reopen.png');
  assert.deepEqual(await page.evaluate(()=>[fixtureCalls.request,fixtureCalls.scan]),[0,[]]);
  const rememberedRevision=()=>page.evaluate(()=>new Promise((resolve,reject)=>{
@@ -263,6 +271,7 @@ try{
  await restore.click();
  await page.getByRole('button',{name:'預覽 Primary-test',exact:true}).waitFor();
  assert.equal(await rememberedRevision(),revision);
+ await text(page,'folder-path-status',/目前資料夾.*Primary/);
  assert.deepEqual(await page.evaluate(()=>[fixtureCalls.request,fixtureCalls.pickerStarts,fixtureCalls.scan]),[0,['Primary','Primary','Primary'],['Primary']]);
  await page.evaluate(()=>sessionStorage.setItem('fixture-permission','denied'));await page.reload();
  await text(page,'remembered-folder-status',/請重新選取/);
@@ -308,13 +317,14 @@ try{
  await select(page);await text(page,'remembered-folder-status',/已記住：Primary/);
  // A real in-flight startIn picker must not revive the old remembered
  // handle after another tab replaces the binding (no local chooser epoch change).
+ const pickerPrior=await page.evaluate(()=>({resolved:fixtureCalls.pickerResolved,started:fixtureCalls.pickerStarts.length}));
  await page.evaluate(()=>{
   sessionStorage.removeItem('fixture-pick');
   globalThis.fixtureHoldPicker=new Promise(resolve=>{globalThis.fixtureReleasePicker=resolve;});
  });
  if(!await page.locator('#folder-more').evaluate(e=>e.open))await page.locator('#folder-more > summary').click();
  await page.getByRole('button',{name:'從目前資料夾重新選取',exact:true}).click();
- await page.waitForFunction(()=>fixtureCalls.pickerStarts.includes('Primary'));
+ await page.waitForFunction(n=>fixtureCalls.pickerStarts.length===n+1&&fixtureCalls.pickerStarts.at(-1)==='Primary',pickerPrior.started);
  // An explicit newer choice may replace the binding; the current folder of a tab
  // that only auto-restored the old grant must not remain accessible via the stale scan.
  await select(race);
@@ -324,7 +334,7 @@ try{
  await page.evaluate(()=>{fixtureReleasePicker();globalThis.fixtureHoldPicker=null;});
  // Wait for actual returned handle rather than a timing guess; reset scope
  // stays empty after the pending chooser promise resolves.
- await page.waitForFunction(()=>fixtureCalls.pickerResolved===1);
+ await page.waitForFunction(n=>fixtureCalls.pickerResolved===n+1,pickerPrior.resolved);
  assert.equal(await page.getByRole('button',{name:'預覽 Primary-test',exact:true}).count(),0);
  assert.equal(await page.locator('#open-current-folder').isVisible(),false);
  assert.equal((await stored(page)).name,'Replacement');

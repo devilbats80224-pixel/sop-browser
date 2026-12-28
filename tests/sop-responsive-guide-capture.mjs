@@ -33,6 +33,7 @@ try{for(const [mode,mobile,engine,width] of [['desktop',false,chromium,1280],...
   captures.push({name,sha256:H(png),bytes:png.length,dimensions:[png.readUInt32BE(16),png.readUInt32BE(20)],mode});
  }
  await shot('01-select',p.locator('#pick-folder'),'① 選擇資料夾');
+ if(mode==='webkit-390'&&process.env.SOP_FOLDER_CAPTURE_DIR){await mkdir(process.env.SOP_FOLDER_CAPTURE_DIR,{recursive:true});await p.screenshot({path:join(process.env.SOP_FOLDER_CAPTURE_DIR,'webkit-select.png'),fullPage:true});}
  if(mobile){await p.locator('#folder-more > summary').click();const [c]=await Promise.all([p.waitForEvent('filechooser'),p.locator('#pick-files').click()]);await c.setFiles([join(fixture,'demo-sop.pdf'),txt]);}
  else{const [c]=await Promise.all([p.waitForEvent('filechooser'),p.locator('#pick-folder').click()]);await c.setFiles(folder);}
  await p.locator('.card[data-card^="pdf-"]').waitFor();assert.ok(await p.locator('.card').count()>=2);
@@ -69,6 +70,7 @@ try{for(const [mode,mobile,engine,width] of [['desktop',false,chromium,1280],...
   if(mode==='webkit-390'&&process.env.SOP_FOLDER_CAPTURE_DIR)await p.screenshot({path:join(process.env.SOP_FOLDER_CAPTURE_DIR,'webkit-folder-path-reopen.png'),fullPage:true});
   await p.locator('#sop-storage > summary').click();
   assert.ok(await p.locator('#save-folder-path').isDisabled());
+  if(!mobile){await p.locator('#folder-files').setInputFiles(folder);await p.locator('.card').first().waitFor();assert.match(await p.locator('#folder-path-status').textContent(),/尚未核對為目前資料夾/);}
   await p.locator('[data-storage-clear="folder"]').check();await p.locator('#sop-storage-clear').click();await p.locator('#sop-storage-apply').click();
   assert.equal(await p.evaluate(()=>localStorage.getItem('sop-manual-path-v1')),null);
  }
