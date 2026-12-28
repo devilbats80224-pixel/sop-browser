@@ -3651,5 +3651,345 @@
         ]
       }
     ]
+  },
+  "folderUiUpdate": {
+    "schema": "sop-current-folder-path-settings-hosted-v1",
+    "sourceCommit": "f92f8fb9aa3cd13ab9fd96cd2c8d692264b76df5",
+    "sourceTree": "a89975fa0447c53fcd6ae84468a53e7a4c8acc00",
+    "workflowRun": 52364517325,
+    "screenshotArtifact": 18079796309,
+    "screenshotArchiveSHA": "41065e8c1e756bfd1a6421d6bb380042cf9f4d8034690079641ecec9b3d761c4",
+    "packageArtifact": 18078149457,
+    "packageArchiveSHA": "39264f2e7a122b890600945d4c01a42052511197b39428997c4cbee974347801",
+    "actualBrowser": "Chromium native OPFS handle and WebKit viewport 390; existing protected read-only browser tests",
+    "syntheticFolderOnly": true,
+    "physicalPhone": false,
+    "externalRequests": 0,
+    "pairs": 21,
+    "singleMobile": 0,
+    "replacedHistoricalMarks": [
+      "guide-native-desktop-remember-reopen-0",
+      "guide-native-desktop-remember-reopen-1",
+      "guide-webkit-remember-name-0",
+      "guide-webkit-reselect-name-0"
+    ],
+    "active": [
+      {
+        "file": "01-select-desktop.png",
+        "producerFile": "native-desktop-select.png",
+        "sha256": "2c607ccd1d2896ceb756a662899a3dbcb8275c005925ab678d3ffa6e014b92fc",
+        "bytes": 117690,
+        "dimensions": [
+          1280,
+          720
+        ],
+        "controls": [
+          {
+            "selector": "#pick-folder",
+            "x": 945.4375,
+            "y": 120.125,
+            "width": 129,
+            "height": 38
+          }
+        ]
+      },
+      {
+        "file": "01-select-mobile.png",
+        "producerFile": "webkit-select.png",
+        "sha256": "5bbbd03439374f90334785e023b8c9f8d7b606a3679cc5907788ca50d5053d91",
+        "bytes": 96159,
+        "dimensions": [
+          390,
+          844
+        ],
+        "controls": [
+          {
+            "selector": "#pick-folder",
+            "x": 269,
+            "y": 71,
+            "width": 108,
+            "height": 35
+          }
+        ]
+      },
+      {
+        "file": "native-desktop-path-settings.png",
+        "producerFile": "native-desktop-path-settings.png",
+        "sha256": "f867d39dad8d39ff19aae6feb2894f9c1f9deb4b9610eb6358e7700de4d4f067",
+        "bytes": 150468,
+        "dimensions": [
+          1280,
+          720
+        ],
+        "controls": [
+          {
+            "selector": "#folder-path-display",
+            "x": 273.390625,
+            "y": 287.25,
+            "width": 968.21875,
+            "height": 57
+          },
+          {
+            "selector": "#folder-path-input",
+            "x": 287.140625,
+            "y": 534,
+            "width": 600,
+            "height": 35
+          },
+          {
+            "selector": "#save-folder-path",
+            "x": 287.140625,
+            "y": 575,
+            "width": 86,
+            "height": 36
+          }
+        ]
+      },
+      {
+        "file": "webkit-remember-name.png",
+        "producerFile": "webkit-folder-path-settings.png",
+        "sha256": "468bbbaf9246f0cc4c2dfede9b9b1dff0c0269bb1bd0d7c14f1e82243c194f38",
+        "bytes": 136949,
+        "dimensions": [
+          390,
+          844
+        ],
+        "controls": [
+          {
+            "selector": "#folder-path-input",
+            "x": 26.75,
+            "y": 614.75,
+            "width": 336.5,
+            "height": 36
+          },
+          {
+            "selector": "#save-folder-path",
+            "x": 26.75,
+            "y": 656.75,
+            "width": 86,
+            "height": 36
+          }
+        ]
+      },
+      {
+        "file": "native-desktop-remember-reopen.png",
+        "producerFile": "native-desktop-auto-reopen.png",
+        "sha256": "0d8658d6ffae229bcb132c11e53c1e57314ad2d7effb3101db68186e88d982a5",
+        "bytes": 127177,
+        "dimensions": [
+          1280,
+          720
+        ],
+        "controls": [
+          {
+            "selector": "#restore-remembered-folder",
+            "x": 273.390625,
+            "y": 270.25,
+            "width": 146,
+            "height": 36
+          },
+          {
+            "selector": "#folder-path-display",
+            "x": 273.390625,
+            "y": 314.25,
+            "width": 968.21875,
+            "height": 57
+          }
+        ]
+      },
+      {
+        "file": "webkit-reselect-name.png",
+        "producerFile": "webkit-folder-path-reopen.png",
+        "sha256": "e4da92b828efdfb1ea26fa075992727ff4064dd52b02d653c7e4ca8ded5f2b79",
+        "bytes": 106806,
+        "dimensions": [
+          390,
+          844
+        ],
+        "controls": [
+          {
+            "selector": "#folder-path-display",
+            "x": 13,
+            "y": 234,
+            "width": 364,
+            "height": 71
+          },
+          {
+            "selector": "#pick-folder",
+            "x": 269,
+            "y": 71,
+            "width": 108,
+            "height": 35
+          }
+        ]
+      }
+    ],
+    "marks": [
+      {
+        "class": "guide-folder-ui-0-0",
+        "file": "01-select-desktop.png",
+        "selector": "#pick-folder",
+        "control": {
+          "x": 945.4375,
+          "y": 120.125,
+          "width": 129,
+          "height": 38
+        },
+        "dimensions": [
+          1280,
+          720
+        ]
+      },
+      {
+        "class": "guide-folder-ui-1-0",
+        "file": "01-select-mobile.png",
+        "selector": "#pick-folder",
+        "control": {
+          "x": 269,
+          "y": 71,
+          "width": 108,
+          "height": 35
+        },
+        "dimensions": [
+          390,
+          844
+        ]
+      },
+      {
+        "class": "guide-folder-ui-2-0",
+        "file": "native-desktop-path-settings.png",
+        "selector": "#folder-path-display",
+        "control": {
+          "x": 273.390625,
+          "y": 287.25,
+          "width": 968.21875,
+          "height": 57
+        },
+        "dimensions": [
+          1280,
+          720
+        ]
+      },
+      {
+        "class": "guide-folder-ui-2-1",
+        "file": "native-desktop-path-settings.png",
+        "selector": "#folder-path-input",
+        "control": {
+          "x": 287.140625,
+          "y": 534,
+          "width": 600,
+          "height": 35
+        },
+        "dimensions": [
+          1280,
+          720
+        ]
+      },
+      {
+        "class": "guide-folder-ui-2-2",
+        "file": "native-desktop-path-settings.png",
+        "selector": "#save-folder-path",
+        "control": {
+          "x": 287.140625,
+          "y": 575,
+          "width": 86,
+          "height": 36
+        },
+        "dimensions": [
+          1280,
+          720
+        ]
+      },
+      {
+        "class": "guide-folder-ui-3-0",
+        "file": "webkit-remember-name.png",
+        "selector": "#folder-path-input",
+        "control": {
+          "x": 26.75,
+          "y": 614.75,
+          "width": 336.5,
+          "height": 36
+        },
+        "dimensions": [
+          390,
+          844
+        ]
+      },
+      {
+        "class": "guide-folder-ui-3-1",
+        "file": "webkit-remember-name.png",
+        "selector": "#save-folder-path",
+        "control": {
+          "x": 26.75,
+          "y": 656.75,
+          "width": 86,
+          "height": 36
+        },
+        "dimensions": [
+          390,
+          844
+        ]
+      },
+      {
+        "class": "guide-folder-ui-4-0",
+        "file": "native-desktop-remember-reopen.png",
+        "selector": "#restore-remembered-folder",
+        "control": {
+          "x": 273.390625,
+          "y": 270.25,
+          "width": 146,
+          "height": 36
+        },
+        "dimensions": [
+          1280,
+          720
+        ]
+      },
+      {
+        "class": "guide-folder-ui-4-1",
+        "file": "native-desktop-remember-reopen.png",
+        "selector": "#folder-path-display",
+        "control": {
+          "x": 273.390625,
+          "y": 314.25,
+          "width": 968.21875,
+          "height": 57
+        },
+        "dimensions": [
+          1280,
+          720
+        ]
+      },
+      {
+        "class": "guide-folder-ui-5-0",
+        "file": "webkit-reselect-name.png",
+        "selector": "#folder-path-display",
+        "control": {
+          "x": 13,
+          "y": 234,
+          "width": 364,
+          "height": 71
+        },
+        "dimensions": [
+          390,
+          844
+        ]
+      },
+      {
+        "class": "guide-folder-ui-5-1",
+        "file": "webkit-reselect-name.png",
+        "selector": "#pick-folder",
+        "control": {
+          "x": 269,
+          "y": 71,
+          "width": 108,
+          "height": 35
+        },
+        "dimensions": [
+          390,
+          844
+        ]
+      }
+    ]
   }
 }
