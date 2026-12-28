@@ -525,7 +525,7 @@ async function load(){
    if(source.binding&&(!await checkActiveFolderBinding(source.binding)||!active()))return;
    ({docs,folders}=result);state.localFiles=result.files;state.stamps=result.stamps;
    if(selectedScan)pickerStatus(docs.length?(docs.some(d=>d.preview!=='ready')?'已找到 '+docs.length+' 份本機文件（含僅列名的檔案）。':'已讀取 '+docs.length+' 份本機文件。'):'沒有找到可預覽的檔案。支援 PDF、DOCX、PPTX、XLSX 和純文字（2 MB 以內）。');
-   presentFolderLocation(docs);
+   presentFolderLocation(docs,selectedScan);
   }else if(staticPages){
    docs=[];folders=[];
   }else{
@@ -547,7 +547,7 @@ async function load(){
  }
  finally{scanning=false;if(needsLoad){needsLoad=false;load();}}
 }
-function presentFolderLocation(documents=null){
+function presentFolderLocation(documents=null,selectedScan=false){
  const name=state.root?.name||state.chosenRootName;
  const canStart=state.picked&&state.root?.kind==='directory'&&typeof state.root.entries==='function'&&typeof state.root.isSameEntry==='function'&&typeof window.showDirectoryPicker==='function';
  $('open-current-folder').hidden=!canStart;
@@ -559,7 +559,7 @@ function presentFolderLocation(documents=null){
   help.textContent='手機網頁無法取得完整路徑；可記住檔案 App 的所在位置。';
   if(name){
    $('folder-state').textContent=name+' · '+(Array.isArray(documents)?documents.length+' 份'+(documents.some(d=>d.preview!=='ready')?'（含僅列名）':''):'掃描中');
-   if(Array.isArray(documents)&&documents.length>0)$('picker-status').hidden=true;
+   if(selectedScan&&Array.isArray(documents)&&documents.length>0)$('picker-status').hidden=true;
   }
   return;
  }

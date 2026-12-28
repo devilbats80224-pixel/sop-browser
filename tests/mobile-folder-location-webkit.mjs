@@ -73,6 +73,7 @@ try{
  await copy('複製路徑','iCloud Drive／Downloads');
  await shot('webkit-folder-path-settings.png',['#folder-path-status','#copy-folder-path','#mobile-folder-provider','#save-mobile-folder']);
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390);
+ assert.deepEqual(await p.evaluate(()=>copyObservations.map(x=>x.value)),['iCloud Drive／Downloads'],'Before reload only confirmed logical location is copied');
  await p.reload();await waitStatus(/上次記住的檔案 App 位置.*iCloud Drive／Downloads/);assert.equal(await p.locator('.card').count(),0,'Locator never reopens a file');
  await copy('複製路徑','iCloud Drive／Downloads');
  await shot('webkit-folder-path-reopen.png',['#folder-path-display','#pick-folder']);
@@ -93,6 +94,7 @@ try{
  await at('sop-storage').locator('summary').click();await p.locator('[data-storage-clear="folder"]').check();await at('sop-storage-clear').click();await at('sop-storage-apply').click();
  assert.equal(await state(),null);assert.equal(await p.evaluate(()=>localStorage.getItem('sop-favorites')),'["keep"]');assert.equal(await p.evaluate(()=>localStorage.getItem('translator-sentinel')),'unchanged');
  assert.equal(await p.locator('.card').count(),1,'Clear location never removes selected file access or originals');
+ assert.deepEqual(await p.evaluate(()=>copyObservations.map(x=>x.value)),['iCloud Drive／Downloads'],'After reload only previously confirmed logical location is copied; relative names never are');
  assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
  await context.close();console.log('Actual iPhone WebKit Files app logical location, clipboard, same-name confirmation and local-only clear passed');
 }finally{await scratch.close();}

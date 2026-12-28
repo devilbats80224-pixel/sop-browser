@@ -31,6 +31,9 @@ try{
  const origin='http://127.0.0.1:'+server.address().port;
  browser=await chromium.launch(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{});
  const context=await browser.newContext({serviceWorkers:'block'});
+ // Real native clipboard in the isolated headless Chromium profile. This
+ // permits only the synthetic loopback origin, never a user/browser setting.
+ await context.grantPermissions(['clipboard-read','clipboard-write'],{origin});
  await context.route(/^https?:/,route=>new URL(route.request().url()).origin===origin?route.continue():(unexpected.push(route.request().url()),route.abort()));
  await context.addInitScript(()=>{
   const permitted=mode=>{if(mode?.mode!=='read')throw Error('Only read permission is allowed');};
@@ -165,11 +168,13 @@ try{
  await text(page,'remembered-folder-status',/已記住：Primary/);
  assert.equal(await page.locator('#copy-folder-path').isVisible(),false,'Handle name is not an absolute path');
  const copyDesktopPath=async value=>{
+  await page.bringToFront();
   const before=await page.evaluate(()=>copyObservations.length);
   const button=page.getByRole('button',{name:'複製路徑',exact:true});await button.click();
   await page.waitForFunction(n=>copyObservations.length===n+1,before);
   assert.deepEqual(await page.evaluate(()=>copyObservations.at(-1)),{value,success:true},'Actual native desktop clipboard receives exactly the user-provided absolute path');
   await text(page,'folder-path-status',/已複製/);
+  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),value,'Native desktop clipboard independently reads the exact path back');
  };
  await page.locator('#sop-storage > summary').click();
  await page.locator('#folder-path-input').fill('C:\\SOP\\Primary');await page.locator('#save-folder-path').click();
