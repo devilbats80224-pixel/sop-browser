@@ -7,7 +7,7 @@ import {basename,join,resolve} from 'node:path';
 import {chromium} from 'playwright';
 
 const output=resolve(process.argv[2]??'pages-output'), prefix='/sop-browser/';
-const assets=new Map([['index.html','text/html'],['app.js','text/javascript'],['local-reader.js','text/javascript'],['style.css','text/css']]);
+const assets=new Map([['index.html','text/html'],['app.js','text/javascript'],['local-reader.js','text/javascript'],['style.css','text/css'],['manifest.webmanifest','application/manifest+json'],...['icon-180.png','icon-192.png','icon-512.png'].map(n=>[n,'image/png'])]);
 const unexpected=[],errors=[];
 const server=createServer(async(req,res)=>{
  const u=new URL(req.url,'http://127.0.0.1');

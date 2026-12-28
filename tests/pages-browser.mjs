@@ -20,7 +20,7 @@ const tmp=useScratch(scratch);
 const folder=join(tmp,'測試資料夾');
 const fixture=join(folder,'設備商','機型','腔室');
 const literal='繁體中文 <img src="https://example.invalid/sop-preview-must-not-fetch.png">';
-const assets=new Map([['','text/html'],['index.html','text/html'],['app.js','text/javascript'],['local-reader.js','text/javascript'],['style.css','text/css']]);
+const assets=new Map([['','text/html'],['index.html','text/html'],['app.js','text/javascript'],['local-reader.js','text/javascript'],['style.css','text/css'],['manifest.webmanifest','application/manifest+json'],...['icon-180.png','icon-192.png','icon-512.png'].map(n=>[n,'image/png'])]);
 const pdfAssets=['mobile-pdf.mjs','pdf.min.mjs','pdf.worker.min.mjs'];
 for(const name of pdfAssets)assets.set(name,'text/javascript');
 const unexpected=[],browserErrors=[],requests=[];
@@ -139,6 +139,13 @@ try{
  phase='initial empty Pages site with no API';
  await page.goto(address+prefix);
  await page.locator('#pick-folder').waitFor();
+ assert.equal(await page.locator('link[rel="apple-touch-icon"]').getAttribute('href'),'./icon-180.png');
+ assert.equal(await page.locator('link[rel="icon"]').getAttribute('href'),'./icon-192.png');
+ assert.equal(await page.locator('link[rel="manifest"]').getAttribute('href'),'./manifest.webmanifest');
+ for(const asset of ['icon-180.png','icon-192.png','icon-512.png','manifest.webmanifest']){
+  const response=await page.request.get(address+prefix+asset);assert.equal(response.status(),200);assert.deepEqual(await response.body(),await readFile(join(output,asset)));
+ }
+
  assert.equal(await page.locator('.card').count(),0);
  assert.deepEqual(unexpected,[]);
  phase='SOP app storage manager is scoped to this project';

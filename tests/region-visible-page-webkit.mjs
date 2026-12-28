@@ -11,6 +11,10 @@ import {resolve} from 'node:path';
 const root=resolve(process.argv[2]??'pages-output');
 const served={
  '/sop-browser/':'index.html',
+ '/sop-browser/manifest.webmanifest':'manifest.webmanifest',
+ '/sop-browser/icon-180.png':'icon-180.png',
+ '/sop-browser/icon-192.png':'icon-192.png',
+ '/sop-browser/icon-512.png':'icon-512.png',
  '/sop-browser/app.js':'app.js',
  '/sop-browser/local-reader.js':'local-reader.js',
  '/sop-browser/style.css':'style.css',
@@ -33,7 +37,7 @@ const server=createServer(async(req,res)=>{
  }
  try{
   const file=resolve(root,served[path]),size=(await stat(file)).size;
-  const type=file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.css')?'text/css':'text/javascript';
+  const type=file.endsWith('.webmanifest')?'application/manifest+json':file.endsWith('.png')?'image/png':file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.css')?'text/css':'text/javascript';
   res.writeHead(200,{'content-type':type,'content-length':size});createReadStream(file).pipe(res);
  }catch{res.writeHead(404).end();}
 });

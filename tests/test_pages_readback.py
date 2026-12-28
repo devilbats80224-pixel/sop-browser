@@ -35,6 +35,10 @@ class PagesReadback(unittest.TestCase):
                         return subprocess.run(cmd, capture_output=True, text=True, timeout=15)
                     ok = check()
                     self.assertEqual(ok.returncode, 0, ok.stderr)
+                    icon=published/"icon-192.png";original_icon=icon.read_bytes()
+                    icon.write_bytes(original_icon[:-1]+bytes([original_icon[-1]^1]))
+                    self.assertNotEqual(check().returncode,0,"changed app icon must fail published readback")
+                    icon.write_bytes(original_icon)
                     guide=published / "sop/images/01-select-mobile.png"
                     original=guide.read_bytes();guide.write_bytes(original[:-1]+bytes([original[-1]^1]))
                     self.assertNotEqual(check().returncode,0,"changed actual screenshot must fail published readback")
