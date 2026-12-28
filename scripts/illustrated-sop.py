@@ -73,6 +73,11 @@ def guide_assets(source, app_hashes):
     mobile_replacements={q["file"]:q for q in mobile["active"]}
     if set(mobile_replacements)!={"webkit-remember-name.png","webkit-reselect-name.png"} or len(mobile["active"])!=2:raise ValueError("Unexpected mobile Files location screenshot scope")
     current_captures.update(mobile_replacements)
+    confirmed=receipt.get("confirmedMobilePathUpdate")
+    if not isinstance(confirmed,dict) or sha256(json.dumps(confirmed,ensure_ascii=False,sort_keys=True,separators=(",",":")).encode()).hexdigest()!="9b76c2fb2fb64c0045d0846a5b95e2770e34d7f74b047c87e9c66c8edf5942f4":raise ValueError("Exact confirmed-only mobile path capture evidence mismatch")
+    confirmed_replacements={q["file"]:q for q in confirmed["active"]}
+    if set(confirmed_replacements)!={"webkit-remember-name.png","webkit-reselect-name.png"} or len(confirmed["active"])!=2:raise ValueError("Unexpected confirmed-only screenshot scope")
+    current_captures.update(confirmed_replacements)
     html=(source/"index.html").read_text()
     if 'data-guide-state="verified-public-publisher-screenshots"' not in html or sorted(re.findall(r'<img[^>]+src="images/([^"]+)"',html))!=sorted(active_names): raise ValueError("Current illustrated guide incomplete")
     if html.count('class="operation-pair"')!=update["pairs"] or html.count('class="single-mobile"')!=update["singleMobile"] or html.count('<figcaption>手機操作：')!=update["pairs"]+update["singleMobile"] or re.search(r'<a[^>]+href="images/',html): raise ValueError("Current guide dual-device proof mismatch")

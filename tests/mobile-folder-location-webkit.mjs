@@ -20,6 +20,7 @@ let browser;scratch.prepare(()=>browser?.close(),()=>closeServer(server));
 try{
  const roots=[join(tmp,'cloud','Downloads'),join(tmp,'local','Downloads'),join(tmp,'foreign','Other')];
  for(const [i,dir] of roots.entries()){await mkdir(dir,{recursive:true});await writeFile(join(dir,'source-'+i+'.txt'),'synthetic file '+i);}
+ for(let i=1;i<154;i++)await writeFile(join(roots[0],'reference-'+i+'.txt'),'synthetic reference '+i);
  server.listen(0,'127.0.0.1');await once(server,'listening');const origin='http://127.0.0.1:'+server.address().port;
  browser=await webkit.launch();
  const context=await browser.newContext({...devices['iPhone 13'],serviceWorkers:'block'});
@@ -37,6 +38,8 @@ try{
  assert.equal(await p.evaluate(()=>typeof showDirectoryPicker),'undefined','Actual WebKit fallback has no native directory picker');
  const at=id=>p.locator('#'+id),status=()=>at('folder-path-status').textContent(),state=()=>p.evaluate(()=>localStorage.getItem('sop-mobile-location-v1'));
  const waitStatus=pattern=>at('folder-path-status').filter({hasText:pattern}).waitFor();
+ const waitFolder=pattern=>at('folder-state').filter({hasText:pattern}).waitFor();
+ const noCopy=async()=>{assert.equal(await at('copy-folder-path').isVisible(),false,'Unconfirmed folder name is never a copyable path');assert.equal(await p.getByRole('button',{name:'複製資料夾名稱',exact:true}).count(),0);};
  const select=async(dir,name)=>{
   await p.bringToFront();
   const [chooser]=await Promise.all([p.waitForEvent('filechooser'),at('pick-folder').click()]);
@@ -57,38 +60,41 @@ try{
   const dimensions=[png.readUInt32BE(16),png.readUInt32BE(20)];assert.ok(controls.every(b=>b.width>0&&b.height>0&&b.x>=0&&b.y>=0&&b.x+b.width<=dimensions[0]+1&&b.y+b.height<=dimensions[1]+1));
   await writeFile(join(out,name+'.json'),JSON.stringify({name,sha256:createHash('sha256').update(png).digest('hex'),bytes:png.length,dimensions,controls}));
  }
- await select(roots[0],'source-0');await waitStatus(/已選資料夾名稱：Downloads/);
+ await select(roots[0],'source-0');await noCopy();await waitFolder(/Downloads · 154 份/);assert.match(await at('folder-location-help').textContent(),/手機網頁無法取得完整路徑；可記住檔案 App 的所在位置/);
  assert.equal(await at('desktop-folder-path-settings').isVisible(),false);
  assert.equal(await at('open-current-folder').isVisible(),false);
  assert.equal(await at('mobile-folder-provider').inputValue(),'');
  assert.equal(await at('mobile-folder-relative').inputValue(),'Downloads');
  assert.ok(await at('save-mobile-folder').isDisabled());assert.equal(await state(),null);
- await copy('複製資料夾名稱','Downloads');
+ await noCopy();
+ await shot('webkit-folder-before-confirm.png',['#folder-state','#folder-location-help','#mobile-folder-provider','#mobile-folder-relative']);
  await at('mobile-folder-provider').selectOption('icloud');await at('save-mobile-folder').click();
  await waitStatus(/iCloud Drive／Downloads/);assert.equal(JSON.parse(await state()).location,'iCloud Drive／Downloads');assert.ok(await at('save-mobile-folder').isDisabled());assert.equal(await at('save-mobile-folder').textContent(),'已記住');assert.equal(await at('picker-help').isVisible(),false);
- await copy('複製檔案 App 位置','iCloud Drive／Downloads');
+ await copy('複製路徑','iCloud Drive／Downloads');
  await shot('webkit-folder-path-settings.png',['#folder-path-status','#copy-folder-path','#mobile-folder-provider','#save-mobile-folder']);
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390);
+ assert.deepEqual(await p.evaluate(()=>copyObservations.map(x=>x.value)),['iCloud Drive／Downloads'],'Before reload only confirmed logical location is copied');
  await p.reload();await waitStatus(/上次記住的檔案 App 位置.*iCloud Drive／Downloads/);assert.equal(await p.locator('.card').count(),0,'Locator never reopens a file');
- await copy('複製上次位置','iCloud Drive／Downloads');
+ await copy('複製路徑','iCloud Drive／Downloads');
  await shot('webkit-folder-path-reopen.png',['#folder-path-display','#pick-folder']);
- await select(roots[1],'source-1');await waitStatus(/已選資料夾名稱：Downloads/);
+ await select(roots[1],'source-1');await waitFolder(/Downloads · 1 份/);await noCopy();
  assert.doesNotMatch(await status(),/iCloud Drive/);assert.equal(await at('mobile-folder-provider').inputValue(),'');assert.ok(await at('confirm-mobile-folder').isVisible());
- await copy('複製資料夾名稱','Downloads');
+ await noCopy();
  // A same-name folder is not automatically the old location. User selects the actual other provider.
  await at('mobile-folder-provider').selectOption('iphone');await at('save-mobile-folder').click();await waitStatus(/我的 iPhone／Downloads/);
- await select(roots[1],'source-1');await waitStatus(/已選資料夾名稱：Downloads/);await at('confirm-mobile-folder').click();await waitStatus(/我的 iPhone／Downloads/);
- const otherTab=await context.newPage();await otherTab.goto(origin+prefix);await otherTab.evaluate(()=>localStorage.setItem('sop-mobile-location-v1',JSON.stringify({root:'Downloads',provider:'icloud',relative:'其他／Downloads',location:'iCloud Drive／其他／Downloads'})));await waitStatus(/已選資料夾名稱：Downloads/);
+ await select(roots[1],'source-1');await waitFolder(/Downloads · 1 份/);await noCopy();await at('confirm-mobile-folder').click();await waitStatus(/我的 iPhone／Downloads/);
+ const otherTab=await context.newPage();await otherTab.goto(origin+prefix);await otherTab.evaluate(()=>localStorage.setItem('sop-mobile-location-v1',JSON.stringify({root:'Downloads',provider:'icloud',relative:'其他／Downloads',location:'iCloud Drive／其他／Downloads'})));await at('copy-folder-path').waitFor({state:'hidden'});await noCopy();
  assert.ok(await at('confirm-mobile-folder').isVisible(),'A different tab cannot silently rebind the selected folder');
- await copy('複製資料夾名稱','Downloads');await otherTab.close();await p.bringToFront();
+ await noCopy();await otherTab.close();await p.bringToFront();
  await at('mobile-folder-provider').selectOption('iphone');await at('save-mobile-folder').click();await waitStatus(/我的 iPhone／Downloads/);
- await select(roots[2],'source-2');await waitStatus(/已選資料夾名稱：Other/);
+ await select(roots[2],'source-2');await waitFolder(/Other · 1 份/);await noCopy();
  assert.equal(await at('confirm-mobile-folder').isVisible(),false);assert.doesNotMatch(await status(),/Downloads/);
- await copy('複製資料夾名稱','Other');assert.equal(JSON.parse(await state()).location,'我的 iPhone／Downloads');
+ await noCopy();assert.equal(JSON.parse(await state()).location,'我的 iPhone／Downloads');
  await p.evaluate(()=>{localStorage.setItem('sop-favorites','["keep"]');localStorage.setItem('translator-sentinel','unchanged');});
  await at('sop-storage').locator('summary').click();await p.locator('[data-storage-clear="folder"]').check();await at('sop-storage-clear').click();await at('sop-storage-apply').click();
  assert.equal(await state(),null);assert.equal(await p.evaluate(()=>localStorage.getItem('sop-favorites')),'["keep"]');assert.equal(await p.evaluate(()=>localStorage.getItem('translator-sentinel')),'unchanged');
  assert.equal(await p.locator('.card').count(),1,'Clear location never removes selected file access or originals');
+ assert.deepEqual(await p.evaluate(()=>copyObservations.map(x=>x.value)),['iCloud Drive／Downloads'],'After reload only previously confirmed logical location is copied; relative names never are');
  assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
  await context.close();console.log('Actual iPhone WebKit Files app logical location, clipboard, same-name confirmation and local-only clear passed');
 }finally{await scratch.close();}

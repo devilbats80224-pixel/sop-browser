@@ -31,10 +31,19 @@ try{
  const origin='http://127.0.0.1:'+server.address().port;
  browser=await chromium.launch(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{});
  const context=await browser.newContext({serviceWorkers:'block'});
+ // Real native clipboard in the isolated headless Chromium profile. This
+ // permits only the synthetic loopback origin, never a user/browser setting.
+ await context.grantPermissions(['clipboard-read','clipboard-write'],{origin});
  await context.route(/^https?:/,route=>new URL(route.request().url()).origin===origin?route.continue():(unexpected.push(route.request().url()),route.abort()));
  await context.addInitScript(()=>{
   const permitted=mode=>{if(mode?.mode!=='read')throw Error('Only read permission is allowed');};
   globalThis.fixtureCalls={picker:0,query:0,request:0,scan:[],pickerStarts:[],pickerResolved:0};
+  globalThis.copyObservations=[];
+  const nativeClipboard=navigator.clipboard?.writeText;
+  if(typeof nativeClipboard==='function')navigator.clipboard.writeText=function(value){
+   let result;try{result=nativeClipboard.call(this,value);}catch(error){copyObservations.push({value,success:false});throw error;}
+   return Promise.resolve(result).then(v=>{copyObservations.push({value,success:true});return v},e=>{copyObservations.push({value,success:false});throw e;});
+  };
   const nativeCompare=FileSystemDirectoryHandle.prototype.isSameEntry;
   const compare=async function(other){
    if(sessionStorage.getItem('fixture-compare')==='throw')throw Error('Fixture same-entry observation refused');
@@ -157,9 +166,28 @@ try{
  assert.equal(await page.locator('#folder-path-display #open-current-folder').count(),1);
  await text(page,'folder-location-help',/相對位置.*不是完整磁碟路徑/);
  await text(page,'remembered-folder-status',/已記住：Primary/);
+ assert.equal(await page.locator('#copy-folder-path').isVisible(),false,'Handle name is not an absolute path');
+ const copyDesktopPath=async value=>{
+  await page.bringToFront();
+  const before=await page.evaluate(()=>copyObservations.length);
+  const button=page.getByRole('button',{name:'複製路徑',exact:true});await button.click();
+  await page.waitForFunction(n=>copyObservations.length===n+1,before);
+  assert.deepEqual(await page.evaluate(()=>copyObservations.at(-1)),{value,success:true},'Actual native desktop clipboard receives exactly the user-provided absolute path');
+  await text(page,'folder-path-status',/已複製/);
+  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),value,'Native desktop clipboard independently reads the exact path back');
+ };
  await page.locator('#sop-storage > summary').click();
  await page.locator('#folder-path-input').fill('C:\\SOP\\Primary');await page.locator('#save-folder-path').click();
  await text(page,'folder-path-status',/目前資料夾.*Primary/);
+ assert.equal((await stored(page)).path,'C:\\SOP\\Primary');
+ await copyDesktopPath('C:\\SOP\\Primary');
+ const unc=String.raw`\\server\share\Primary`;
+ await page.locator('#folder-path-input').fill(unc);await page.locator('#save-folder-path').click();
+ await page.waitForFunction(value=>document.querySelector('#folder-path-status').textContent.includes(value),unc);
+ assert.equal((await stored(page)).path,unc,'Explicit UNC path bound to exact selected directory');
+ await copyDesktopPath(unc);
+ await page.locator('#folder-path-input').fill('C:\\SOP\\Primary');await page.locator('#save-folder-path').click();
+ await page.waitForFunction(()=>document.querySelector('#folder-path-status').textContent.includes('C:\\SOP\\Primary'));
  assert.equal((await stored(page)).path,'C:\\SOP\\Primary');
  await shot('native-desktop-path-settings.png',['#folder-path-display','#folder-path-input','#save-folder-path']);
  await page.locator('#sop-storage > summary').click();

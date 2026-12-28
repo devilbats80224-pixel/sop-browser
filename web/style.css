@@ -258,3 +258,5 @@ body[data-reading=true].with-workspace .shell.has-preview .preview{inset:0;borde
  #mobile-folder-relative{grid-column:2;grid-row:2}
  #mobile-folder-location p,#confirm-mobile-folder{grid-column:1/-1}
 }
+
+#folder-path-status:empty{display:none}
