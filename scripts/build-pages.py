@@ -11,6 +11,8 @@ import runpy
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ("index.html", "style.css", "app.js", "local-reader.js")
 PDF_ASSETS = ("mobile-pdf.mjs", "pdf.min.mjs", "pdf.worker.min.mjs", "pdfjs-LICENSE.txt")
+ICON_ASSETS = {'icon-180.png': '19532d350dda36118a93b967e8a2b6aa347867cdebd3e745741c6e760b1e3837', 'icon-192.png': '510865af57a66a6e543a1cdf3b11c563dfdf5434ef284d41d6c9eef67c396acc', 'icon-512.png': '24c44c22d08366e4d5025f189a6f43d9baba9725682f52b9dbe4a1ae169a1fd4', 'manifest.webmanifest': '539019ad73b5254884e18e1925c2551bb01b8357b8521e466aef2a2e05f52c1e'}
+ICON_META = '<meta name="apple-mobile-web-app-title" content="SOP 檔案庫"><link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png"><link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png"><link rel="manifest" href="./manifest.webmanifest">'
 CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; worker-src 'self'; frame-src 'self' blob:; img-src 'self' data: blob:; form-action 'none'; base-uri 'none'; object-src 'none'"
 
 def build(dst, commit):
@@ -45,6 +47,19 @@ def build(dst, commit):
         target.parent.mkdir(parents=True,exist_ok=True)
         target.write_bytes(data)
         contents[name]=sha256(data).hexdigest()
+    # Guide evidence stays bound to the exact previously captured visible
+    # app. Only non-rendering launch metadata is added after that proof.
+    index=(dst/"index.html").read_text(encoding="utf-8")
+    assert index.count(CSP)==1 and index.count("</head>")==1
+    data=index.replace(CSP,CSP+"; manifest-src 'self'",1).replace("</head>",ICON_META+"</head>",1).encode()
+    (dst/"index.html").write_bytes(data)
+    contents["index.html"]=sha256(data).hexdigest()
+    for name,digest in ICON_ASSETS.items():
+        path=ROOT/"web"/name
+        if not path.is_file() or path.is_symlink():raise ValueError("Missing exact icon asset: "+name)
+        data=path.read_bytes()
+        if sha256(data).hexdigest()!=digest:raise ValueError("Changed icon asset: "+name)
+        (dst/name).write_bytes(data);contents[name]=digest
     (dst/".nojekyll").touch(exist_ok=False)
     (dst/"build.json").write_text(json.dumps({"commit":commit,"sha256":contents},indent=2)+"\n",encoding="utf-8")
 

@@ -12,11 +12,11 @@ const scratch=await makeScratch('sop-test-');
 const tmp=useScratch(scratch);
 const gen=spawnSync('python3',['tests/make_demo.py','--bridge-smoke',tmp],{encoding:'utf8'});
 assert.equal(gen.status,0,gen.stderr);
-const assets=['index.html','app.js','local-reader.js','style.css','mobile-pdf.mjs','pdf.min.mjs','pdf.worker.min.mjs'];
+const assets=['index.html','app.js','local-reader.js','style.css','mobile-pdf.mjs','pdf.min.mjs','pdf.worker.min.mjs','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
 const server=createServer(async(req,res)=>{
  const name=req.url.split('/').at(-1)||'index.html';
  if(!assets.includes(name))return res.writeHead(404).end();
- res.writeHead(200,{'Content-Type':name.endsWith('.html')?'text/html':name.endsWith('.css')?'text/css':'text/javascript'}).end(await readFile(join(root,name)));
+ res.writeHead(200,{'Content-Type':name.endsWith('.html')?'text/html':name.endsWith('.css')?'text/css':name.endsWith('.png')?'image/png':name.endsWith('.webmanifest')?'application/manifest+json':'text/javascript'}).end(await readFile(join(root,name)));
 });
 let browser;
 scratch.prepare(()=>browser?.close(),()=>closeServer(server));

@@ -10,7 +10,7 @@ const packageRoot=resolve(process.argv[2]||'pages-output');
 const scratch=await makeScratch('sop-test-');
 const dir=useScratch(scratch);
 const fixtures=join(dir,'fixture'),prefix='/sop-browser/';
-const browserErrors=[],outside=[],asset=new Set(['index.html','app.js','style.css','local-reader.js']);
+const browserErrors=[],outside=[],asset=new Set(['index.html','app.js','style.css','local-reader.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png']);
 const server=createServer(async (req,res)=>{
  const u=new URL(req.url,'http://127.0.0.1');
  const name=u.pathname.startsWith(prefix)?u.pathname.slice(prefix.length)||'index.html':null;
@@ -18,7 +18,7 @@ const server=createServer(async (req,res)=>{
  try{
   const bytes=await readFile(join(packageRoot,name));
   res.writeHead(200,{'content-type':name.endsWith('.html')?'text/html; charset=utf-8':
-   name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'}).end(bytes);
+   name.endsWith('.css')?'text/css; charset=utf-8':name.endsWith('.png')?'image/png':name.endsWith('.webmanifest')?'application/manifest+json':'text/javascript; charset=utf-8'}).end(bytes);
  }catch{res.writeHead(404).end();}
 });
 let browser,phase='fixture';

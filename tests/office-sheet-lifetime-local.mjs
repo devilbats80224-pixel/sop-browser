@@ -18,11 +18,11 @@ try{
  if(staticPages){
   const dst=join(root,'pages');
   assert.equal(spawnSync('python3',['scripts/build-pages.py',dst],{encoding:'utf8'}).status,0);
-  const paths={'':'index.html','app.js':'app.js','local-reader.js':'local-reader.js','style.css':'style.css'};
+  const paths={'':'index.html','app.js':'app.js','local-reader.js':'local-reader.js','style.css':'style.css','manifest.webmanifest':'manifest.webmanifest','icon-180.png':'icon-180.png','icon-192.png':'icon-192.png','icon-512.png':'icon-512.png'};
   pages=createServer(async(req,res)=>{
    const name=paths[new URL(req.url,'http://127.0.0.1').pathname.replace(/^\/sop-browser\//u,'')];
    if(!name)return res.writeHead(404).end();
-   res.setHeader('Content-Type',name.endsWith('.js')?'text/javascript':name.endsWith('.css')?'text/css':'text/html');
+   res.setHeader('Content-Type',name.endsWith('.js')?'text/javascript':name.endsWith('.css')?'text/css':name.endsWith('.png')?'image/png':name.endsWith('.webmanifest')?'application/manifest+json':'text/html');
    res.end(await readFile(join(dst,name)));
   });
   pages.listen(0,'127.0.0.1');await once(pages,'listening');

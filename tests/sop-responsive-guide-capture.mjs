@@ -13,7 +13,7 @@ await mkdir(fixture,{recursive:true});
 const gen=spawnSync('python3',['tests/make_demo.py',fixture],{encoding:'utf8'});assert.equal(gen.status,0);
 const txt=join(fixture,'教學示範清潔.txt');await writeFile(txt,'教學示範：確認安全狀態。');
 const assets=new Map([['','index.html'],...Object.keys(sources.sha256).map(name=>[name,name])]),prefix='/sop-browser/';
-const server=createServer(async(req,res)=>{try{const p=new URL(req.url,'http://127.0.0.1').pathname,k=p.startsWith(prefix)?assets.get(p.slice(prefix.length)):null;if(req.method!=='GET'||!k)return res.writeHead(404).end();const b=await readFile(join(stage,k));res.writeHead(200,{'content-type':k.endsWith('.html')?'text/html; charset=utf-8':k.endsWith('.css')?'text/css':'text/javascript'}).end(b);}catch{res.writeHead(500).end();}});
+const server=createServer(async(req,res)=>{try{const p=new URL(req.url,'http://127.0.0.1').pathname,k=p.startsWith(prefix)?assets.get(p.slice(prefix.length)):null;if(req.method!=='GET'||!k)return res.writeHead(404).end();const b=await readFile(join(stage,k));res.writeHead(200,{'content-type':k.endsWith('.html')?'text/html; charset=utf-8':k.endsWith('.css')?'text/css':k.endsWith('.png')?'image/png':k.endsWith('.webmanifest')?'application/manifest+json':'text/javascript'}).end(b);}catch{res.writeHead(500).end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
 const responsive=[];
 try{for(const [mode,mobile,engine,width] of [['desktop',false,chromium,1280],...[[chromium,'chromium'],[webkit,'webkit']].flatMap(([browser,name])=>[320,375,390,430].map(w=>[name+'-'+w,true,browser,w]))]){
