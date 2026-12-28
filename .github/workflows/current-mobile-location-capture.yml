@@ -1,0 +1,41 @@
+name: Exact iPhone Files app location capture
+on:
+  push:
+    branches: [qa/mobile-files-app-final-capture-20261229]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Verify exact packaged source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 'fd60f9700fecfc7f370dd0bed895b58c7b79fb4e'
+          test "$(git diff --name-only 'fd60f9700fecfc7f370dd0bed895b58c7b79fb4e' HEAD)" = '.github/workflows/current-mobile-location-capture.yml'
+          python3 scripts/build-pages.py pages-output --commit "$GITHUB_SHA"
+          python3 scripts/verify-pages.py pages-output --commit "$GITHUB_SHA"
+          npm ci
+          npx playwright install --with-deps webkit
+      - name: Actual iPhone WebKit fallback, clipboard and isolated location capture
+        run: |
+          set -euo pipefail
+          SOP_FOLDER_CAPTURE_DIR="$RUNNER_TEMP/mobile-location-guide" node tests/mobile-folder-location-webkit.mjs pages-output
+          cp pages-output/build.json "$RUNNER_TEMP/mobile-location-guide/source-build.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mobile-location-guide
+          path: ${{ runner.temp }}/mobile-location-guide/
+          if-no-files-found: error
+          retention-days: 7
