@@ -175,7 +175,7 @@ try{
  assert.equal(await page.locator('#sop-storage-cache').count(),0,'No non-actionable cache filler');
  assert.equal(await page.locator('#sop-storage-origin').count(),0,'No technical storage origin');
  assert.match(await page.locator('#sop-storage-indexeddb').textContent(),/無法記住資料夾存取授權/);
- assert.match(await page.locator('[data-storage-amount="recent"]').textContent(),/1 筆 · 約 24 B/);
+ await page.locator('[data-storage-amount="recent"]').filter({hasText:'1 筆 · 約 24 B'}).waitFor();
  await page.locator('[data-storage-clear="recent"]').check();await page.locator('#sop-storage-clear').click();
  assert.match(await page.locator('#sop-storage-affected').textContent(),/將清除 1 筆/);
  assert.match(await page.locator('#sop-storage-warning').textContent(),/不會清除收藏/);

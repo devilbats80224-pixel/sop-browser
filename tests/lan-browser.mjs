@@ -153,6 +153,7 @@ try {
  await page.getByText('已讀取 1 份本機文件。',{exact:true}).waitFor();
  await page.locator('.card[data-card^="pdf-"]').filter({hasText:'demo-sop'}).waitFor();
  assert.equal(await page.locator('.card').count(),1);
+ await page.locator('#folder-more > summary').click();
  await page.getByRole('button',{name:'回到電腦分享',exact:true}).click();
  await page.getByText('目前瀏覽：電腦已分享的資料夾',{exact:true}).waitFor();
  await page.locator('.card').nth(3).waitFor();

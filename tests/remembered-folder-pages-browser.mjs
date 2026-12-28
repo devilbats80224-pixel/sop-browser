@@ -296,6 +296,7 @@ try{
   globalThis.fixtureHoldScan=new Promise(resolve=>{globalThis.fixtureReleaseScan=resolve;});
   sessionStorage.setItem('fixture-pick','Replacement');
  });
+ await page.evaluate(()=>sessionStorage.removeItem('fixture-pick'));
  await select(page);await text(page,'remembered-folder-status',/已記住：Primary/);
  await scanRace.goto(origin+prefix);
  await scanRace.waitForFunction(()=>fixtureCalls.scan.includes('Primary'));
