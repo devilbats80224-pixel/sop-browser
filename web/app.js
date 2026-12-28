@@ -552,9 +552,10 @@ function presentFolderLocation(){
  const canStart=state.picked&&state.root?.kind==='directory'&&typeof state.root.entries==='function'&&typeof state.root.isSameEntry==='function'&&typeof window.showDirectoryPicker==='function';
  $('open-current-folder').hidden=!canStart;
  const help=$('folder-location-help');help.hidden=!state.picked;
+ $('picker-help').hidden=!appleMobile||privateLan||state.picked;
  if(!state.picked)return;
  $('folder-state').textContent=(name?'目前本機根資料夾：'+name:'目前選取的本機文件')+' · 只在瀏覽器本機讀取（唯讀）'+(state.root?'，自動檢查變更。':'；有變更時可重選。');
- if(appleMobile&&!state.root){help.textContent='下方顯示所選名稱或自行確認的檔案 App 位置，不是完整磁碟路徑。此選取方式無法指定系統選取視窗的起始資料夾。';return;}
+ if(appleMobile&&!state.root){help.textContent='檔案 App 位置不是完整磁碟路徑；無法指定系統選取視窗的起始資料夾。';return;}
  help.textContent='資料夾下的相對位置不是完整磁碟路徑。可在設定貼上完整路徑，複製後在 Finder 或檔案總管定位。'+(canStart?'「從目前資料夾重新選取」會嘗試在這個根資料夾開啟系統選取視窗。':'這個選取方式無法指定系統選取視窗的起始資料夾；仍可手動選取。');
 }
 function switchFolder(dir,files,{binding=null,rootName=null}={}){
@@ -1095,7 +1096,11 @@ function resetMobileLocationEditor(){
  $('mobile-folder-result').textContent='';
 }
 function updateMobileLocationAction(){
- $('save-mobile-folder').disabled=!mobileFilesLocationMode()||!state.picked||!SopLocal.mobileFolderLocation($('mobile-folder-provider').value,$('mobile-folder-relative').value,state.chosenRootName);
+ const root=state.chosenRootName,proposed=SopLocal.mobileFolderLocation($('mobile-folder-provider').value,$('mobile-folder-relative').value,root);
+ const active=activeMobileLocation===mobileLocationRaw()?mobileLocationRecord(activeMobileLocation):null;
+ const same=!!proposed&&active?.root===root&&active.location===proposed;
+ $('save-mobile-folder').disabled=!mobileFilesLocationMode()||!state.picked||!proposed||same;
+ $('save-mobile-folder').textContent=same?'已記住':'記住位置';
 }
 $('mobile-folder-provider').onchange=()=>{
  $('mobile-folder-relative').placeholder=$('mobile-folder-provider').value==='other'?'例如 外接磁碟／Downloads':'例如 Downloads';
@@ -1109,7 +1114,7 @@ function saveMobileLocation(provider,relative,root=state.chosenRootName){
  const raw=JSON.stringify({root,provider,relative,location});
  try{localStorage.setItem(mobileLocationKey,raw);if(mobileLocationRaw()!==raw)throw Error('storage changed');activeMobileLocation=raw;}
  catch{$('mobile-folder-result').textContent='瀏覽器不允許記住位置。';return;}
- $('mobile-folder-result').textContent='已記住自行確認的位置；不代表已取得磁碟路徑或下次開啟權限。';
+ $('mobile-folder-result').textContent='已記住位置。';
  $('mobile-folder-provider').value=provider;$('mobile-folder-relative').value=relative;presentFolderPath();
 }
 $('save-mobile-folder').onclick=()=>saveMobileLocation($('mobile-folder-provider').value,$('mobile-folder-relative').value);

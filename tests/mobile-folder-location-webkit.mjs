@@ -64,7 +64,7 @@ try{
  assert.ok(await at('save-mobile-folder').isDisabled());assert.equal(await state(),null);
  await copy('複製資料夾名稱','Downloads');
  await at('mobile-folder-provider').selectOption('icloud');await at('save-mobile-folder').click();
- await waitStatus(/iCloud Drive／Downloads/);assert.equal(JSON.parse(await state()).location,'iCloud Drive／Downloads');
+ await waitStatus(/iCloud Drive／Downloads/);assert.equal(JSON.parse(await state()).location,'iCloud Drive／Downloads');assert.ok(await at('save-mobile-folder').isDisabled());assert.equal(await at('save-mobile-folder').textContent(),'已記住');assert.equal(await at('picker-help').isVisible(),false);
  await copy('複製檔案 App 位置','iCloud Drive／Downloads');
  await shot('webkit-folder-path-settings.png',['#folder-path-status','#copy-folder-path','#mobile-folder-provider','#save-mobile-folder']);
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390);

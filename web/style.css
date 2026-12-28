@@ -249,3 +249,12 @@ body[data-reading=true].with-workspace .shell.has-preview .preview{inset:0;borde
 #mobile-folder-location button{justify-self:start}
 #mobile-folder-location p{margin:2px 0;overflow-wrap:anywhere}
 #mobile-folder-location [role=status]:empty{display:none}
+
+@media(min-width:360px){
+ #mobile-folder-location{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+ #mobile-folder-location label[for=mobile-folder-provider]{grid-column:1;grid-row:1}
+ #mobile-folder-provider{grid-column:1;grid-row:2}
+ #mobile-folder-location label[for=mobile-folder-relative]{grid-column:2;grid-row:1}
+ #mobile-folder-relative{grid-column:2;grid-row:2}
+ #mobile-folder-location p,#confirm-mobile-folder{grid-column:1/-1}
+}
