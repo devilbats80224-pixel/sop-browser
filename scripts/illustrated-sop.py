@@ -65,6 +65,14 @@ def guide_assets(source, app_hashes):
     current_captures={q["file"]:q for q in current["active"]}
     if len(current_captures)!=len(current["active"]) or not all(current["actualNativeChrome"][k] is True for k in ("sameFolderReopened","sameFolderReadPermission","closedReopenedTab","nativePickerOpenedRememberedFolder")): raise ValueError("Current actual library evidence mismatch")
     current_captures.update(replacements)
+    # Retain the independently pinned historical six folder captures above.
+    # Replace only the two now-obsolete iPhone manual-path illustrations with
+    # the actual native WebKit logical-location interaction captured afterwards.
+    mobile=receipt.get("mobileFilesLocationUpdate")
+    if not isinstance(mobile,dict) or sha256(json.dumps(mobile,ensure_ascii=False,sort_keys=True,separators=(",",":")).encode()).hexdigest()!="4d84d7d34ea2edf3b7801cb73c1d1e6164f570d8a18c665944ca14d432b7e617":raise ValueError("Exact current Files app location evidence mismatch")
+    mobile_replacements={q["file"]:q for q in mobile["active"]}
+    if set(mobile_replacements)!={"webkit-remember-name.png","webkit-reselect-name.png"} or len(mobile["active"])!=2:raise ValueError("Unexpected mobile Files location screenshot scope")
+    current_captures.update(mobile_replacements)
     html=(source/"index.html").read_text()
     if 'data-guide-state="verified-public-publisher-screenshots"' not in html or sorted(re.findall(r'<img[^>]+src="images/([^"]+)"',html))!=sorted(active_names): raise ValueError("Current illustrated guide incomplete")
     if html.count('class="operation-pair"')!=update["pairs"] or html.count('class="single-mobile"')!=update["singleMobile"] or html.count('<figcaption>手機操作：')!=update["pairs"]+update["singleMobile"] or re.search(r'<a[^>]+href="images/',html): raise ValueError("Current guide dual-device proof mismatch")
