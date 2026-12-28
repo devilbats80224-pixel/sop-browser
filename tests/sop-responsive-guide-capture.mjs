@@ -32,8 +32,18 @@ try{for(const [mode,mobile,engine,width] of [['desktop',false,chromium,1280],...
   const name=file+'-'+mode+'.png',png=await p.screenshot({scale:'css',animations:'disabled'});await p.evaluate(()=>document.getElementById('guide-callout')?.remove());assert.ok(png.length>9000);await writeFile(join(out,name),png,{flag:'wx'});
   captures.push({name,sha256:H(png),bytes:png.length,dimensions:[png.readUInt32BE(16),png.readUInt32BE(20)],mode});
  }
+ async function folderShot(name,selectors){
+  if(mode!=='webkit-390'||!process.env.SOP_FOLDER_CAPTURE_DIR)return;
+  const dest=process.env.SOP_FOLDER_CAPTURE_DIR;await mkdir(dest,{recursive:true});
+  await p.evaluate(()=>document.fonts?.ready.then(()=>undefined));
+  const controls=await p.evaluate(selectors=>selectors.map(selector=>{const e=document.querySelector(selector),b=e.getBoundingClientRect();return {selector,x:b.x+scrollX,y:b.y+scrollY,width:b.width,height:b.height};}),selectors);
+  const png=await p.screenshot({path:join(dest,name),fullPage:true,animations:'disabled',scale:'css'});
+  const dimensions=[png.readUInt32BE(16),png.readUInt32BE(20)];
+  assert.ok(controls.every(b=>b.width>0&&b.height>0&&b.x>=0&&b.y>=0&&b.x+b.width<=dimensions[0]+1&&b.y+b.height<=dimensions[1]+1),'Exact screenshot control bounds');
+  await writeFile(join(dest,name+'.json'),JSON.stringify({name,sha256:H(png),bytes:png.length,dimensions,controls}));
+ }
  await shot('01-select',p.locator('#pick-folder'),'① 選擇資料夾');
- if(mode==='webkit-390'&&process.env.SOP_FOLDER_CAPTURE_DIR){await mkdir(process.env.SOP_FOLDER_CAPTURE_DIR,{recursive:true});await p.screenshot({path:join(process.env.SOP_FOLDER_CAPTURE_DIR,'webkit-select.png'),fullPage:true});}
+ await folderShot('webkit-select.png',['#pick-folder']);
  if(mobile){await p.locator('#folder-more > summary').click();const [c]=await Promise.all([p.waitForEvent('filechooser'),p.locator('#pick-files').click()]);await c.setFiles([join(fixture,'demo-sop.pdf'),txt]);}
  else{const [c]=await Promise.all([p.waitForEvent('filechooser'),p.locator('#pick-folder').click()]);await c.setFiles(folder);}
  await p.locator('.card[data-card^="pdf-"]').waitFor();assert.ok(await p.locator('.card').count()>=2);
@@ -63,11 +73,11 @@ try{for(const [mode,mobile,engine,width] of [['desktop',false,chromium,1280],...
   await p.locator('#save-folder-path').click();
   assert.equal(await p.evaluate(()=>localStorage.getItem('sop-manual-path-v1')),'/Volumes/Synthetic/SOP');
   assert.match(await p.locator('#folder-path-status').textContent(),mobile?/尚未核對為目前資料夾/:/目前資料夾/);
-  if(mode==='webkit-390'&&process.env.SOP_FOLDER_CAPTURE_DIR){await mkdir(process.env.SOP_FOLDER_CAPTURE_DIR,{recursive:true});await p.screenshot({path:join(process.env.SOP_FOLDER_CAPTURE_DIR,'webkit-folder-path-settings.png'),fullPage:true});}
+  await folderShot('webkit-folder-path-settings.png',['#folder-path-input','#save-folder-path']);
   await p.reload();await p.locator('#folder-path-display').waitFor();
   assert.match(await p.locator('#folder-path-status').textContent(),/尚未核對為目前資料夾/);
   assert.equal(await p.locator('.card').count(),0,'Manual path cannot reopen or read a source');
-  if(mode==='webkit-390'&&process.env.SOP_FOLDER_CAPTURE_DIR)await p.screenshot({path:join(process.env.SOP_FOLDER_CAPTURE_DIR,'webkit-folder-path-reopen.png'),fullPage:true});
+  await folderShot('webkit-folder-path-reopen.png',['#folder-path-display','#pick-folder']);
   await p.locator('#sop-storage > summary').click();
   assert.ok(await p.locator('#save-folder-path').isDisabled());
   if(!mobile){await p.locator('#folder-files').setInputFiles(folder);await p.locator('.card').first().waitFor();assert.match(await p.locator('#folder-path-status').textContent(),/尚未核對為目前資料夾/);}

@@ -2,7 +2,8 @@ import {makeScratch,useScratch,closeServer} from './test-scratch.mjs';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createServer} from 'node:http';
-import {readFile,mkdir} from 'node:fs/promises';
+import {readFile,mkdir,writeFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
 import {basename,join,resolve} from 'node:path';
 import {chromium} from 'playwright';
 
@@ -121,12 +122,20 @@ try{
 
  const select=page=>page.getByRole('button',{name:'選擇本機資料夾',exact:true}).click();
  const page=await newPage();
- const shot=async(name)=>{if(captureDir)await page.screenshot({path:join(captureDir,name),fullPage:true});};
+ const shot=async(name,selectors)=>{
+  if(!captureDir)return;
+  await page.evaluate(()=>document.fonts?.ready.then(()=>undefined));
+  const controls=await page.evaluate(selectors=>selectors.map(selector=>{const e=document.querySelector(selector),b=e.getBoundingClientRect();return {selector,x:b.x+scrollX,y:b.y+scrollY,width:b.width,height:b.height};}),selectors);
+  const png=await page.screenshot({path:join(captureDir,name),fullPage:true,animations:'disabled',scale:'css'});
+  const dimensions=[png.readUInt32BE(16),png.readUInt32BE(20)];
+  assert.ok(controls.every(b=>b.width>0&&b.height>0&&b.x>=0&&b.y>=0&&b.x+b.width<=dimensions[0]+1&&b.y+b.height<=dimensions[1]+1),'Exact screenshot control bounds');
+  await writeFile(join(captureDir,name+'.json'),JSON.stringify({name,sha256:createHash('sha256').update(png).digest('hex'),bytes:png.length,dimensions,controls}));
+ };
  await text(page,'remembered-folder-status',/尚未記住資料夾/);
  assert.equal(await stored(page),null,'No binding on first visit');
  assert.equal(await page.locator('#remember-folder').count(),0,'No extra remember action');
  assert.equal(await page.locator('#open-current-folder').isVisible(),false);
- await shot('native-desktop-select.png');
+ await shot('native-desktop-select.png',['#pick-folder']);
  await page.evaluate(async()=>{
   const hub=await navigator.storage.getDirectory();
   for(const name of ['Primary','Replacement']){
@@ -143,14 +152,16 @@ try{
  await text(page,'folder-state',/Primary/);
  await page.getByRole('button',{name:'預覽 Primary-test',exact:true}).waitFor();
  const reopen=page.getByRole('button',{name:'從目前資料夾重新選取',exact:true});
- await page.locator('#folder-more > summary').click();await reopen.waitFor();
+ await reopen.waitFor();
+ assert.equal(await page.locator('#folder-more').evaluate(e=>e.open),false,'Reverse location visible without opening More');
+ assert.equal(await page.locator('#folder-path-display #open-current-folder').count(),1);
  await text(page,'folder-location-help',/相對位置.*不是完整磁碟路徑/);
  await text(page,'remembered-folder-status',/已記住：Primary/);
  await page.locator('#sop-storage > summary').click();
  await page.locator('#folder-path-input').fill('C:\\SOP\\Primary');await page.locator('#save-folder-path').click();
  await text(page,'folder-path-status',/目前資料夾.*Primary/);
  assert.equal((await stored(page)).path,'C:\\SOP\\Primary');
- await shot('native-desktop-path-settings.png');
+ await shot('native-desktop-path-settings.png',['#folder-path-display','#folder-path-input','#save-folder-path']);
  await page.locator('#sop-storage > summary').click();
  await page.locator('#folder-select').selectOption('機型A');
  await page.getByRole('button',{name:'預覽 Primary-test',exact:true}).click();
@@ -252,7 +263,7 @@ try{
  await page.reload();
  await text(page,'remembered-folder-status',/重新選取同一資料夾/);
  await text(page,'folder-path-status',/尚未核對為目前資料夾.*Primary/);
- await shot('native-desktop-auto-reopen.png');
+ await shot('native-desktop-auto-reopen.png',['#restore-remembered-folder','#folder-path-display']);
  assert.deepEqual(await page.evaluate(()=>[fixtureCalls.request,fixtureCalls.scan]),[0,[]]);
  const rememberedRevision=()=>page.evaluate(()=>new Promise((resolve,reject)=>{
   const q=indexedDB.open('sop-browser-folder-preferences',1);q.onerror=()=>reject(q.error);
@@ -322,7 +333,6 @@ try{
   sessionStorage.removeItem('fixture-pick');
   globalThis.fixtureHoldPicker=new Promise(resolve=>{globalThis.fixtureReleasePicker=resolve;});
  });
- if(!await page.locator('#folder-more').evaluate(e=>e.open))await page.locator('#folder-more > summary').click();
  await page.getByRole('button',{name:'從目前資料夾重新選取',exact:true}).click();
  await page.waitForFunction(n=>fixtureCalls.pickerStarts.length===n+1&&fixtureCalls.pickerStarts.at(-1)==='Primary',pickerPrior.started);
  // An explicit newer choice may replace the binding; the current folder of a tab
