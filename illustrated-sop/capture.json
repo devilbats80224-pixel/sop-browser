@@ -4432,5 +4432,208 @@
         }
       ]
     }
+  },
+  "simplifiedLibraryUpdate": {
+    "producerHead": "74bab934b0369fcc41580e26ca9db737b432e815",
+    "packageCommit": "d692e9844dafeaf39a648f9d868c8bfe6c47d534",
+    "runId": 52455130095,
+    "artifactId": 18116023881,
+    "artifactSHA256": "0f20f8b88c094df4a31b486c1801b7b4a22736afdeae201fe0d8fbcf0c7e57ac",
+    "appSha256": {
+      "index.html": "d270fce0e0fb6678ec376da74c0fea38ad4adf4bd4e5de5ca0a047fc71fc495e",
+      "style.css": "21a1cf6011812fd5f1798fbff0de05520abd48c83ae3be3c3b179edefc9fc808",
+      "app.js": "01b465ce8a7005c0e211d6d7027691c8324c0aacf8751c94e77f509377b3a608",
+      "local-reader.js": "4b04f400f92d007438973d85ffdb128ee6d360bcd13739c101c535599bf4e7c7",
+      "mobile-pdf.mjs": "19543dac23ea76e8eb8b738c9e5728d0ae4b1d40dd815626f0393e520336461f",
+      "pdf.min.mjs": "246b088f414359637e6403753a1e815caa4bd20e9c645be4b5ef4c89f405aafa",
+      "pdf.worker.min.mjs": "88b29a656ecf0b104c2ef1b620be099c523be2a57f27fbb8a42bdac6b8c9a4c0",
+      "pdfjs-LICENSE.txt": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+      "icon-180.png": "19532d350dda36118a93b967e8a2b6aa347867cdebd3e745741c6e760b1e3837",
+      "icon-192.png": "510865af57a66a6e543a1cdf3b11c563dfdf5434ef284d41d6c9eef67c396acc",
+      "icon-512.png": "24c44c22d08366e4d5025f189a6f43d9baba9725682f52b9dbe4a1ae169a1fd4",
+      "manifest.webmanifest": "539019ad73b5254884e18e1925c2551bb01b8357b8521e466aef2a2e05f52c1e"
+    },
+    "active": [
+      {
+        "sha256": "2eac979bf4ee764677d0dbc8f3ef996ba056b4a338f6ebcc849fb1ddce9b1469",
+        "bytes": 99557,
+        "dimensions": [
+          1280,
+          720
+        ],
+        "controls": [
+          {
+            "selector": "#pick-folder",
+            "x": 945.609375,
+            "y": 120.125,
+            "width": 129,
+            "height": 38
+          }
+        ],
+        "file": "01-select-desktop.png",
+        "producerFile": "native-desktop-select.png"
+      },
+      {
+        "sha256": "7d931aaade36f194717d308731db1ba42df1a3daf0677ac4241e1f7d23a5dced",
+        "bytes": 73333,
+        "dimensions": [
+          390,
+          844
+        ],
+        "controls": [
+          {
+            "selector": "#pick-folder",
+            "x": 13,
+            "y": 151,
+            "width": 108,
+            "height": 40
+          }
+        ],
+        "file": "01-select-mobile.png",
+        "producerFile": "webkit-select.png"
+      },
+      {
+        "sha256": "457fcf51f149d17d13baf44eda782948a7f5cde260e4bf94f6bcd38cab1bfec4",
+        "bytes": 161914,
+        "dimensions": [
+          1280,
+          720
+        ],
+        "controls": [
+          {
+            "selector": "#folder-path-display",
+            "x": 273.390625,
+            "y": 287.25,
+            "width": 968.21875,
+            "height": 57
+          },
+          {
+            "selector": "#folder-path-input",
+            "x": 287.140625,
+            "y": 616,
+            "width": 600,
+            "height": 35
+          },
+          {
+            "selector": "#save-folder-path",
+            "x": 287.140625,
+            "y": 657,
+            "width": 86,
+            "height": 36
+          }
+        ],
+        "file": "native-desktop-path-settings.png",
+        "producerFile": "native-desktop-path-settings.png"
+      },
+      {
+        "sha256": "653343bc89e32f6ec4b37b85aa204c52cbfedba4e713f5631657379d09cd22e1",
+        "bytes": 109322,
+        "dimensions": [
+          1280,
+          720
+        ],
+        "controls": [
+          {
+            "selector": "#restore-remembered-folder",
+            "x": 273.390625,
+            "y": 270.25,
+            "width": 146,
+            "height": 36
+          },
+          {
+            "selector": "#folder-path-display",
+            "x": 273.390625,
+            "y": 314.25,
+            "width": 968.21875,
+            "height": 57
+          }
+        ],
+        "file": "native-desktop-remember-reopen.png",
+        "producerFile": "native-desktop-auto-reopen.png"
+      },
+      {
+        "sha256": "3b667028321adcdb571c4391803a86cc2279ebf7c58f117000a314846fb01991",
+        "bytes": 93361,
+        "dimensions": [
+          390,
+          664
+        ],
+        "controls": [
+          {
+            "selector": "#folder-state",
+            "x": 13,
+            "y": 203,
+            "width": 364,
+            "height": 17
+          },
+          {
+            "selector": "#folder-location-help",
+            "x": 13,
+            "y": 229,
+            "width": 364,
+            "height": 17
+          },
+          {
+            "selector": "#mobile-folder-provider",
+            "x": 35.75,
+            "y": 440,
+            "width": 156.75,
+            "height": 49
+          },
+          {
+            "selector": "#mobile-folder-relative",
+            "x": 197.5,
+            "y": 440,
+            "width": 156.75,
+            "height": 37
+          }
+        ],
+        "file": "webkit-remember-name.png",
+        "producerFile": "webkit-folder-before-confirm.png"
+      },
+      {
+        "sha256": "a96b7e32055735720d2911de6a65f14a9038bb528696c353902522db0ee0a639",
+        "bytes": 89461,
+        "dimensions": [
+          390,
+          664
+        ],
+        "controls": [
+          {
+            "selector": "#folder-path-status",
+            "x": 13,
+            "y": 255,
+            "width": 364,
+            "height": 34
+          },
+          {
+            "selector": "#copy-folder-path",
+            "x": 13,
+            "y": 293,
+            "width": 74,
+            "height": 36
+          },
+          {
+            "selector": "#mobile-folder-provider",
+            "x": 35.75,
+            "y": 523,
+            "width": 156.75,
+            "height": 47
+          },
+          {
+            "selector": "#save-mobile-folder",
+            "x": 35.75,
+            "y": 575,
+            "width": 71,
+            "height": 36
+          }
+        ],
+        "file": "webkit-reselect-name.png",
+        "producerFile": "webkit-folder-path-settings.png"
+      }
+    ],
+    "actualBrowserVisualReview": true,
+    "syntheticOnly": true,
+    "physicalPhone": false
   }
 }
