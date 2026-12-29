@@ -547,10 +547,14 @@ async function load(){
  }
  finally{scanning=false;if(needsLoad){needsLoad=false;load();}}
 }
+function canStartInCurrentFolder(){
+ return state.picked&&state.root?.kind==='directory'&&typeof state.root.entries==='function'&&typeof state.root.isSameEntry==='function'&&typeof window.showDirectoryPicker==='function';
+}
 function presentFolderLocation(documents=null,selectedScan=false){
  const name=state.root?.name||state.chosenRootName;
- const canStart=state.picked&&state.root?.kind==='directory'&&typeof state.root.entries==='function'&&typeof state.root.isSameEntry==='function'&&typeof window.showDirectoryPicker==='function';
- $('open-current-folder').hidden=!canStart;
+ const canStart=canStartInCurrentFolder();
+ $('pick-folder').textContent=canStart?'從目前資料夾重新選取':privateLan?'選這台裝置的資料夾':'選擇本機資料夾';
+ $('refresh').hidden=state.picked?!state.root:staticPages;
  const help=$('folder-location-help');help.hidden=!state.picked;
  $('picker-help').hidden=!appleMobile||privateLan||state.picked;
  if(!state.picked)return;
@@ -1437,10 +1441,7 @@ async function chooseLocalFolder(startIn=null){
  pickerStatus('請在系統視窗選擇資料夾。沒有「打開」時，可以改選檔案。');
  selectFiles($('folder-files'));
 }
-$('pick-folder').onclick=()=>chooseLocalFolder();
-$('open-current-folder').onclick=()=>{
- if(state.picked&&state.root?.kind==='directory'&&typeof state.root.entries==='function'&&typeof state.root.isSameEntry==='function')chooseLocalFolder(state.root);
-};
+$('pick-folder').onclick=()=>chooseLocalFolder(canStartInCurrentFolder()?state.root:null);
 $('pick-files').onclick=()=>{userChoosesFolder();selectFiles($('single-files'));};
 for(const input of [$('folder-files'),$('single-files')]){
  input.oncancel=noSelection;
@@ -1452,11 +1453,11 @@ for(const input of [$('folder-files'),$('single-files')]){
   else pickerStatus('沒有選取可預覽的檔案。支援 PDF、DOCX、PPTX、XLSX 和純文字（2 MB 以內）。');
  };
 }
-$('refresh').onclick=()=>state.picked&&!state.root?$('pick-folder').click():load();
+$('refresh').onclick=()=>{if(!$('refresh').hidden)load();};
 $('query').oninput=()=>{approvedSearchEpoch++;render();};
 $('folder-select').onchange=()=>selectFolder($('folder-select').value);
 $('quick').onclick=e=>{const b=e.target.closest('button');if(!b)return;approvedSearchEpoch++;state.mode=b.dataset.mode;state.selectedFolder='';categories();render();};
 $('formats').onclick=e=>{const b=e.target.closest('button');if(!b)return;approvedSearchEpoch++;state.kind=b.dataset.kind;for(const tab of $('formats').children)tab.classList.toggle('selected',tab===b);render();};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.active){if(regionSession){closeRegion({restoreFocus:true});e.preventDefault();return;}const drawer=[officeOverflow,pdfOverflow].find(x=>x.open);if(drawer){drawer.open=false;drawer.querySelector('summary').focus({preventScroll:true});e.preventDefault();return;}$('minimize').click();}if(e.key==='/'&&!e.target.matches('input,textarea,select')){e.preventDefault();$('query').focus();}});
-load();startupRememberedFolder();
+presentFolderLocation();load();startupRememberedFolder();
 setInterval(()=>{if(!document.hidden)load()},3000);

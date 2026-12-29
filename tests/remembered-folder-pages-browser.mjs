@@ -129,7 +129,7 @@ try{
   };
  }));
 
- const select=page=>page.getByRole('button',{name:'選擇本機資料夾',exact:true}).click();
+ const select=page=>page.locator('#pick-folder').click();
  const page=await newPage();
  const shot=async(name,selectors)=>{
   if(!captureDir)return;
@@ -162,8 +162,8 @@ try{
  await page.getByRole('button',{name:'預覽 Primary-test',exact:true}).waitFor();
  const reopen=page.getByRole('button',{name:'從目前資料夾重新選取',exact:true});
  await reopen.waitFor();
- assert.equal(await page.locator('#folder-more').evaluate(e=>e.open),false,'Reverse location visible without opening More');
- assert.equal(await page.locator('#folder-path-display #open-current-folder').count(),1);
+ assert.equal(await page.locator('#folder-more').count(),0,'No More menu');
+ assert.equal(await page.locator('#pick-folder').count(),1);
  await text(page,'folder-location-help',/相對位置.*不是完整磁碟路徑/);
  await text(page,'remembered-folder-status',/已記住：Primary/);
  assert.equal(await page.locator('#copy-folder-path').isVisible(),false,'Handle name is not an absolute path');

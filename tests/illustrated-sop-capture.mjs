@@ -32,7 +32,7 @@ try{for(const mobile of [false,true]){
   captures.push({name,sha256:H(png),bytes:png.length,dimensions:[png.readUInt32BE(16),png.readUInt32BE(20)],mode});
  }
  await shot('01-select',p.locator('#pick-folder'),'① 選擇資料夾');
- if(mobile){await p.locator('#folder-more > summary').click();await p.locator('#folder-files').dispatchEvent('cancel');await shot('01-fallback',p.locator('#pick-files'),'① 改選檔案');const [c]=await Promise.all([p.waitForEvent('filechooser'),p.locator('#pick-files').click()]);await c.setFiles([join(fixture,'demo-sop.pdf'),txt]);}
+ if(mobile){assert.equal(await p.locator('#pick-files').isVisible(),true);await p.locator('#folder-files').dispatchEvent('cancel');await shot('01-fallback',p.locator('#pick-files'),'① 改選檔案');const [c]=await Promise.all([p.waitForEvent('filechooser'),p.locator('#pick-files').click()]);await c.setFiles([join(fixture,'demo-sop.pdf'),txt]);}
  else{const [c]=await Promise.all([p.waitForEvent('filechooser'),p.locator('#pick-folder').click()]);await c.setFiles(folder);}
  await p.locator('.card[data-card^="pdf-"]').waitFor();assert.ok(await p.locator('.card').count()>=2);
  await p.locator('#query').fill('demo-sop.pdf');assert.equal(await p.locator('.card').count(),1);

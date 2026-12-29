@@ -44,7 +44,7 @@ try{for(const [mode,mobile,engine,width] of [['desktop',false,chromium,1280],...
  }
  await shot('01-select',p.locator('#pick-folder'),'① 選擇資料夾');
  await folderShot('webkit-select.png',['#pick-folder']);
- if(mobile){await p.locator('#folder-more > summary').click();const [c]=await Promise.all([p.waitForEvent('filechooser'),p.locator('#pick-files').click()]);await c.setFiles([join(fixture,'demo-sop.pdf'),txt]);}
+ if(mobile){assert.equal(await p.locator('#pick-files').isVisible(),true);const [c]=await Promise.all([p.waitForEvent('filechooser'),p.locator('#pick-files').click()]);await c.setFiles([join(fixture,'demo-sop.pdf'),txt]);}
  else{const [c]=await Promise.all([p.waitForEvent('filechooser'),p.locator('#pick-folder').click()]);await c.setFiles(folder);}
  await p.locator('.card[data-card^="pdf-"]').waitFor();assert.ok(await p.locator('.card').count()>=2);
  await p.locator('#query').fill('demo-sop.pdf');assert.equal(await p.locator('.card').count(),1);

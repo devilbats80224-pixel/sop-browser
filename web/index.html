@@ -16,7 +16,7 @@
   <div class="side-footer"><i></i> 本機唯讀 · 不上傳</div>
  </aside>
  <main id="library" class="library">
-  <header class="headline"><div><div class="eyebrow">設備文件工作區</div><h1>SOP 檔案庫</h1><p>直接搜尋機型、腔室或文件名，點一下就預覽。</p></div><div class="folder-actions"><button id="pick-folder" class="primary">選擇本機資料夾</button><details id="folder-more" class="folder-more"><summary>更多</summary><input id="folder-files" aria-label="選擇本機資料夾" type="file" webkitdirectory multiple hidden><button id="pick-files" class="outline" hidden>改選檔案（可多選）</button><input id="single-files" aria-label="選擇本機檔案" type="file" multiple hidden><button id="restore-share" class="outline" hidden>回到電腦分享</button></details><button id="refresh" class="outline">↻ <span>重新掃描</span></button></div></header>
+  <header class="headline"><div><div class="eyebrow">設備文件工作區</div><h1>SOP 檔案庫</h1><p>直接搜尋機型、腔室或文件名，點一下就預覽。</p></div><div class="folder-actions"><button id="pick-folder" class="primary">選擇本機資料夾</button><input id="folder-files" aria-label="選擇本機資料夾" type="file" webkitdirectory multiple hidden><button id="pick-files" class="outline">改選檔案（可多選）</button><input id="single-files" aria-label="選擇本機檔案" type="file" multiple hidden><button id="restore-share" class="outline" hidden>回到電腦分享</button><button id="refresh" class="outline" hidden>↻ <span>重新掃描</span></button></div></header>
   <p class="folder-state" id="folder-state" aria-live="polite">目前顯示內建試點資料夾。</p>
   <p class="folder-state" id="folder-location-help" hidden></p>
   <details class="folder-state" id="share-guide" hidden>
@@ -24,7 +24,7 @@
    <p>在主機上由管理者指定另一個唯讀資料夾。手機只看得到主機已分享的範圍，不能替電腦開權限。</p>
    <p>Mac 作主機時可指定本機資料夾；Windows 公用資料夾可經核准的唯讀 SMB 掛載提供。公司環境由 IT 設定，不用把檔案上傳。</p>
   </details>
-  <p class="folder-state" id="picker-help" hidden>iPhone／iPad：進入資料夾後，點右上角「打開」。若沒有這個選項，請在「更多」內改選檔案。</p>
+  <p class="folder-state" id="picker-help" hidden>iPhone／iPad：進入資料夾後，點右上角「打開」。若沒有這個選項，請直接改選檔案。</p>
   <p class="folder-state" id="picker-status" role="status" hidden></p>
   <section id="remembered-folder" class="folder-state" aria-label="下次開啟資料夾" hidden>
    <p id="remembered-folder-status" role="status" aria-live="polite"></p>
@@ -33,7 +33,12 @@
   <section id="folder-path-display" class="folder-state" hidden>
    <p id="folder-path-status" role="status" aria-live="polite"></p>
    <button class="outline" id="copy-folder-path" type="button" hidden>複製路徑</button>
-   <button id="open-current-folder" type="button" class="outline" hidden>從目前資料夾重新選取</button>
+
+  </section>
+  <div class="search"><span aria-hidden="true">⌕</span><input id="query" type="search" placeholder="交叉搜尋：例如 5500 清潔、Endura 除氣、PM…" aria-label="搜尋手冊"><kbd>/</kbd></div>
+  <details id="sop-storage" class="storage-panel">
+   <summary>設定</summary>
+  <p id="sop-storage-summary" class="folder-state" aria-live="polite">正在查詢本機用量…</p>
    <div id="mobile-folder-location" hidden>
     <label for="mobile-folder-provider">檔案 App 位置</label>
     <select id="mobile-folder-provider"><option value="">請選擇實際位置</option><option value="icloud">iCloud Drive</option><option value="iphone">我的 iPhone</option><option value="ipad">我的 iPad</option><option value="other">其他位置（自行填寫）</option></select>
@@ -44,10 +49,8 @@
     <button id="confirm-mobile-folder" class="outline" type="button" hidden>確認使用上次位置</button>
     <p id="mobile-folder-result" role="status"></p>
    </div>
-  </section>
-  <p id="sop-storage-summary" class="folder-state" aria-live="polite">正在查詢本機用量…</p>
-  <details id="sop-storage" class="storage-panel">
-   <summary>設定</summary>
+  <p class="folder-state">支援 PDF、DOCX、PPTX、XLSX 和常見純文字可預覽；舊版 Office、RTF、ODF 等會列出名稱，但須在原電腦開啟。</p>
+
    <dl class="storage-rows" id="desktop-folder-path-settings">
     <div><dt>本機資料夾路徑</dt><dd>
      <p>瀏覽器無法取得完整磁碟路徑。先選取資料夾或檔案，再自行貼上 Finder／檔案總管的完整路徑（含網路共享路徑）；只存於此瀏覽器，不會上傳，也不會取得額外存取權。</p>
@@ -68,8 +71,7 @@
    </div>
    <p id="sop-storage-result" role="status" aria-live="polite"></p>
   </details>
-  <p class="folder-state">支援 PDF、DOCX、PPTX、XLSX 和常見純文字可預覽；舊版 Office、RTF、ODF 等會列出名稱，但須在原電腦開啟。</p>
-  <div class="search"><span aria-hidden="true">⌕</span><input id="query" type="search" placeholder="交叉搜尋：例如 5500 清潔、Endura 除氣、PM…" aria-label="搜尋手冊"><kbd>/</kbd></div>
+
   <div class="filters"><label>瀏覽資料夾 <select id="folder-select"><option value="">全部資料夾</option></select></label></div>
   <div class="formats" id="formats" aria-label="文件格式">
    <button data-kind="" class="selected">全部格式</button><button data-kind="pdf">PDF</button><button data-kind="docx">Word</button><button data-kind="pptx">PowerPoint</button><button data-kind="xlsx">Excel</button><button data-kind="text">純文字</button>
