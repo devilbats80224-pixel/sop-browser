@@ -52,20 +52,20 @@ figure.desktop .focus{position:relative;overflow:hidden;aspect-ratio:var(--ratio
 .guide-native-desktop-tree-memory-2{left:62.07250342%;top:20.59052059%;width:13.23529412%;height:6.52680653%}
 
 /* Exact actual current folder-control rectangles from hosted browser capture. */
-.guide-folder-ui-0-0{left:73.86230469%;top:16.68402778%;width:10.07812500%;height:5.27777778%}
-.guide-folder-ui-1-0{left:68.97435897%;top:8.41232227%;width:27.69230769%;height:4.14691943%}
+.guide-folder-ui-0-0{left:73.87573242%;top:16.68402778%;width:10.07812500%;height:5.27777778%}
+.guide-folder-ui-1-0{left:3.33333333%;top:17.89099526%;width:27.69230769%;height:4.73933649%}
 .guide-folder-ui-2-0{left:21.35864258%;top:39.89583333%;width:75.64208984%;height:7.91666667%}
-.guide-folder-ui-2-1{left:22.43286133%;top:74.16666667%;width:46.87500000%;height:4.86111111%}
-.guide-folder-ui-2-2{left:22.43286133%;top:79.86111111%;width:6.71875000%;height:5.00000000%}
+.guide-folder-ui-2-1{left:22.43286133%;top:85.55555556%;width:46.87500000%;height:4.86111111%}
+.guide-folder-ui-2-2{left:22.43286133%;top:91.25000000%;width:6.71875000%;height:5.00000000%}
 .guide-folder-ui-4-0{left:21.35864258%;top:37.53472222%;width:11.40625000%;height:5.00000000%}
 .guide-folder-ui-4-1{left:21.35864258%;top:43.64583333%;width:75.64208984%;height:7.91666667%}
 
 
-.guide-confirmed-mobile-0-0{left:3.33333333%;top:31.32530120%;width:93.33333333%;height:2.56024096%}
-.guide-confirmed-mobile-0-1{left:3.33333333%;top:35.24096386%;width:93.33333333%;height:2.56024096%}
-.guide-confirmed-mobile-0-2{left:5.64102564%;top:43.82530120%;width:43.71794872%;height:7.37951807%}
-.guide-confirmed-mobile-0-3{left:50.64102564%;top:43.82530120%;width:43.71794872%;height:5.57228916%}
-.guide-confirmed-mobile-1-0{left:3.33333333%;top:39.15662651%;width:93.33333333%;height:5.12048193%}
-.guide-confirmed-mobile-1-1{left:3.33333333%;top:44.87951807%;width:18.97435897%;height:5.42168675%}
-.guide-confirmed-mobile-1-2{left:5.64102564%;top:56.17469880%;width:43.71794872%;height:7.07831325%}
-.guide-confirmed-mobile-1-3{left:5.64102564%;top:64.00602410%;width:15.89743590%;height:5.42168675%}
+.guide-confirmed-mobile-0-0{left:3.33333333%;top:30.57228916%;width:93.33333333%;height:2.56024096%}
+.guide-confirmed-mobile-0-1{left:3.33333333%;top:34.48795181%;width:93.33333333%;height:2.56024096%}
+.guide-confirmed-mobile-0-2{left:9.16666667%;top:66.26506024%;width:40.19230769%;height:7.37951807%}
+.guide-confirmed-mobile-0-3{left:50.64102564%;top:66.26506024%;width:40.19230769%;height:5.57228916%}
+.guide-confirmed-mobile-1-0{left:3.33333333%;top:38.40361446%;width:93.33333333%;height:5.12048193%}
+.guide-confirmed-mobile-1-1{left:3.33333333%;top:44.12650602%;width:18.97435897%;height:5.42168675%}
+.guide-confirmed-mobile-1-2{left:9.16666667%;top:78.76506024%;width:40.19230769%;height:7.07831325%}
+.guide-confirmed-mobile-1-3{left:9.16666667%;top:86.59638554%;width:18.20512821%;height:5.42168675%}

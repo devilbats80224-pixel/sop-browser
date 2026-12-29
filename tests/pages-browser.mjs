@@ -139,6 +139,7 @@ try{
  phase='initial empty Pages site with no API';
  await page.goto(address+prefix);
  await page.locator('#pick-folder').waitFor();
+ assert.ok(await page.locator('#pick-files').isVisible());assert.equal(await page.locator('#refresh').isVisible(),false);assert.equal(await page.locator('#folder-more').count(),0);assert.ok(await page.locator('#query').evaluate(e=>e.compareDocumentPosition(document.querySelector('#sop-storage')) & Node.DOCUMENT_POSITION_FOLLOWING));
  assert.equal(await page.locator('link[rel="apple-touch-icon"]').getAttribute('href'),'./icon-180.png');
  assert.equal(await page.locator('link[rel="icon"]').getAttribute('href'),'./icon-192.png');
  assert.equal(await page.locator('link[rel="manifest"]').getAttribute('href'),'./manifest.webmanifest');
@@ -210,7 +211,7 @@ try{
    if(android)assert.match(await page.evaluate(()=>navigator.userAgent),/Android/u);
    await page.locator('#folder-files').dispatchEvent('cancel');
    assert.match(await page.locator('#picker-status').textContent(),/沒有選取/);
-   await page.locator('#folder-more > summary').click();
+   assert.equal(await page.locator('#pick-files').isVisible(),true);
    const [picker]=await Promise.all([page.waitForEvent('filechooser'),page.locator('#pick-files').click()]);
    assert.equal(await picker.element().getAttribute('id'),'single-files');
    await page.evaluate(()=>{const status=document.querySelector('#picker-status');window.scanMessages=[];new MutationObserver(()=>window.scanMessages.push(status.textContent)).observe(status,{childList:true});});
@@ -225,7 +226,7 @@ try{
  const card=ext=>page.locator('.card[data-card^="'+ext+'-"]');
  for(const kind of ['pdf','docx','pptx','xlsx','txt','md'])await card(kind).waitFor();
  assert.equal(await page.locator('.card').count(),8);
- assert.equal(await page.locator('#open-current-folder').isVisible(),false,'Fallback has no directory handle to designate picker start');
+ assert.equal(await page.locator('#refresh').isVisible(),false,'Fallback cannot rescan files without reselecting');assert.equal(await page.locator('#open-current-folder').count(),0);
  assert.match(await page.locator('#folder-location-help').textContent(),ios?/手機網頁無法取得完整路徑；可記住檔案 App 的所在位置/:/不是完整磁碟路徑.*無法指定系統選取視窗/);
  if(!mobile){
    assert.match(await page.locator('#folder-state').textContent(),/目前本機根資料夾：測試資料夾/);
