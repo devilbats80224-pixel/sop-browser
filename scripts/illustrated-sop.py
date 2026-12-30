@@ -16,7 +16,8 @@ DESKTOP_TOPIC_NAMES=('topic-root-open.png','topic-root-native.png','topic-root-p
 GUIDE=tuple(n for n in GUIDE if n.rsplit('/',1)[-1] not in DESKTOP_TOPIC_RETIRED)+tuple('sop/images/'+n for n in DESKTOP_TOPIC_NAMES)
 
 LEGACY_NAMES=("legacy-office-desktop.png","legacy-office-mobile.png")
-GUIDE=GUIDE+tuple("sop/images/"+n for n in LEGACY_NAMES)
+BOOK_NAMES=("local-epub-desktop.png","local-epub-mobile.png")
+GUIDE=GUIDE+tuple("sop/images/"+n for n in LEGACY_NAMES+BOOK_NAMES)
 
 def guide_assets(source, app_hashes):
     receipt=json.loads((source/"capture.json").read_text())
@@ -29,7 +30,7 @@ def guide_assets(source, app_hashes):
     expected_replacements={"01-select-desktop.png","01-select-mobile.png","native-desktop-path-settings.png","native-desktop-remember-reopen.png","webkit-remember-name.png","webkit-reselect-name.png"}
     if set(replacements)!=expected_replacements or len(update["active"])!=6 or update["pairs"]!=current_guide["pairs"]+1 or update["singleMobile"]!=current_guide["singleMobile"]-1: raise ValueError("Unexpected folder screenshot scope")
     active_names=tuple(q["file"] for q in current_guide["active"])+("native-desktop-path-settings.png","sop-native-file.png")
-    expected={"index.html","style.css","capture.json","images/sop-native-folder.png",*("images/"+n for n in active_names),*("images/"+n for n in REAL_PATH_NAMES),*("images/"+n for n in DESKTOP_TOPIC_NAMES),"legacy-office-capture.json",*("images/"+n for n in LEGACY_NAMES)}
+    expected={"index.html","style.css","capture.json","images/sop-native-folder.png",*("images/"+n for n in active_names),*("images/"+n for n in REAL_PATH_NAMES),*("images/"+n for n in DESKTOP_TOPIC_NAMES),"legacy-office-capture.json",*("images/"+n for n in LEGACY_NAMES),"book-preview-capture.json",*("images/"+n for n in BOOK_NAMES)}
     items=list(source.rglob("*"))
     if source.is_symlink() or any(p.is_symlink() or (not p.is_file() and not p.is_dir()) for p in items):
         raise ValueError("Unexpected guide entry")
@@ -141,12 +142,18 @@ def guide_assets(source, app_hashes):
     if legacy["schema"]!="actual-browser-native-office-preview-guide-v1" or legacy["capturedActual"] is not True or legacy["physicalPhone"] is not False or legacy["publicFixtureCommit"]!="44218810613e9d1bced56e6184d812bc58083b33" or {q["file"] for q in legacy["records"]}!=set(LEGACY_NAMES) or any(q["fixtureSHA"]!="20ae63044d0f5edbbdd522cc710a4ef0333e9391cc33aafed875287b91452d4c" or q["actualCell"]!="42" or q["readOnly"] is not True or q["documentRequests"]!=0 for q in legacy["records"]): raise ValueError("Actual local Office guide proof missing")
     current_captures.update({q["file"]:q for q in legacy["records"]})
     active_names+=LEGACY_NAMES
+    book_raw=(source/"book-preview-capture.json").read_bytes()
+    if sha256(book_raw).hexdigest()!="a237fc3da8c2097beff7c7a312b5d147554676d18dfbf5e96e0412f0755113fb": raise ValueError("Exact local EPUB guide receipt mismatch")
+    book=json.loads(book_raw)
+    if book["schema"]!="actual-browser-local-epub-reading-guide-v1" or book["capturedActual"] is not True or book["physicalPhone"] is not False or book["publicFixtureCommit"]!="547ce4af36acac6006c4112351d575ead0a45595" or {q["file"] for q in book["records"]}!=set(BOOK_NAMES) or any(q["fixtureSHA"]!="a4cc54d0311911edab12911168ce9277d8a20d45f3445f93eac61d0e5fd88d2e" or q["actualChapter"]!=4 or q["actualTable"] is not True or q["documentRequests"]!=0 for q in book["records"]): raise ValueError("Actual local EPUB guide proof missing")
+    current_captures.update({q["file"]:q for q in book["records"]})
+    active_names+=BOOK_NAMES
     html=(source/"index.html").read_text()
     if 'data-guide-state="verified-public-publisher-screenshots"' not in html or sorted(re.findall(r'<img[^>]+src="images/([^"]+)"',html))!=sorted(active_names): raise ValueError("Current illustrated guide incomplete")
     desktop=html.split('id="guide-desktop"',1)[1].split('id="guide-mobile"',1)[0]
     mobile=html.split('id="guide-mobile"',1)[1]
     if 'class="guide-mode-switch"' not in html or 'class="panel toc"' not in desktop or 'class="panel toc"' not in mobile or 'class="mobile"' in desktop or 'class="desktop"' in mobile or 'class="native-picker"' in mobile or re.search(r'<a[^>]+href="images/',html): raise ValueError("Independent guide mode proof mismatch")
-    if desktop.count('class="topic-actions"')<8 or mobile.count('<figcaption>手機操作：')!=update["pairs"]+update["singleMobile"]+1: raise ValueError("Complete topic and mobile guide coverage required")
+    if desktop.count('class="topic-actions"')<8 or mobile.count('<figcaption>手機操作：')!=update["pairs"]+update["singleMobile"]+2: raise ValueError("Complete topic and mobile guide coverage required")
     ids=['01-select','02-search','03-preview','04-multiple','05-translation','06-region','07-workspace','04-remember']
     order=[html.index('id="'+i+'"') for i in ids]
     if order!=sorted(order): raise ValueError("Library-first workflow order required")

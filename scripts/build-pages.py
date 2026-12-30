@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ("index.html", "style.css", "app.js", "local-reader.js")
 OFFICE_MANIFEST=ROOT/"web/office-runtime/vendor-manifest.json"
 OFFICE_VENDOR=json.loads(OFFICE_MANIFEST.read_text())["files"]
-OFFICE_ASSETS=("office-runtime/engine.html","office-runtime/engine.mjs","office-runtime/engine.css","office-runtime/sw.js","office-runtime/vendor-manifest.json",*OFFICE_VENDOR)
+OFFICE_ASSETS=("office-runtime/engine.html","office-runtime/engine.mjs","office-runtime/engine.css","office-runtime/sw.js","office-runtime/book-reader.mjs","office-runtime/verified-zip.mjs","office-runtime/iwork-reader-worker.mjs","office-runtime/vendor-manifest.json",*OFFICE_VENDOR)
 PDF_ASSETS = ("mobile-pdf.mjs", "pdf.min.mjs", "pdf.worker.min.mjs", "pdfjs-LICENSE.txt")
 ICON_ASSETS = {'icon-180.png': '19532d350dda36118a93b967e8a2b6aa347867cdebd3e745741c6e760b1e3837', 'icon-192.png': '510865af57a66a6e543a1cdf3b11c563dfdf5434ef284d41d6c9eef67c396acc', 'icon-512.png': '24c44c22d08366e4d5025f189a6f43d9baba9725682f52b9dbe4a1ae169a1fd4', 'manifest.webmanifest': '539019ad73b5254884e18e1925c2551bb01b8357b8521e466aef2a2e05f52c1e'}
 ICON_META = '<meta name="apple-mobile-web-app-title" content="SOP 檔案庫"><link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png"><link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png"><link rel="manifest" href="./manifest.webmanifest">'

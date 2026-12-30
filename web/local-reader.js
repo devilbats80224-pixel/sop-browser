@@ -4,8 +4,8 @@ window.SopLocal=(()=>{
  const MAX_FILE=128*1024*1024,MAX_XML=24*1024*1024;
  const textKinds=new Set(['txt','md','csv','tsv','log','json','xml','yaml','yml']);
  const MAX_TEXT=2*1024*1024;
- const listOnly=new Set(['rtf','pages','numbers','epub']);
- const advancedKinds=new Set(['doc','ppt','xls','odt','ods','odp','docm','pptm','xlsm']);
+ const listOnly=new Set();
+ const advancedKinds=new Set(['doc','ppt','xls','odt','ods','odp','docm','pptm','xlsm','rtf','epub','pages','numbers']);
  const kinds=new Set(['pdf','docx','pptx','xlsx',...textKinds,...advancedKinds,...listOnly]);
  const end=tag=>tag.split(':').at(-1);
  const matches=(n,tag)=>Array.from(n?.getElementsByTagNameNS('*',tag)||[]);
