@@ -227,6 +227,15 @@ function legacyNumbers(d){
  }
  return {pages,label:'舊版 Numbers 原文工作表閱讀 · 原始儲存格、已儲存公式結果；不重新計算公式、不重現 Apple 原版面。'+(partial?' 部分圖表、圖形或特殊儲存格未完整呈現。':'')};
 }
+async function boundedGzip(bytes){
+ if(bytes.length>24*1024*1024||bytes[0]!==31||bytes[1]!==139)throw Error('numbers-compressed-index');
+ const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+ const chunks=[];let size=0;
+ try{for(;;){const {done,value}=await reader.read();if(done)break;
+  if((size+=value.length)>24*1024*1024)throw Error('numbers-index-limit');chunks.push(value);
+ }}finally{await reader.cancel().catch(()=>{});}
+ const out=new Uint8Array(size);let offset=0;for(const chunk of chunks){out.set(chunk,offset);offset+=chunk.length;}return out;
+}
 async function iwork(kind,bytes){
  const z=verifiedZip(bytes);
  // Some older packages carry a genuine multi-page QuickLook PDF. If so
@@ -242,8 +251,10 @@ async function iwork(kind,bytes){
  // XML editions can be read directly. Only the actual Numbers root and
  // active sheets qualify; malformed/unsupported editions retain the
  // explicitly incomplete original thumbnail fallback.
- const oldXml=[...z.names].find(n=>/(?:^|\/)index\.xml$/iu.test(n));
- if(kind==='numbers'&&oldXml){try{return legacyNumbers(xml(z.read(oldXml)));}catch{}}
+ const oldXml=[...z.names].filter(n=>/(?:^|\/)index\.xml(?:\.gz)?$/iu.test(n));
+ if(kind==='numbers'&&oldXml.length===1){try{
+  const bytes=z.read(oldXml[0]);return legacyNumbers(xml(/\.gz$/iu.test(oldXml[0])?await boundedGzip(bytes):bytes));
+ }catch{}}
  let outcome;try{outcome=await new Promise((resolve,reject)=>{const worker=new Worker(new URL('./iwork-reader-worker.mjs',import.meta.url),{type:'module'}),timer=setTimeout(()=>{worker.terminate();reject(Error('reading-timeout'));},15000);
   worker.onmessage=e=>{clearTimeout(timer);worker.terminate();e.data?.ok?resolve(e.data):reject(Error('unreadable-iwork'));};worker.onerror=()=>{clearTimeout(timer);worker.terminate();reject(Error('unreadable-iwork'));};
   const b=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);worker.postMessage({kind,bytes:b},[b]);});}
@@ -251,7 +262,7 @@ async function iwork(kind,bytes){
   // A genuine legacy iWork XML package may contain only its original
   // QuickLook thumbnail, not a full embedded PDF. Show the thumbnail
   // explicitly as incomplete, never claim the document body is decoded.
-  const legacy=[...z.names].find(n=>/(?:^|\/)index\.xml$/iu.test(n)),thumbnail=[...z.names].find(n=>/(?:^|\/)QuickLook\/Thumbnail\.jpg$/iu.test(n));
+  const legacy=[...z.names].find(n=>/(?:^|\/)index\.xml(?:\.gz)?$/iu.test(n)),thumbnail=[...z.names].find(n=>/(?:^|\/)QuickLook\/Thumbnail\.jpg$/iu.test(n));
   if(!legacy||!thumbnail)throw error;
   const article=make('article');article.append(localImage(z.read(thumbnail),'原檔內嵌縮圖'));
   return {pages:[article],label:'此舊版 iWork 檔只有可讀的原始內嵌縮圖；尚不能完整呈現正文或工作表。'};

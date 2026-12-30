@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
+import {gzipSync} from 'node:zlib';
+import {buildZip} from '../web/office-runtime/cupertino-files/dist/base/zip.js';
+import {verifiedZip} from '../web/office-runtime/verified-zip.mjs';
 import {resolve,basename,join} from 'node:path';
 import {chromium,webkit,devices} from 'playwright';
 import {makeScratch,useScratch} from './test-scratch.mjs';
@@ -67,6 +70,22 @@ try{
   else if(name==='tableHeaders.numbers'){assert.match(status,/舊版 Numbers 原文工作表閱讀/);assert.equal(await body.locator('table').count(),2);const rows=await body.locator('table').nth(1).locator('tr').all();assert.deepEqual(await rows[0].locator('td').allTextContents(),['header1','header2','header3','header4','header5']);assert.equal((await rows[1].locator('td').allTextContents())[0],'row1');assert.equal((await rows[3].locator('td').allTextContents())[0],'row3');}
   else if(name.startsWith('macos-textutil')){assert.match(await body.textContent(),/Legacy document title\s*繁體中文測試\s*LAST PAGE DOCUMENT/u);assert.match(status,/無法.*原始版面|無法.*原樣版面/u);assert.equal(await body.locator('canvas').count(),0,'True known fallback does not pretend native page');}
   proof.push({name,mode:status,count:Number(await f.locator('body').getAttribute('data-count'))});await close();
+ }
+ if(!cacheOnly){
+ // Derive two exact format variants only from the same public source bytes:
+ // compressed original XML and a deliberately invalid sparse coordinate.
+ const actual=verifiedZip(new Uint8Array(await readFile(fixtures.find(f=>basename(f)==='testNumbers.numbers'))));
+ const originalXml=actual.read('index.xml'),thumb=actual.read('QuickLook/Thumbnail.jpg');
+ for(const [name,zip,expected] of [
+  ['legacy-compressed.numbers',buildZip([{name:'index.xml.gz',data:gzipSync(originalXml)},{name:'QuickLook/Thumbnail.jpg',data:thumb}]),true],
+  ['legacy-invalid-grid.numbers',buildZip([{name:'index.xml',data:new TextEncoder().encode(new TextDecoder().decode(originalXml).replace(/sf:ct="0"/u,'sf:ct="999999999"'))},{name:'QuickLook/Thumbnail.jpg',data:thumb}]),false]
+ ]){
+  phase=name;await page.locator('#single-files').setInputFiles({name,mimeType:'application/zip',buffer:Buffer.from(zip)});await page.getByRole('button',{name:'預覽 '+name.replace(/\.numbers$/u,''),exact:true}).click();
+  const f=page.frameLocator('.advanced-office-reader');await f.locator('body[data-ready]').waitFor({timeout:45000});
+  if(expected){assert.match(await f.locator('#status').textContent(),/舊版 Numbers 原文工作表閱讀/);assert.equal(await f.locator('#surface table').count(),2);}
+  else{assert.match(await f.locator('#status').textContent(),/尚不能完整呈現正文或工作表/);assert.equal(await f.locator('#surface table').count(),0);await photo(f);}
+  await close();
+ }
  }
  phase='invalid EPUB';await page.locator('#single-files').setInputFiles({name:'broken.epub',mimeType:'application/epub+zip',buffer:Buffer.from('not a zip file')});await page.getByRole('button',{name:'預覽 broken',exact:true}).click();await page.frameLocator('.advanced-office-reader').locator('body[data-failed]').waitFor({timeout:cacheOnly?8000:45000});await close();
  phase='invalid RTF';await page.locator('#single-files').setInputFiles({name:'broken.rtf',mimeType:'application/rtf',buffer:Buffer.from('not valid RTF')});await page.getByRole('button',{name:'預覽 broken',exact:true}).click();await page.frameLocator('.advanced-office-reader').locator('body[data-failed]').waitFor({timeout:cacheOnly?8000:45000});await close();
