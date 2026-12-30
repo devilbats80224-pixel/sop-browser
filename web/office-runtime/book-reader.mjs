@@ -108,6 +108,125 @@ function markdownReading(text,images){
  }
  return {root,partial};
 }
+// Legacy Numbers uses active workspace/drawable tables, not the detached
+// formatting prototypes. Sparse ct increments use the format's 256-column
+// coordinate stride; ordinary sequential cells wrap at the actual row width.
+// Format reference: LibreOffice/libetonyek IWORKTabularModelElement.cpp
+// (afb28d6c0bf35e79e206a218977227d51cdca3e9), independent JS reader.
+function legacyNumbers(d){
+ const sf='http://developer.apple.com/namespaces/sf',sfa='http://developer.apple.com/namespaces/sfa',ls='http://developer.apple.com/namespaces/ls';
+ const child=(node,ns,name)=>[...node.children].find(e=>e.namespaceURI===ns&&e.localName===name);
+ const attr=(node,ns,name)=>node?.getAttributeNS(ns,name)??null;
+ const source=d.documentElement;
+ if(source.namespaceURI!==ls||source.localName!=='document')throw Error('numbers-legacy-root');
+ const workspaces=child(source,ls,'workspace-array');
+ if(!workspaces)throw Error('numbers-legacy-workspaces');
+ const sheets=[...workspaces.children].filter(e=>e.namespaceURI===ls&&e.localName==='workspace');
+ if(!sheets.length||sheets.length>200)throw Error('numbers-sheet-limit');
+ let totalCells=0,totalChars=0,partial=false;
+ const boundedText=t=>{if((totalChars+=t.length)>2000000)throw Error('reading-limit');return t;};
+ function value(node,depth=0){
+  if(!node||node.namespaceURI!==sf||depth>3)throw Error('numbers-cell-type');
+  const name=node.localName;
+  if(['g','s','o'].includes(name))return '';
+  if(['t','rt'].includes(name)){
+   const content=child(node,sf,'ct');if(!content)return '';
+   const scalar=attr(content,sfa,'s')??attr(content,sfa,'string');
+   if(scalar!==null)return scalar;
+   const paragraphs=[...content.getElementsByTagNameNS(sf,'p')];
+   if(paragraphs.length)return paragraphs.map(e=>e.textContent).join('\n');
+   if(content.textContent.trim()||content.children.length){partial=true;return '（無法呈現此文字儲存格）';}
+   return '';
+  }
+  if(['n','rn','sl','st'].includes(name)){
+   const v=attr(node,sf,'v');
+   if(v===null)return '';
+   if(!/^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?$/iu.test(v)||!Number.isFinite(Number(v)))throw Error('numbers-number');
+   return v;
+  }
+  if(['cb','rb'].includes(name)){
+   const v=attr(node,sf,'v');
+   if(v===null||v==='0'||v==='false')return '☐';
+   if(v==='1'||v==='true')return '☑';
+   partial=true;return '（未能判讀布林值）';
+  }
+  if(['d','rd'].includes(name)){
+   const v=attr(node,sf,'cell-date');if(v===null)return '';
+   if(!/^[-+]?\d+(?:\.\d+)?$/u.test(v))throw Error('numbers-date');
+   const date=new Date(Date.UTC(2001,0,1)+Number(v)*1000);
+   if(!Number.isFinite(date.getTime()))throw Error('numbers-date');
+   return date.toISOString().replace('T',' ').replace(/\.000Z$/u,' UTC').replace(/Z$/u,' UTC');
+  }
+  if(name==='du'){const v=attr(node,sf,'du');if(v===null)return '';if(!/^[-+]?\d+(?:\.\d+)?$/u.test(v))throw Error('numbers-duration');return v+' 秒';}
+  if(name==='f'){
+   // Formulas are never parsed/evaluated; expose only the saved result.
+   const result=child(node,sf,'r'),values=result?[...result.children].filter(e=>e.namespaceURI===sf&&['rn','rt','rd','rb'].includes(e.localName)):[];
+   if(values.length===1){const v=value(values[0],depth+1);if(v!=='')return v;}
+   partial=true;return '（無可讀的已儲存公式結果）';
+  }
+  if(name==='pm'){
+   const options=child(node,sf,'menu-choices'),ref=attr(child(node,sf,'proxied-cell-ref'),sfa,'IDREF');
+   const exact=options?[...options.children].filter(e=>e.namespaceURI===sf&&e.localName==='t'&&attr(e,sfa,'ID')===ref):[];
+   if(ref&&exact.length===1)return value(exact[0],depth+1);
+   partial=true;return '（無法判讀已選選項）';
+  }
+  partial=true;return '（此儲存格類型未能呈現）';
+ }
+ function num(raw,max,allowZero=false){if(raw===null||!/^\d+$/u.test(raw))throw Error('numbers-grid-coordinate');const n=Number(raw);if(!Number.isSafeInteger(n)||n<(allowZero?0:1)||n>max)throw Error('numbers-grid-limit');return n;}
+ function table(model){
+  const grid=child(model,sf,'grid'),data=grid&&child(grid,sf,'datasource');
+  if(!data)throw Error('numbers-grid');
+  const rows=num(attr(grid,sf,'numrows'),10000),cols=num(attr(grid,sf,'numcols'),256);
+  if((totalCells+=rows*cols)>30000)throw Error('numbers-cell-limit');
+  if(!child(grid,sf,'rows')||!child(grid,sf,'columns'))throw Error('numbers-grid-axes');
+  const cells=new Map();let row=0,col=0;
+  for(const node of data.children){
+   if(node.namespaceURI!==sf)throw Error('numbers-grid-namespace');
+   const ct=attr(node,sf,'ct');
+   if(ct!==null){const delta=num(ct,256*rows+256,true);const linear=col+delta;row+=Math.floor(linear/256);col=linear%256;}
+   else{col++;if(col===cols){col=0;row++;}}
+   if(row>=rows||col>=cols)throw Error('numbers-grid-coordinate');
+   const key=row*cols+col;if(cells.has(key))throw Error('numbers-cell-duplicate');
+   cells.set(key,{node,text:boundedText(value(node))});
+  }
+  const section=make('section'),title=attr(model,sf,'name');if(title)section.append(make('h3',boundedText(title)));
+  const out=make('table');section.append(out);const covered=new Set();
+  for(let r=0;r<rows;r++){
+   const tr=make('tr');out.append(tr);
+   for(let c=0;c<cols;c++){
+    const key=r*cols+c;if(covered.has(key))continue;
+    const cell=cells.get(key),td=make('td',cell?.text??'');tr.append(td);
+    if(!cell)continue;
+    const spans=[['row-span',rows-r],['col-span',cols-c]].map(([k,max])=>attr(cell.node,sf,k)===null?1:num(attr(cell.node,sf,k),max));
+    if(spans[0]>1||spans[1]>1){
+     for(let rr=r;rr<r+spans[0];rr++)for(let cc=c;cc<c+spans[1];cc++){
+      const k=rr*cols+cc;if(k===key)continue;
+      const other=cells.get(k);if(covered.has(k)||(other&&other.text))throw Error('numbers-overlapping-cells');covered.add(k);
+     }
+     if(spans[0]>1)td.rowSpan=spans[0];if(spans[1]>1)td.colSpan=spans[1];
+    }
+   }
+  }
+  return section;
+ }
+ const pages=[];
+ for(const sheet of sheets){
+  const page=make('article'),name=attr(sheet,ls,'workspace-name');if(name)page.append(make('h2',boundedText(name)));
+  for(const layer of sheet.getElementsByTagNameNS(sf,'drawables')){
+   for(const item of layer.children){
+    if(item.namespaceURI!==sf){partial=true;continue;}
+    if(item.localName==='tabular-info'){
+     const model=child(item,sf,'tabular-model');if(!model){partial=true;continue;}page.append(table(model));
+    }else if(['shape','sticky-note'].includes(item.localName)){
+     for(const text of item.getElementsByTagNameNS(sf,'text-body'))for(const paragraph of text.getElementsByTagNameNS(sf,'p'))if(paragraph.textContent.trim())page.append(make('p',boundedText(paragraph.textContent)));
+     partial=true; // original shape positions and styles are not reproduced
+    }else partial=true;
+   }
+  }
+  if(!page.querySelector('table,p'))throw Error('numbers-no-readable-sheet');pages.push(page);
+ }
+ return {pages,label:'舊版 Numbers 原文工作表閱讀 · 原始儲存格、已儲存公式結果；不重新計算公式、不重現 Apple 原版面。'+(partial?' 部分圖表、圖形或特殊儲存格未完整呈現。':'')};
+}
 async function iwork(kind,bytes){
  const z=verifiedZip(bytes);
  // Some older packages carry a genuine multi-page QuickLook PDF. If so
@@ -120,6 +239,11 @@ async function iwork(kind,bytes){
   if(doc.numPages<1||doc.numPages>500)throw Error('pdf-limit');
   return {pdf:doc,count:doc.numPages,label:'原文件內嵌的 QuickLook PDF 版面預覽 · 非重新轉檔。'};
  }
+ // XML editions can be read directly. Only the actual Numbers root and
+ // active sheets qualify; malformed/unsupported editions retain the
+ // explicitly incomplete original thumbnail fallback.
+ const oldXml=[...z.names].find(n=>/(?:^|\/)index\.xml$/iu.test(n));
+ if(kind==='numbers'&&oldXml){try{return legacyNumbers(xml(z.read(oldXml)));}catch{}}
  let outcome;try{outcome=await new Promise((resolve,reject)=>{const worker=new Worker(new URL('./iwork-reader-worker.mjs',import.meta.url),{type:'module'}),timer=setTimeout(()=>{worker.terminate();reject(Error('reading-timeout'));},15000);
   worker.onmessage=e=>{clearTimeout(timer);worker.terminate();e.data?.ok?resolve(e.data):reject(Error('unreadable-iwork'));};worker.onerror=()=>{clearTimeout(timer);worker.terminate();reject(Error('unreadable-iwork'));};
   const b=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);worker.postMessage({kind,bytes:b},[b]);});}

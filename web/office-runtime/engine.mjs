@@ -10,7 +10,7 @@ let viewer,accepted=false,kind,loading=false,index=0;
 // Cache only exact static runtime resources, never the transferred document.
 // A fresh device needs the one-time code download; ordinary modern previews
 // do not initialize this runtime or its service worker.
-const ENGINE_VERSION='1b7961281d670329';
+const ENGINE_VERSION='57c16e0622b0594c';
 // Privacy mode can expose ServiceWorker but leave .ready unresolved forever.
 // Keep the one-time cache warm-up opportunistic; actual document reading
 // must proceed independently after the same existing 2.5-second budget.
@@ -40,7 +40,7 @@ addEventListener('message',async e=>{
  accepted=true;const docFallback=e.data.kind==='doc'&&e.data.bytes.byteLength<=16*1024*1024?e.data.bytes.slice(0):null;const odfFallback=['odt','ods','odp'].includes(e.data.kind)&&e.data.bytes.byteLength<=32*1024*1024?e.data.bytes.slice(0):null;await cacheReady;const [format,addon,sub,option]=mapping[e.data.kind];kind=format;
  try{
   if(format==='book'){
-   const {readBook}=await import('./book-reader.mjs?v=1b7961281d670329'),book=await readBook(e.data.kind,e.data.bytes);
+   const {readBook}=await import('./book-reader.mjs?v=57c16e0622b0594c'),book=await readBook(e.data.kind,e.data.bytes);
    let current=0,scale=1,canvas;
    async function draw(i){
     current=i;surface.replaceChildren();
