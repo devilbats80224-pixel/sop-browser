@@ -32,9 +32,9 @@ figure.desktop .focus{position:relative;overflow:hidden;aspect-ratio:var(--ratio
 .guide-native-desktop-remember-reopen-1{left:29.24076607%;top:46.23154623%;width:10.94391245%;height:6.21600622%}
 .guide-webkit-remember-name-0{left:3.33333333%;top:51.57024793%;width:28.20512821%;height:5.95041322%}
 .guide-webkit-reselect-name-0{left:3.33333333%;top:41.86746988%;width:93.33333333%;height:5.12048193%}
-.guide-native-desktop-tree-memory-0{left:1.47058824%;top:83.91608392%;width:13.81668947%;height:12.89821290%}
-.guide-native-desktop-tree-memory-1{left:20.69083447%;top:82.98368298%;width:75.23939808%;height:8.46930847%}
-.guide-webkit-classified-0{left:3.33333333%;top:57.11596386%;width:93.33333333%;height:5.87349398%}
+.guide-native-desktop-tree-memory-0{left:5.70312500%;top:57.81994048%;width:11.25000000%;height:4.52380952%}
+.guide-native-desktop-tree-memory-1{left:24.56176758%;top:39.49404762%;width:68.68652344%;height:2.02380952%}
+.guide-webkit-classified-0{left:3.33333333%;top:60.29509775%;width:93.33333333%;height:4.26540284%}
 .guide-desktop-minimize-0{left:93.75000000%;top:0.47619048%;width:2.65625000%;height:3.80952381%}
 .guide-webkit-minimize-0{left:73.33733974%;top:0.60240964%;width:8.71794872%;height:5.12048193%}
 .guide-native-desktop-multiple-preview-0{left:5.98495212%;top:91.91919192%;width:23.93980848%;height:6.29370629%}
@@ -49,7 +49,7 @@ figure.desktop .focus{position:relative;overflow:hidden;aspect-ratio:var(--ratio
 .guide-webkit-region-control-0{left:42.82051282%;top:23.19277108%;width:54.61538462%;height:5.12048193%}
 .guide-desktop-region-result-0{left:89.80590820%;top:89.58333333%;width:5.78125000%;height:3.92857143%}
 .guide-webkit-region-result-0{left:66.86698718%;top:86.82228916%;width:18.97435897%;height:4.96987952%}
-.guide-native-desktop-tree-memory-2{left:62.07250342%;top:20.59052059%;width:13.23529412%;height:6.52680653%}
+.guide-native-desktop-tree-memory-2{left:21.43676758%;top:75.00000000%;width:71.89208984%;height:7.61904762%}
 
 /* Exact actual current folder-control rectangles from hosted browser capture. */
 .guide-folder-ui-0-0{left:73.87573242%;top:16.68402778%;width:10.07812500%;height:5.27777778%}
@@ -69,3 +69,37 @@ figure.desktop .focus{position:relative;overflow:hidden;aspect-ratio:var(--ratio
 .guide-confirmed-mobile-1-1{left:3.33333333%;top:44.12650602%;width:18.97435897%;height:5.42168675%}
 .guide-confirmed-mobile-1-2{left:9.16666667%;top:78.76506024%;width:40.19230769%;height:7.07831325%}
 .guide-confirmed-mobile-1-3{left:9.16666667%;top:86.59638554%;width:18.20512821%;height:5.42168675%}
+
+.stepwise-04-favorite-mobile-0{left:86.66666667%;top:87.78324941%;width:9.74358974%;height:6.51658768%}
+.stepwise-04-favorite-desktop-0{left:93.32885742%;top:75.00000000%;width:3.59375000%;height:7.61904762%}
+.stepwise-webkit-06-return-0{left:25.38461538%;top:1.28012048%;width:20.54487179%;height:5.57228916%}
+.stepwise-desktop-06-return-0{left:10.80000000%;top:1.30769231%;width:8.36625000%;height:5.69230769%}
+.stepwise-webkit-05-full-preview-0{left:12.05128205%;top:50.84713855%;width:76.92307692%;height:6.32530120%}
+.stepwise-desktop-05-full-preview-0{left:14.64000000%;top:50.99278846%;width:71.04000000%;height:6.46153846%}
+.stepwise-webkit-04-file-0{left:8.20512821%;top:46.85146837%;width:83.58974359%;height:18.37349398%}
+.stepwise-desktop-04-file-0{left:13.44000000%;top:54.19471154%;width:34.40000000%;height:18.64182692%}
+.stepwise-webkit-03-workspace-0{left:42.82051282%;top:39.45783133%;width:54.61538462%;height:5.12048193%}
+.stepwise-desktop-03-workspace-0{left:90.80000000%;top:0.61538462%;width:2.48000000%;height:4.92307692%}
+.stepwise-webkit-region-selection-0{left:23.33333333%;top:22.59036145%;width:53.33333333%;height:4.81927711%}
+.stepwise-desktop-region-selection-0{left:35.93750000%;top:25.95238095%;width:26.95312500%;height:6.42857143%}
+.stepwise-webkit-01-translate-0{left:42.82051282%;top:12.04819277%;width:54.61538462%;height:5.12048193%}
+.stepwise-desktop-01-translate-0{left:42.57750000%;top:0.61538462%;width:6.08000000%;height:4.92307692%}
+.stepwise-03-preview-mobile-0{left:42.82051282%;top:34.03614458%;width:54.61538462%;height:5.12048193%}
+.stepwise-03-preview-desktop-0{left:84.76562500%;top:0.47619048%;width:5.93750000%;height:3.80952381%}
+.stepwise-02-search-mobile-0{left:13.84615385%;top:44.74414988%;width:78.97435897%;height:2.01421801%}
+.stepwise-02-search-mobile-1{left:3.58974359%;top:87.78324941%;width:83.07692308%;height:6.51658768%}
+.stepwise-02-search-desktop-0{left:24.56176758%;top:39.49404762%;width:68.68652344%;height:2.02380952%}
+.stepwise-02-search-desktop-1{left:21.43676758%;top:75.00000000%;width:71.89208984%;height:7.61904762%}
+.stepwise-webkit-classified-1{left:3.58974359%;top:87.78324941%;width:83.07692308%;height:6.51658768%}
+.stepwise-native-picker-0{left:22.29166667%;top:10.30000000%;width:66.25000000%;height:3.40000000%}
+.stepwise-native-picker-1{left:82.63888889%;top:88.00000000%;width:5.90277778%;height:3.40000000%}
+/* Each full screenshot has numbered red callouts and adjacent actions. */
+.operation-pair{grid-template-columns:1fr;gap:22px}.operation-pair figure.desktop{max-width:none}.operation-pair figure.mobile{max-width:410px;justify-self:center}
+figcaption{padding:14px 16px;font-size:16px;color:#172b3c;font-weight:700}.figure-actions{list-style:none;padding:0;margin:7px 0 0;font-weight:400}.figure-actions li{display:flex;gap:8px;align-items:baseline;margin:4px 0}.figure-actions li::before{content:attr(data-action-number);color:#b71c22;font:bold 14px/1.35 sans-serif;min-width:22px;text-align:center;border:2px solid #c92026;border-radius:50%;background:#fff}
+.plain-mark::before,.context-mark::before{content:attr(data-mark);position:absolute;left:0;top:auto;bottom:100%;color:#b71c22;background:white;border:2px solid #c92026;border-radius:50%;font:bold 13px/18px sans-serif;width:22px;height:22px;text-align:center;box-sizing:border-box}
+.badge-below::before{bottom:auto;top:100%}.context-mark::before{bottom:auto}.native-picker{margin:22px auto;max-width:100%}
+@media(max-width:600px){.plain-mark::before,.context-mark::before{font-size:11px;line-height:15px;width:19px;height:19px}.operation-pair{gap:16px}figcaption{font-size:14px;padding:10px}.plain-mark,.context-mark{border-width:2px}}
+@media print{.step{break-inside:auto}figure{break-inside:avoid}img{max-height:none;object-fit:contain}}
+
+.stepwise-native-file-1{left:22.29166667%;top:10.30000000%;width:66.25000000%;height:3.40000000%}
+.stepwise-native-file-2{left:82.63888889%;top:88.00000000%;width:5.90277778%;height:3.40000000%}
