@@ -4,7 +4,21 @@ import vm from 'node:vm';
 import {webcrypto} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('../web/mobile-pdf.mjs',import.meta.url),'utf8');
-const fn=vm.runInNewContext(source.slice(source.indexOf('async function extractLocalPdfTerms'),source.indexOf('function approvedLocalPdfNavigation'))+'\nextractLocalPdfTerms',{Blob,Uint8Array,setTimeout,clearTimeout,setInterval,clearInterval,Promise});
+const functionSource=source.slice(source.indexOf('async function extractLocalPdfTerms'),source.indexOf('function approvedLocalPdfNavigation'))+'\nextractLocalPdfTerms';
+const makeFn=(timers={})=>vm.runInNewContext(functionSource,{Blob,Uint8Array,setTimeout,clearTimeout,setInterval,clearInterval,Promise,...timers});
+const fn=makeFn();
+// A deliberately controlled watchdog proves its actual callback/cancellation
+// without letting host scheduler/real digest latency choose which phase stalls.
+function controlledWatchdog(){
+ let fire,timeoutCleared=0,pulseCleared=0;
+ const extract=makeFn({
+  setTimeout(callback,delay){assert.equal(delay,45);assert.equal(fire,undefined);fire=callback;return 'watchdog';},
+  clearTimeout(id){assert.equal(id,'watchdog');timeoutCleared++;},
+  setInterval(callback,delay){assert.equal(delay,75);return 'pulse';},
+  clearInterval(id){assert.equal(id,'pulse');pulseCleared++;},
+ });
+ return {extract,expire(){assert.equal(typeof fire,'function');fire();},assertClean(){assert.deepEqual([timeoutCleared,pulseCleared],[1,1]);}};
+}
 const task=doc=>({promise:Promise.resolve(doc),destroy:async()=>{}});
 const file=new Blob(['%PDF-1.5 synthetic bytes']);
 const stream=(items,calls)=>new ReadableStream({pull(controller){calls.push('read');controller.enqueue({items});controller.close();}});
@@ -28,14 +42,35 @@ test('cancel during a native page read and wrong page identity both fail without
 });
 
 
-test('watchdog destroys only the dedicated stalled PDF task and reuses the original byte digest',async()=>{
- let loads=0,destroys=0,digests=0;
- const stalled={numPages:1,getPage:()=>new Promise(()=>{})};
- const mockSubtle={digest:(type,bytes)=>{digests++;return webcrypto.subtle.digest(type,bytes);}};
- const v=await fn({file,expectedPages:1,keep:()=>true,subtle:mockSubtle,deadline:45,
-  load:()=>{loads++;return {promise:Promise.resolve(stalled),destroy:async()=>{destroys++;}};}});
+test('watchdog destroys only the dedicated stalled PDF task and reuses the original byte digest',{timeout:10000},async()=>{
+ const clock=controlledWatchdog();
+ let loads=0,destroys=0,digests=0,entered,digestHex;
+ const started=new Promise(resolve=>{entered=resolve;});
+ const stalled={numPages:1,getPage:()=>{entered();return new Promise(()=>{});}};
+ const mockSubtle={digest:async(type,bytes)=>{digests++;assert.equal(type,'SHA-256');assert.deepEqual(Buffer.from(bytes),Buffer.from(await file.arrayBuffer()));const digest=await webcrypto.subtle.digest(type,bytes);digestHex=Buffer.from(digest).toString('hex');return digest;}};
+ const pending=clock.extract({file,expectedPages:1,keep:()=>true,subtle:mockSubtle,deadline:45,
+  load:bytes=>{loads++;assert.deepEqual(Buffer.from(bytes),Buffer.from('%PDF-1.5 synthetic bytes'));return {promise:Promise.resolve(stalled),destroy:async()=>{destroys++;}};}});
+ await started;
+ assert.match(digestHex,/^[a-f0-9]{64}$/);
+ assert.deepEqual([loads,digests,destroys],[1,1,0]);
+ clock.expire();
+ const v=await pending;
  assert.equal(v.timeout,true);
  assert.deepEqual([loads,digests,destroys],[1,1,1]);
+ clock.assertClean();
+});
+
+test('watchdog during real digest before PDF task creation never starts or destroys a phantom task',{timeout:10000},async()=>{
+ const clock=controlledWatchdog();let entered,release,digestCompleted,loads=0,digests=0,destroys=0;
+ const started=new Promise(resolve=>{entered=resolve;});const finished=new Promise(resolve=>{digestCompleted=resolve;});
+ const pending=clock.extract({file,expectedPages:1,keep:()=>true,deadline:45,
+  subtle:{digest:async(type,bytes)=>{digests++;entered();await new Promise(resolve=>{release=resolve;});const actual=await webcrypto.subtle.digest(type,bytes);digestCompleted();return actual;}},
+  load:()=>{loads++;return {promise:Promise.resolve({numPages:1}),destroy:async()=>{destroys++;}};}});
+ await started;clock.expire();
+ const v=await pending;assert.equal(v.timeout,true);
+ assert.deepEqual([loads,digests,destroys],[0,1,0]);clock.assertClean();
+ release();await finished;await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual([loads,digests,destroys],[0,1,0]);
 });
 
 test('explicit abort cancels pending text stream and destroys dedicated task without a result',async()=>{
