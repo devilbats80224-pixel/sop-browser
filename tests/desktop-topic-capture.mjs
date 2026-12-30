@@ -23,14 +23,23 @@ try{
  await page.screenshot({path:join(out,'topic-root-open.png')}); const b=await readFile(join(out,'topic-root-open.png'));records.push({file:'topic-root-open.png',sha256:hash(b),bytes:b.length,dimensions:[b.readUInt32BE(16),b.readUInt32BE(20)],controls:[await box('#pick-folder')]});
  await page.locator('#pick-folder').click();await sleep(700);
  assert.match(x('getactivewindow','getwindowname'),/Select a folder/i);
- x('key','ctrl+l');x('type',join(home,'Documents','SOP-Public')+'/');x('key','Return');await sleep(700);
+ // Navigate genuine visible directory rows instead of GTK's completion
+ // field, which on the previous run auto-completed the incomplete /0 path.
+ let g=nativeGeometry();
+ x('mousemove',String(Number(g.X)+218),String(Number(g.Y)+63),'click','--repeat','2','1');await sleep(550);
+ await screen('topic-native-documents-stage.png',{windowTitle:x('getactivewindow','getwindowname'),windowGeometry:nativeGeometry()});
+ g=nativeGeometry();x('mousemove',String(Number(g.X)+218),String(Number(g.Y)+63),'click','--repeat','2','1');await sleep(550);
  // The chooser must still be open showing the actual selected root contents.
  const title=x('getactivewindow','getwindowname');assert.match(title,/Select a folder/i);
  const geom=nativeGeometry(); await screen('topic-root-native.png',{windowTitle:title,windowGeometry:geom,expectedRootChildren:['02-License','01-Guide'],stage:'before native confirmation'});
  x('mousemove',String(Number(geom.X)+Number(geom.WIDTH)-49),String(Number(geom.Y)+Number(geom.HEIGHT)-38),'click','1');await sleep(500);
  // Chromium's real folder permission confirmation, when present, requires normal UI action.
+ // Capture the true post-confirmation state and use the browser's visible
+ // permission dialog, only if the actual control is presented.
+ await screen('topic-post-native-stage.png',{windowTitle:x('getactivewindow','getwindowname')});
  const confirm=page.getByRole('button',{name:/^(Allow|View files)$/i});if(await confirm.count()&&await confirm.first().isVisible())await confirm.first().click();
- await page.waitForFunction(()=>document.querySelector('#folder-select')?.options.length>=3,{},{timeout:12000});
+ try{await page.waitForFunction(()=>document.querySelector('#folder-select')?.options.length>=3,{},{timeout:12000});}
+ catch(e){await screen('topic-native-failure-stage.png',{windowTitle:x('getactivewindow','getwindowname'),visibleState:await page.locator('#folder-state').innerText(),options:await page.locator('#folder-select option').allTextContents()});throw e;}
  const options=await page.locator('#folder-select option').allTextContents();assert.ok(options.some(s=>s.includes('02-License'))&&options.some(s=>s.includes('01-Guide')));
  const rows=await page.locator('#folder-tree').innerText();assert.ok(rows.includes('02-License')&&rows.includes('01-Guide'));
  await page.screenshot({path:join(out,'topic-tree-loaded.png')});const bb=await readFile(join(out,'topic-tree-loaded.png'));records.push({file:'topic-tree-loaded.png',sha256:hash(bb),bytes:bb.length,dimensions:[bb.readUInt32BE(16),bb.readUInt32BE(20)],controls:[await box('#folder-tree'),await box('#folder-select')],options,rows});
