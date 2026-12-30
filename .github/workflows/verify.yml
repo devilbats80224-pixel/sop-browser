@@ -53,7 +53,7 @@ jobs:
           set -o pipefail
           node --check web/app.js
           node --check web/local-reader.js
-          (node --test tests/pdf-bridge-wait.test.mjs tests/sop-exact-sku-search.test.mjs tests/test-scratch.test.mjs tests/folder-location-contract.test.mjs tests/sop-simple-controls.test.mjs tests/current-preview-source.test.mjs && npm run test:browser -- ${{ matrix.profile }} && node tests/chrome-folder.mjs && node tests/office-selection-browser.mjs && node tests/office-sheet-lifetime-local.mjs && node tests/office-sheet-lifetime-local.mjs --pages) 2>&1 | tee browser.log
+          (node --test tests/pdf-bridge-wait.test.mjs tests/sop-exact-sku-search.test.mjs tests/test-scratch.test.mjs tests/folder-location-contract.test.mjs tests/sop-simple-controls.test.mjs tests/current-preview-source.test.mjs tests/verified-document-reading.test.mjs && npm run test:browser -- ${{ matrix.profile }} && node tests/chrome-folder.mjs && node tests/office-selection-browser.mjs && node tests/office-sheet-lifetime-local.mjs && node tests/office-sheet-lifetime-local.mjs --pages) 2>&1 | tee browser.log
       - name: Report failure boundary
         if: failure()
         env:
@@ -279,6 +279,9 @@ jobs:
           set -euo pipefail
           SOP_LEGACY_CAPTURE_DIR="$RUNNER_TEMP/legacy-office-proof" node tests/legacy-office-pages-browser.mjs pages-output 2>&1 | tee legacy-office.log
           SOP_LEGACY_CAPTURE_DIR="$RUNNER_TEMP/legacy-office-proof" node tests/legacy-office-pages-browser.mjs pages-output --webkit 2>&1 | tee -a legacy-office.log
+          SOP_BOOK_CAPTURE_DIR="$RUNNER_TEMP/legacy-office-proof" node tests/book-preview-pages-browser.mjs pages-output 2>&1 | tee -a legacy-office.log
+          SOP_BOOK_CAPTURE_DIR="$RUNNER_TEMP/legacy-office-proof" node tests/book-preview-pages-browser.mjs pages-output --webkit 2>&1 | tee -a legacy-office.log
+          node tests/book-preview-pages-browser.mjs pages-output --cache-only 2>&1 | tee -a legacy-office.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -1,0 +1,10 @@
+{"files":[
+{"repository":"apache/tika","commit":"547ce4af36acac6006c4112351d575ead0a45595","path":"tika-parsers/tika-parsers-standard/tika-parsers-standard-modules/tika-parser-microsoft-module/src/test/resources/test-documents/testRTF.rtf","sha256":"c0f8456daa73640c7c9aeda5c7c2c70284ece2bc1df3ff902f8dc07f0f6ab465"},
+{"repository":"apache/tika","commit":"547ce4af36acac6006c4112351d575ead0a45595","path":"tika-parsers/tika-parsers-standard/tika-parsers-standard-modules/tika-parser-miscoffice-module/src/test/resources/test-documents/testEPUB.epub","sha256":"a4cc54d0311911edab12911168ce9277d8a20d45f3445f93eac61d0e5fd88d2e"},
+{"repository":"den-frie-vilje/cupertino-files","commit":"949c4bb2a95793c92a4e82c7dd1077d1a5abf446","path":"fixtures/libetonyek-pages5-extra-dir.pages","sha256":"8fe56cd6789618918c444267df070e83032a7973f56d5d2d4694238adb501f26"},
+{"repository":"den-frie-vilje/cupertino-files","commit":"949c4bb2a95793c92a4e82c7dd1077d1a5abf446","path":"fixtures/numbers-parser-v14.4-issue102.numbers","sha256":"343949a87a376701157f2a7e885bd1f8a6a5dbe237d56a7e8baf0bad8025e343"},
+{"repository":"apache/tika","commit":"547ce4af36acac6006c4112351d575ead0a45595","path":"tika-parsers/tika-parsers-standard/tika-parsers-standard-modules/tika-parser-apple-module/src/test/resources/test-documents/testPages.pages","sha256":"a276a2784a9ce6ea4aba7fe2cbfd555fe2edecf4db7dbe1f0998c803a150f446"},
+{"repository":"LibreOffice/libetonyek","commit":"afb28d6c0bf35e79e206a218977227d51cdca3e9","path":"src/test/data/numbers2-file.numbers","sha256":"761c075a78724084f28cd54e099737ba1a71c34a0f3af7be677b5a1ae736de42"},
+{"local":"tests/fixtures/macos-textutil.doc","sha256":"3120e1c5089fb689f8f8bdaa8854caac4816c5e155b1e5eb337e8865f988f5f6","generation":"Apple textutil -convert doc; source macos-textutil-source.txt"},
+{"local":"tests/fixtures/macos-textutil.odt","sha256":"52c1c7f0e3c3db75bc40de7bbec0a8333252e8927479b038247534a8432d999d","generation":"Apple textutil -convert odt; source macos-textutil-source.txt"}
+]}

@@ -65,7 +65,7 @@ HTTPS loopback，不會連公司網路、掛載分享或改防火牆。
 
 選取 PDF 後可在頁面內上一頁、下一頁，也可以輸入頁碼；切換分頁再回來會保留頁碼。Android／桌面仍使用瀏覽器預覽。iPhone 按需載入隨站點封裝的 PDF.js 5.4.624（Apache-2.0，官方 `pdfjs-dist` legacy build），不向 CDN 傳送文件或下載模型。
 
-純文字格式 TXT、Markdown（MD）、CSV、TSV、LOG、JSON、XML、YAML 支援 UTF-8（含／不含 BOM）與有 BOM 的 UTF-16，每檔最多 2 MiB。原文做純文字顯示，不執行 HTML、不解析 Markdown 或表格公式。本機選檔的舊版 Office、ODF 與含巨集 Office 使用按需載入的獨立唯讀 Canvas/WASM 引擎。特殊格式版本、加密、損毀或不支援的圖形可明確顯示失敗；並非承諾與 Microsoft Office 或 LibreOffice 原生版面完全相同。RTF、Pages、Numbers、EPUB，以及超過預覽上限的文件，目前列出檔名和類型但不開放下載。未列入清單的格式不會出現在網頁中。私人 LAN 模式仍只讀取設定的資料夾，建議該資料夾只放已獲准共享的文件。
+純文字格式 TXT、Markdown（MD）、CSV、TSV、LOG、JSON、XML、YAML 支援 UTF-8（含／不含 BOM）與有 BOM 的 UTF-16，每檔最多 2 MiB。原文做純文字顯示，不執行 HTML、不解析 Markdown 或表格公式。本機選檔的舊版 Office、ODF 與含巨集 Office 使用按需載入的獨立唯讀 Canvas/WASM 引擎。特殊格式版本、加密、損毀或不支援的圖形可明確顯示失敗；並非承諾與 Microsoft Office 或 LibreOffice 原生版面完全相同。RTF、EPUB、Pages、Numbers 現提供唯讀內容閱讀或原本內嵌 PDF 預覽。舊 iWork 如果只有內嵌縮圖，明確標示不完整；不將縮圖等同全文件。特殊不相容 DOC/ODF 使用原文閱讀 fallback，未能顯示的圖片與特殊版面明示。超過預覽上限的文件僅列出檔名和類型。未列入清單的格式不會出現在網頁中。私人 LAN 模式仍只讀取設定的資料夾，建議該資料夾只放已獲准共享的文件。
 
 台灣 Windows 舊文字檔若不是有效 UTF-8／UTF-16，可按「以 Big5／CP950 重新讀取」嘗試原始位元組；不自動猜編碼，不修改原檔。含明顯二進制控制字元的檔案仍不提供切換。
 
@@ -113,3 +113,7 @@ GitHub Pages 使用同一網址切換「SOP 檔案庫」與完整的「翻譯翻
 ### 本機舊版 Office 預覽引擎
 
 @silurus/ooxml、@silurus/ooxml-legacy-office、@silurus/ooxml-opendocument 固定同版本 0.92.0（MIT）。每個原始 npm 發布封包 SHA-512 與逐資產 SHA-256 均固定於 web/office-runtime/vendor-manifest.json；將三家原始 LICENSE 及 THIRD_PARTY_NOTICES 一起提供。原始文件只透過同來源轉移 ArrayBuffer 進入唯讀畫布，父頁原 connect-src none 不變；獨立閱讀器僅允許同來源程式資產載入。第一次使用某類額外格式需要載入引擎；之後在已開啟網站且相關資產已快取的裝置上，即可離線再次閱讀同類格式。瀏覽器無 Service Worker（如私人模式）時仍可在線載入程式後本機開檔，不保證離線重啟。現代 DOCX、PPTX、XLSX 和 PDF 保留原先快速路徑，不下載該引擎。九種真 LibreOffice 公開回歸文件固定於 tests/legacy-office-public-fixtures.json，驗證實際 Canvas、巨集唯讀、錯誤檔案、工作表切換及離線暖快取，正式 CI 另有 iPhone WebKit 模擬。
+
+#### 本機 RTF、EPUB 及 iWork 閱讀
+
+固定 rtf.js 3.0.9（MIT）以逐元素安全重建，只呈現可辨文字與格式、內嵌點陣／安全向量圖；EPUB 依 OPF spine 顯示封面、目錄與各章原文、表格及可讀圖片，不執行原稿 HTML 的指令碼或連結。cupertino-files 0.8.0（MIT）在隔離 worker 讀現代 IWA Pages/Numbers 的原文字、表格及可辨原圖，非 Apple 原版面。舊 iWork 如果原稿確有 QuickLook PDF，直接用既有 PDF.js 按原始 PDF 頁面閱讀；只有縮圖則顯示「非完整正文或工作表」。舊 DOC 在版面引擎確實拒絕後，以經過範圍及循環檢查的 MIT Word OLE reader 在有時限的本機 worker 提取可讀正文、頁首、頁尾及註腳，圖片/特殊版面未呈現；特殊有效 ODF 則安全重建其內文、表格、可讀內嵌圖形，不聲稱原版面。每個讀取皆唯讀、不下載原稿、不上傳、無文件來源網路請求。實際固定開源來源與首次拒絕的 Apple textutil 測試成品均見 tests/book-preview-public-fixtures.json。

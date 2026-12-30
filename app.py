@@ -13,7 +13,7 @@ from catalog import MAX_TEXT_BYTES, TEXT_SUFFIXES, Catalog, ConfinedCatalog
 from office import preview
 
 PUBLIC=Path(__file__).resolve().parent/"web"
-OFFICE_RUNTIME=set(json.loads((PUBLIC/"office-runtime/vendor-manifest.json").read_text())["files"])|{"office-runtime/engine.html","office-runtime/engine.mjs","office-runtime/engine.css","office-runtime/sw.js","office-runtime/vendor-manifest.json"}
+OFFICE_RUNTIME=set(json.loads((PUBLIC/"office-runtime/vendor-manifest.json").read_text())["files"])|{"office-runtime/engine.html","office-runtime/engine.mjs","office-runtime/engine.css","office-runtime/sw.js","office-runtime/book-reader.mjs","office-runtime/verified-zip.mjs","office-runtime/iwork-reader-worker.mjs","office-runtime/vendor-manifest.json"}
 
 class Handler(BaseHTTPRequestHandler):
     server_version="SOP-Browser"

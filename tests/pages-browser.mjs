@@ -23,6 +23,11 @@ const literal='繁體中文 <img src="https://example.invalid/sop-preview-must-n
 const assets=new Map([['','text/html'],['index.html','text/html'],['app.js','text/javascript'],['local-reader.js','text/javascript'],['style.css','text/css'],['manifest.webmanifest','application/manifest+json'],...['icon-180.png','icon-192.png','icon-512.png'].map(n=>[n,'image/png'])]);
 const pdfAssets=['mobile-pdf.mjs','pdf.min.mjs','pdf.worker.min.mjs'];
 for(const name of pdfAssets)assets.set(name,'text/javascript');
+// Only exact current package manifest assets may be loaded by the local
+// reader; malformed RTF is an actual failed reading, not an unsupported list item.
+const packaged=JSON.parse(await readFile(join(output,'build.json')));
+for(const n of Object.keys(packaged.sha256).filter(n=>n.startsWith('office-runtime/')))assets.set(n,n.endsWith('.html')?'text/html':n.endsWith('.css')?'text/css':n.endsWith('.wasm')?'application/wasm':'text/javascript');
+
 const unexpected=[],browserErrors=[],requests=[];
 let holdTranslationResponse=false;
 const translator='/offline-manual-translator/';
@@ -554,8 +559,11 @@ try{
   'minimizing a document must not open the Android on-screen keyboard');
  assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('aria-label')),'預覽 demo-sop',
   'minimizing must restore focus to the open button for the same PDF in the library');
- phase='list unsupported documents and large text without reading their contents';
- for(const [name,msg] of [['unsupported',/目前不能在網頁內預覽/],['oversize',/2 MiB/]]){
+ phase='invalid RTF must fail locally, oversized text remains excluded';
+ await page.locator('.card').filter({hasText:'unsupported'}).locator('button.open').click();
+ await page.frameLocator('.advanced-office-reader').locator('body[data-failed]').waitFor({timeout:45000});
+ await page.locator('#minimize').click();
+ for(const [name,msg] of [['oversize',/2 MiB/]]){
    await page.locator('.card').filter({hasText:name}).locator('button.open').click();
    await page.getByText(msg).last().waitFor();assert.equal(await page.getByRole('slider',{name:'原文與中文草稿對照'}).count(),0);await page.locator('#minimize').click();
  }
