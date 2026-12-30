@@ -64,3 +64,11 @@ class StepwiseGuide(unittest.TestCase):
         for name in r['retired']:
             self.assertTrue((base/'images'/name).is_file())
             self.assertNotIn('images/'+name+'"',html)
+
+    def test_red_actions_explain_translation_and_navigation(self):
+        html=(Path(__file__).resolve().parents[1]/'illustrated-sop/index.html').read_text()
+        self.assertEqual(html.count('data-callout="1 選擇要翻譯的文件"'),2)
+        self.assertEqual(html.count('data-callout="2 查詢已內建的關聯詞庫"'),2)
+        self.assertEqual(html.count('data-callout="3 開啟設定"'),2)
+        for stale in ('data-callout="1 選文件"','data-callout="2 詞庫"','data-callout="3 設定"','data-callout="2 非路徑"'):
+            self.assertNotIn(stale,html)
