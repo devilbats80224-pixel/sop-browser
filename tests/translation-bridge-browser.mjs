@@ -84,7 +84,7 @@ try{
  await (await pdfTool(p,'button','翻譯翻譯')).click();
  assert.equal(await p.locator('iframe[title="離線 PDF 翻譯引擎"]').count(),0,'switching workspace must release the background engine but not the SOP page');
  const app=p.frameLocator('iframe.translation-app');
- await app.getByRole('heading',{name:'離線翻譯整份設備文件'}).waitFor({timeout:50000});
+ await app.getByRole('heading',{name:'翻譯翻譯',exact:true}).waitFor({timeout:50000});
  await app.locator('#file').waitFor({state:'attached'});
  if(shot)await p.screenshot({path:shot+'-translator.png'});
  let fullPagesMs=null;

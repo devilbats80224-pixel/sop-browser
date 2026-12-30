@@ -7,6 +7,7 @@ WORKFLOW_NAMES = tuple(n for n in WORKFLOW_CAPTURE_NAMES if n not in ('desktop-0
 ALL_NAMES = NAMES + WORKFLOW_NAMES
 LEGACY_ALL_NAMES = ALL_NAMES
 GUIDE = ('sop/index.html', 'sop/style.css', 'sop/images/01-select-desktop.png', 'sop/images/01-select-mobile.png', 'sop/images/native-desktop-remember-reopen.png', 'sop/images/native-desktop-path-settings.png', 'sop/images/webkit-remember-name.png', 'sop/images/webkit-reselect-name.png', 'sop/images/native-desktop-tree-memory.png', 'sop/images/webkit-classified.png', 'sop/images/02-search-desktop.png', 'sop/images/02-search-mobile.png', 'sop/images/03-preview-desktop.png', 'sop/images/03-preview-mobile.png', 'sop/images/desktop-minimize.png', 'sop/images/webkit-minimize.png', 'sop/images/native-desktop-multiple-preview.png', 'sop/images/webkit-dock.png', 'sop/images/desktop-01-translate.png', 'sop/images/webkit-01-translate.png', 'sop/images/desktop-slider-original.png', 'sop/images/webkit-slider-original.png', 'sop/images/desktop-slider-split.png', 'sop/images/webkit-slider-split.png', 'sop/images/desktop-slider-chinese.png', 'sop/images/webkit-slider-chinese.png', 'sop/images/desktop-region-control.png', 'sop/images/webkit-region-control.png', 'sop/images/desktop-region-selection.png', 'sop/images/webkit-region-selection.png', 'sop/images/desktop-region-result.png', 'sop/images/webkit-region-result.png', 'sop/images/desktop-03-workspace.png', 'sop/images/webkit-03-workspace.png', 'sop/images/desktop-04-file.png', 'sop/images/webkit-04-file.png', 'sop/images/desktop-05-full-preview.png', 'sop/images/webkit-05-full-preview.png', 'sop/images/desktop-06-return.png', 'sop/images/webkit-06-return.png', 'sop/images/desktop-07-restored.png', 'sop/images/webkit-07-restored.png', 'sop/images/04-favorite-desktop.png', 'sop/images/04-favorite-mobile.png')
+GUIDE += ('sop/images/sop-native-folder.png','sop/images/sop-native-file.png')
 def guide_assets(source, app_hashes):
     receipt=json.loads((source/"capture.json").read_text())
     current_guide=receipt.get("currentGuide")
@@ -17,7 +18,7 @@ def guide_assets(source, app_hashes):
     replacements={q["file"]:q for q in update["active"]}
     expected_replacements={"01-select-desktop.png","01-select-mobile.png","native-desktop-path-settings.png","native-desktop-remember-reopen.png","webkit-remember-name.png","webkit-reselect-name.png"}
     if set(replacements)!=expected_replacements or len(update["active"])!=6 or update["pairs"]!=current_guide["pairs"]+1 or update["singleMobile"]!=current_guide["singleMobile"]-1: raise ValueError("Unexpected folder screenshot scope")
-    active_names=tuple(q["file"] for q in current_guide["active"])+("native-desktop-path-settings.png",)
+    active_names=tuple(q["file"] for q in current_guide["active"])+("native-desktop-path-settings.png","sop-native-folder.png","sop-native-file.png")
     expected={"index.html","style.css","capture.json",*("images/"+n for n in active_names)}
     items=list(source.rglob("*"))
     if source.is_symlink() or any(p.is_symlink() or (not p.is_file() and not p.is_dir()) for p in items):
@@ -83,6 +84,21 @@ def guide_assets(source, app_hashes):
     simplified_replacements={q["file"]:q for q in simplified["active"]}
     if set(simplified_replacements)!=expected_replacements or len(simplified["active"])!=6:raise ValueError("Unexpected simplified library screenshot scope")
     current_captures.update(simplified_replacements)
+    stepwise=receipt.get("stepwiseGuideUpdate")
+    if not isinstance(stepwise,dict) or sha256(json.dumps(stepwise,ensure_ascii=False,sort_keys=True,separators=(",",":")).encode()).hexdigest()!="12f41955c5a6d9588dec51fcc15885f91a974c576a1d5012a232a67b55a6fb13":raise ValueError("Exact numbered guide/current native screenshot receipt mismatch")
+    fresh=stepwise["currentLibrary"]
+    fresh_replacements={q["file"]:q for q in fresh["captures"]}
+    if set(fresh_replacements)!={"native-desktop-tree-memory.png","webkit-classified.png","02-search-desktop.png","02-search-mobile.png","04-favorite-desktop.png","04-favorite-mobile.png"} or fresh["sourceSHA"]!="bff1e8332c9d8b8d0adb7d3edeb743a56c362498d70a094d9d7c8c846f9b6b67" or fresh["physicalPhone"] or fresh["externalRequests"]!=0:raise ValueError("Unexpected current actual library evidence")
+    current_captures.update(fresh_replacements)
+    native=stepwise["nativePicker"]
+    if not native["realNativeChooser"] or not native["isolatedHome"] or not native["noPrivateFiles"] or native["captures"][0]["file"]!="sop-native-folder.png":raise ValueError("Unexpected original native folder selector evidence")
+    current_captures.update({q["file"]:q for q in native["captures"] if q["file"]=="sop-native-folder.png"})
+    file_picker=stepwise["nativeFilePicker"]
+    if not file_picker["realNativeChooser"] or not file_picker["isolatedHome"] or not file_picker["noPrivateFiles"] or file_picker["fileSelected"] is not True or len(file_picker["captures"])!=1 or file_picker["captures"][0]["file"]!="sop-native-file.png":raise ValueError("Native real PDF picker confirmation missing")
+    current_captures.update({q["file"]:q for q in file_picker["captures"]})
+    peer=stepwise["peerWorkspace"]
+    if peer["formalTrackedCommit"]!="7735b6bbf49f2532a873618bc376fa68ea3c55d2" or peer["formalShellSHA"]!="aae8f9d7c5420d098020b0b35a7fb2f2209bd061141bb126bbd3eff20f5804ac" or peer["exactFormalRuntimeClaim"] is not False or peer["standalone"] is not True or peer["sourceOriginalSHA"]!="4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61" or {q["file"] for q in peer["active"]}!={"desktop-04-file.png","webkit-04-file.png","desktop-05-full-preview.png","webkit-05-full-preview.png"}:raise ValueError("Exact same-shell historical standalone guide proof mismatch")
+    current_captures.update({q["file"]:q for q in peer["active"]})
     html=(source/"index.html").read_text()
     if 'data-guide-state="verified-public-publisher-screenshots"' not in html or sorted(re.findall(r'<img[^>]+src="images/([^"]+)"',html))!=sorted(active_names): raise ValueError("Current illustrated guide incomplete")
     if html.count('class="operation-pair"')!=update["pairs"] or html.count('class="single-mobile"')!=update["singleMobile"] or html.count('<figcaption>手機操作：')!=update["pairs"]+update["singleMobile"] or re.search(r'<a[^>]+href="images/',html): raise ValueError("Current guide dual-device proof mismatch")

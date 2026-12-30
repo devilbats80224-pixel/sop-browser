@@ -96,7 +96,7 @@ p.on('pageerror',e=>errors.push(String(e)));p.on('crash',()=>console.error('Brow
  await capture('03-workspace',await pdfTool(p,'button','翻譯翻譯'),'開啟整份翻譯');await (await pdfTool(p,'button','翻譯翻譯')).click();
  assert.equal(await p.locator('iframe[title="離線 PDF 翻譯引擎"]').count(),0,'switching workspace must release the background engine but not the SOP page');
  const app=p.frameLocator('iframe.translation-app');
- await app.getByRole('heading',{name:'離線翻譯整份設備文件'}).waitFor({timeout:50000});
+ await app.getByRole('heading',{name:'翻譯翻譯',exact:true}).waitFor({timeout:50000});
  await app.locator('#file').waitFor({state:'attached'});
  if(shot){await capture('04-file',app.locator('#drop'),'放入同一份文件');await app.locator('#public-auto').evaluate(el=>{el.checked=false;el.dispatchEvent(new Event('change'));});await app.locator('#file').setInputFiles({name:'workspace-demo.pdf',mimeType:'application/pdf',buffer:await readFile(source)});await app.locator('#pdf-compare-page').locator('option:enabled').nth(2).waitFor({state:'attached',timeout:140000});assert.equal(await app.locator('#results section').count(),3);assert.match(await app.locator('#results section').nth(1).locator('[data-side=translation]').innerText(),/(?:關閉|關上|關緊)\s*閥(?:門)?/u);await app.locator('#pdf-compare-page').selectOption('2');await app.locator('#pdf-compare-stage[data-page="2"][data-ready="true"]').waitFor({state:'visible',timeout:30000});await capture('05-full-preview',app.locator('#pdf-compare-range'),'整份翻譯：原譯文對照');await capture('06-return',p.getByRole('button',{name:'SOP 檔案庫',exact:true}),'返回檔案庫');}
  let fullPagesMs=null;
