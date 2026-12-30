@@ -18,7 +18,7 @@ GUIDE=tuple(n for n in GUIDE if n.rsplit('/',1)[-1] not in DESKTOP_TOPIC_RETIRED
 LEGACY_NAMES=("legacy-office-desktop.png","legacy-office-mobile.png")
 BOOK_NAMES=("local-epub-desktop.png","local-epub-mobile.png")
 NUMBERS_NAMES=("local-numbers-desktop.png","local-numbers-mobile.png")
-GUIDE=GUIDE+tuple("sop/images/"+n for n in LEGACY_NAMES+BOOK_NAMES)
+GUIDE=GUIDE+tuple("sop/images/"+n for n in LEGACY_NAMES+BOOK_NAMES+NUMBERS_NAMES)
 
 def guide_assets(source, app_hashes):
     receipt=json.loads((source/"capture.json").read_text())
