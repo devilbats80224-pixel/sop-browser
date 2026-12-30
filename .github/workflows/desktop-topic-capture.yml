@@ -1,0 +1,33 @@
+name: Desktop topic actual native capture
+on:
+  workflow_dispatch:
+  push:
+    branches: [docs/desktop-topic-guide-20261231]
+    paths: [tests/desktop-topic-capture.mjs, .github/workflows/desktop-topic-capture.yml]
+permissions: {contents: read}
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: npm ci && npx playwright install --with-deps chromium
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb openbox xdotool imagemagick
+      - name: Public original source fixture
+        run: |
+          mkdir -p "$RUNNER_TEMP/topic-home/Documents/SOP-Public/AMAT-Endura" "$RUNNER_TEMP/topic-home/Documents/SOP-Public/AMAT-DPS" "$RUNNER_TEMP/topic-capture"
+          curl -fLsS --max-time 60 'https://www.foamtecintlwcc.com/wp-content/uploads/2022/10/amat-degas-3rd-gen.pdf' -o "$RUNNER_TEMP/topic-home/Documents/SOP-Public/AMAT-Endura/foamtec-08.pdf"
+          curl -fLsS --max-time 60 'https://www.foamtecintlwcc.com/wp-content/uploads/2022/10/amat-dps-200mm-chamber.pdf' -o "$RUNNER_TEMP/topic-home/Documents/SOP-Public/AMAT-DPS/foamtec-01.pdf"
+          echo "bff1e8332c9d8b8d0adb7d3edeb743a56c362498d70a094d9d7c8c846f9b6b67  $RUNNER_TEMP/topic-home/Documents/SOP-Public/AMAT-Endura/foamtec-08.pdf" | sha256sum -c
+          echo "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61  $RUNNER_TEMP/topic-home/Documents/SOP-Public/AMAT-DPS/foamtec-01.pdf" | sha256sum -c
+      - name: Actual headed browser native picker and dropdown
+        run: |
+          export TOPIC_HOME="$RUNNER_TEMP/topic-home" TOPIC_OUT="$RUNNER_TEMP/topic-capture"
+          xvfb-run -a -s '-screen 0 1440x1000x24' sh -c 'openbox >/dev/null 2>&1 & node tests/desktop-topic-capture.mjs'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: desktop-topic-actual, path: '${{ runner.temp }}/topic-capture', if-no-files-found: error}
