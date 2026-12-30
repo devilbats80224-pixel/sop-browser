@@ -155,3 +155,39 @@ figcaption{padding:14px 16px;font-size:16px;color:#172b3c;font-weight:700}.figur
  .operation-context .plain-mark.guide-confirmed-mobile-1-2::before{left:100%;margin-left:25px;right:auto}
  .operation-context .plain-mark.stepwise-desktop-04-file-1::before,.operation-context .plain-mark.stepwise-webkit-04-file-2::before{font-size:10px;line-height:1.1}
 }
+
+/* scoped correction from measured full control boxes in actual public-folder browser */
+.single-desktop{margin-top:12px}.single-desktop figure{margin:0}.desktop .plain-mark[class*="real-path-"]::before{font-size:12px}.mobile .plain-mark[class*="real-path-"]::before{font-size:12px}
+@media(max-width:900px){.desktop .plain-mark[class*="real-path-"]::before{font-size:8px;line-height:1.05}}
+.real-path-sop-real-path-entry-desktop-1{left:22.43286133%;top:60.93750000%;width:46.87500000%;height:3.75000000%}
+.real-path-sop-real-path-entry-desktop-1::before{left:auto;right:0;top:auto;bottom:100%;margin-bottom:2px}
+.real-path-sop-real-path-entry-desktop-2{left:22.43286133%;top:65.31250000%;width:6.71875000%;height:3.85416667%}
+.real-path-sop-real-path-entry-desktop-2::before{left:100%;right:auto;top:0;bottom:auto;margin-left:4px}
+.real-path-sop-real-path-saved-desktop-1{left:21.35864258%;top:30.02604167%;width:75.64208984%;height:1.77083333%}
+.real-path-sop-real-path-saved-desktop-1::before{left:auto;right:0;top:auto;bottom:100%;margin-bottom:2px}
+.real-path-sop-real-path-saved-desktop-2{left:21.35864258%;top:32.21354167%;width:5.78125000%;height:3.75000000%}
+.real-path-sop-real-path-saved-desktop-2::before{left:100%;right:auto;top:0;bottom:auto;margin-left:4px}
+.real-path-sop-real-path-saved-desktop-3{left:22.43286133%;top:74.11458333%;width:73.49365234%;height:2.18750000%}
+.real-path-sop-real-path-saved-desktop-3::before{left:auto;right:0;top:auto;bottom:100%;margin-bottom:2px}
+.real-path-sop-real-path-reselect-desktop-1{left:73.87573242%;top:12.56510417%;width:10.07812500%;height:3.95833333%}
+.real-path-sop-real-path-reselect-desktop-1::before{left:auto;right:0;top:auto;bottom:100%;margin-bottom:2px}
+.real-path-sop-real-path-reselect-desktop-2{left:21.35864258%;top:30.02604167%;width:75.64208984%;height:1.77083333%}
+.real-path-sop-real-path-reselect-desktop-2::before{left:auto;right:0;top:auto;bottom:100%;margin-bottom:2px}
+.real-path-sop-real-path-reselected-desktop-1{left:21.35864258%;top:30.02604167%;width:75.64208984%;height:1.77083333%}
+.real-path-sop-real-path-reselected-desktop-1::before{left:auto;right:0;top:auto;bottom:100%;margin-bottom:2px}
+.real-path-sop-real-path-reselected-desktop-2{left:21.35864258%;top:32.21354167%;width:5.78125000%;height:3.75000000%}
+.real-path-sop-real-path-reselected-desktop-2::before{left:100%;right:auto;top:0;bottom:auto;margin-left:4px}
+.real-path-sop-real-path-reselected-desktop-3{left:21.43676758%;top:68.95833333%;width:71.89208984%;height:6.56250000%}
+.real-path-sop-real-path-reselected-desktop-3::before{left:40%;right:auto;top:auto;bottom:100%;margin-bottom:2px}
+.real-path-sop-real-search-desktop-1{left:21.35864258%;top:36.79687500%;width:75.64208984%;height:5.20833333%}
+.real-path-sop-real-search-desktop-1::before{left:auto;right:0;top:auto;bottom:100%;margin-bottom:2px}
+.real-path-sop-real-search-desktop-2{left:21.43676758%;top:68.95833333%;width:71.89208984%;height:6.56250000%}
+.real-path-sop-real-search-desktop-2::before{left:40%;right:auto;top:auto;bottom:100%;margin-bottom:2px}
+.real-path-sop-real-search-mobile-1{left:3.33333333%;top:42.67069017%;width:93.33333333%;height:5.92417062%}
+.real-path-sop-real-search-mobile-1::before{left:auto;right:0;top:auto;bottom:100%;margin-bottom:2px}
+.real-path-sop-real-search-mobile-2{left:3.58974359%;top:80.67424467%;width:83.07692308%;height:6.63507109%}
+.real-path-sop-real-search-mobile-2::before{left:40%;right:auto;top:auto;bottom:100%;margin-bottom:2px}
+/* A status line is shorter than a button. Keep its actual text legible: a
+   thin inset boundary plus an outward stroke, never a thick stroke over text. */
+.single-desktop figure.desktop{max-width:none;width:100%}
+.real-path-sop-real-path-saved-desktop-1,.real-path-sop-real-path-saved-desktop-3,.real-path-sop-real-path-reselect-desktop-2,.real-path-sop-real-path-reselected-desktop-1{border-width:1px;outline:1px solid #c92026;outline-offset:1px}

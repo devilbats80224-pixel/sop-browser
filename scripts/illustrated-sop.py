@@ -8,6 +8,9 @@ ALL_NAMES = NAMES + WORKFLOW_NAMES
 LEGACY_ALL_NAMES = ALL_NAMES
 GUIDE = ('sop/index.html', 'sop/style.css', 'sop/images/01-select-desktop.png', 'sop/images/01-select-mobile.png', 'sop/images/native-desktop-remember-reopen.png', 'sop/images/native-desktop-path-settings.png', 'sop/images/webkit-remember-name.png', 'sop/images/webkit-reselect-name.png', 'sop/images/native-desktop-tree-memory.png', 'sop/images/webkit-classified.png', 'sop/images/02-search-desktop.png', 'sop/images/02-search-mobile.png', 'sop/images/03-preview-desktop.png', 'sop/images/03-preview-mobile.png', 'sop/images/desktop-minimize.png', 'sop/images/webkit-minimize.png', 'sop/images/native-desktop-multiple-preview.png', 'sop/images/webkit-dock.png', 'sop/images/desktop-01-translate.png', 'sop/images/webkit-01-translate.png', 'sop/images/desktop-slider-original.png', 'sop/images/webkit-slider-original.png', 'sop/images/desktop-slider-split.png', 'sop/images/webkit-slider-split.png', 'sop/images/desktop-slider-chinese.png', 'sop/images/webkit-slider-chinese.png', 'sop/images/desktop-region-control.png', 'sop/images/webkit-region-control.png', 'sop/images/desktop-region-selection.png', 'sop/images/webkit-region-selection.png', 'sop/images/desktop-region-result.png', 'sop/images/webkit-region-result.png', 'sop/images/desktop-03-workspace.png', 'sop/images/webkit-03-workspace.png', 'sop/images/desktop-04-file.png', 'sop/images/webkit-04-file.png', 'sop/images/desktop-05-full-preview.png', 'sop/images/webkit-05-full-preview.png', 'sop/images/desktop-06-return.png', 'sop/images/webkit-06-return.png', 'sop/images/desktop-07-restored.png', 'sop/images/webkit-07-restored.png', 'sop/images/04-favorite-desktop.png', 'sop/images/04-favorite-mobile.png')
 GUIDE += ('sop/images/sop-native-file.png',)
+RETIRED_PATH=('native-desktop-path-settings.png','native-desktop-remember-reopen.png','02-search-desktop.png','02-search-mobile.png')
+REAL_PATH_NAMES=tuple(('sop-real-path-entry-desktop.png', 'sop-real-path-saved-desktop.png', 'sop-real-path-reselect-desktop.png', 'sop-real-path-reselected-desktop.png', 'sop-real-search-desktop.png', 'sop-real-search-mobile.png'))
+GUIDE=tuple(n for n in GUIDE if n.rsplit('/',1)[-1] not in RETIRED_PATH)+tuple('sop/images/'+n for n in REAL_PATH_NAMES)
 def guide_assets(source, app_hashes):
     receipt=json.loads((source/"capture.json").read_text())
     current_guide=receipt.get("currentGuide")
@@ -19,7 +22,7 @@ def guide_assets(source, app_hashes):
     expected_replacements={"01-select-desktop.png","01-select-mobile.png","native-desktop-path-settings.png","native-desktop-remember-reopen.png","webkit-remember-name.png","webkit-reselect-name.png"}
     if set(replacements)!=expected_replacements or len(update["active"])!=6 or update["pairs"]!=current_guide["pairs"]+1 or update["singleMobile"]!=current_guide["singleMobile"]-1: raise ValueError("Unexpected folder screenshot scope")
     active_names=tuple(q["file"] for q in current_guide["active"])+("native-desktop-path-settings.png","sop-native-file.png")
-    expected={"index.html","style.css","capture.json","images/sop-native-folder.png",*("images/"+n for n in active_names)}
+    expected={"index.html","style.css","capture.json","images/sop-native-folder.png",*("images/"+n for n in active_names),*("images/"+n for n in REAL_PATH_NAMES)}
     items=list(source.rglob("*"))
     if source.is_symlink() or any(p.is_symlink() or (not p.is_file() and not p.is_dir()) for p in items):
         raise ValueError("Unexpected guide entry")
@@ -103,6 +106,18 @@ def guide_assets(source, app_hashes):
     peer=stepwise["peerWorkspace"]
     if peer["formalTrackedCommit"]!="7735b6bbf49f2532a873618bc376fa68ea3c55d2" or peer["formalShellSHA"]!="aae8f9d7c5420d098020b0b35a7fb2f2209bd061141bb126bbd3eff20f5804ac" or peer["exactFormalRuntimeClaim"] is not False or peer["standalone"] is not True or peer["sourceOriginalSHA"]!="4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61" or {q["file"] for q in peer["active"]}!={"desktop-04-file.png","webkit-04-file.png","desktop-05-full-preview.png","webkit-05-full-preview.png"}:raise ValueError("Exact same-shell historical standalone guide proof mismatch")
     current_captures.update({q["file"]:q for q in peer["active"]})
+    correction=receipt.get("realPathSearchCorrection")
+    if not isinstance(correction,dict) or sha256(json.dumps(correction,ensure_ascii=False,sort_keys=True,separators=(",",":")).encode()).hexdigest()!="7b8d63de4514e84f9b2a02c67bea5671d1055fed4fd3f5476d06522c4356e30d":raise ValueError("Exact real saved path/search receipt mismatch")
+    if correction.get("sourceSHA")!="bff1e8332c9d8b8d0adb7d3edeb743a56c362498d70a094d9d7c8c846f9b6b67" or correction.get("complete") is not True or correction.get("actualBrowserFileChooser") is not True or correction.get("sameRealFolderReselected") is not True or correction.get("fallbackManualReconfirmed") is not True or correction.get("copyButtonEnabled") is not True or correction.get("noPrivateFiles") is not True or correction.get("externalRequests")!=0:raise ValueError("Real selected public directory and saved path proof missing")
+    if any(fresh["app"]["sha256"].get(k)!=v for k,v in correction["sourceApp"].items()):raise ValueError("Captured app differs from exact verified current app")
+    if tuple(correction["retired"])!=RETIRED_PATH or {q["file"] for q in correction["captures"]}!=set(REAL_PATH_NAMES):raise ValueError("Unexpected path/search correction scope")
+    # Historical pixels remain pinned and preserved, but misleading panels no
+    # longer ship. Only the six corrected actual captures are newly active.
+    for name in RETIRED_PATH:
+        q=current_captures[name];raw=(source/"images"/name).read_bytes()
+        if len(raw)!=q["bytes"] or sha256(raw).hexdigest()!=q["sha256"]:raise ValueError("Retired exact capture evidence changed: "+name)
+    current_captures.update({q["file"]:q for q in correction["captures"]})
+    active_names=tuple(n for n in active_names if n not in RETIRED_PATH)+REAL_PATH_NAMES
     html=(source/"index.html").read_text()
     if 'data-guide-state="verified-public-publisher-screenshots"' not in html or sorted(re.findall(r'<img[^>]+src="images/([^"]+)"',html))!=sorted(active_names): raise ValueError("Current illustrated guide incomplete")
     if html.count('class="operation-pair"')!=update["pairs"] or html.count('class="single-mobile"')!=update["singleMobile"] or html.count('<figcaption>手機操作：')!=update["pairs"]+update["singleMobile"] or re.search(r'<a[^>]+href="images/',html): raise ValueError("Current guide dual-device proof mismatch")
