@@ -194,3 +194,61 @@ figcaption{padding:14px 16px;font-size:16px;color:#172b3c;font-weight:700}.figur
 
 /* At phone-size, the real desktop screenshot's settings button has only the right gutter. Wrap there, not across the file selector. */
 @media(max-width:500px){.operation-context .plain-mark.stepwise-desktop-04-file-2::before{width:32px;max-width:32px;white-space:normal;line-height:1.15;text-align:left}}
+
+/* Each published guide mode has its own table of contents and instructions.
+   Anchor selection is explicit and survives refresh without local storage. */
+.guide-mode-switch{display:flex;justify-content:center;gap:8px;position:relative;background:#f4f7fb;padding:10px;border-radius:12px;}
+.guide-mode-switch a{display:inline-block;font-weight:700;padding:10px 24px;border:1px solid #a6b9c9;border-radius:10px;color:#193c4b;background:white;text-decoration:none}
+.guide-mode-switch a:focus-visible{outline:3px solid #075e63;outline-offset:3px}
+.mode-mobile{display:none}
+.desktop-mode-link{background:#156c65!important;color:#fff!important}
+@media(max-width:760px){.mode-desktop{display:none}.mode-mobile{display:block}.guide-mode-switch .desktop-mode-link{background:#fff!important;color:#193c4b!important}.guide-mode-switch .mobile-mode-link{background:#156c65!important;color:#fff!important}}
+body:has(#guide-desktop:target,#guide-desktop :target) .mode-desktop{display:block}
+body:has(#guide-desktop:target,#guide-desktop :target) .mode-mobile{display:none}
+body:has(#guide-mobile:target,#guide-mobile :target) .mode-mobile{display:block}
+body:has(#guide-mobile:target,#guide-mobile :target) .mode-desktop{display:none}
+body:has(#guide-desktop:target,#guide-desktop :target) .guide-mode-switch .desktop-mode-link,body:has(#guide-mobile:target,#guide-mobile :target) .guide-mode-switch .mobile-mode-link{background:#156c65!important;color:#fff!important}
+body:has(#guide-mobile:target,#guide-mobile :target) .guide-mode-switch .desktop-mode-link,body:has(#guide-desktop:target,#guide-desktop :target) .guide-mode-switch .mobile-mode-link{background:#fff!important;color:#193c4b!important}
+.guide-mode,.guide-mode .step,.guide-mode .topic{scroll-margin-top:76px}
+.topic{border-top:2px solid #d4dde6;padding-top:14px;margin-top:22px;break-inside:avoid}
+.topic h3{font-size:1.35rem;color:#172635;margin:0 0 8px}
+.topic-actions{color:#151515;font-weight:500;line-height:1.55;margin:0 0 14px;padding-left:30px}
+.topic-actions li{margin:4px 0}
+.topic-images{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:10px}
+.topic-images figure{margin:0;max-width:none;width:100%}
+.mode-mobile .topic-images figure{max-width:440px;justify-self:center}
+.mode-desktop .topic-images .figure-actions{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+@media(min-width:1150px){.topic-images{grid-template-columns:minmax(0,1fr)}}
+@media print{.guide-mode-switch{display:none}.topic{break-inside:auto}.topic-images figure{break-inside:avoid}}
+/* At narrower widths the same topic keeps its full contextual images stacked.
+   Only side-by-side when a wide display can preserve the original UI legibility. */
+@media(min-width:1720px){
+ .wrap{max-width:1680px}
+ .mode-desktop .topic-images:has(>figure:nth-child(2)){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media print{
+ .mode-desktop .topic{break-before:page}
+ .mode-desktop .topic-actions{break-after:avoid}
+ .mode-desktop .topic-images{display:block}
+ .mode-desktop .topic-images figure{margin:8px 0}
+}
+
+.topic-root-native-2::before{top:100%;bottom:auto}
+.topic-root-native-3::before{top:100%;bottom:auto}
+
+.topic-root-open-1{left:76.44531250%;top:13.15717415%;width:8.95833333%;height:4.16210296%}
+.topic-root-native-2{left:38.95833333%;top:10.20000000%;width:6.66666667%;height:3.40000000%}
+.topic-root-native-3{left:22.29166667%;top:16.70000000%;width:7.29166667%;height:4.60000000%}
+.topic-root-native-4{left:82.56944444%;top:87.80000000%;width:5.97222222%;height:3.50000000%}
+.topic-root-permission-5{left:56.38888889%;top:19.50000000%;width:7.77777778%;height:3.80000000%}
+.topic-tree-loaded-1{left:1.25000000%;top:38.95810515%;width:13.81944444%;height:13.80065717%}
+.topic-tree-loaded-2{left:19.31857639%;top:50.38335159%;width:28.47222222%;height:3.94304491%}
+.topic-dropdown-open-3{left:19.30555556%;top:58.30000000%;width:28.47222222%;height:7.60000000%}
+.topic-folder-filtered-4{left:19.30555556%;top:68.01752464%;width:77.63888889%;height:6.68127054%}
+.topic-tree-loaded-1::before{top:100%;bottom:auto;left:0;right:auto}
+.topic-tree-loaded-2::before{left:100%;right:auto;top:0;bottom:auto}
+.topic-dropdown-open-3::before{left:100%;right:auto;top:0;bottom:auto}
+.topic-folder-filtered-4::before{top:100%;bottom:auto}
+
+.operation-context .plain-mark.topic-tree-loaded-2::before,.operation-context .plain-mark.topic-dropdown-open-3::before{left:100%;right:auto;top:0;bottom:auto}
+.operation-context .plain-mark.topic-tree-loaded-1::before{left:0;right:auto;top:100%;bottom:auto;max-width:100%;white-space:normal}

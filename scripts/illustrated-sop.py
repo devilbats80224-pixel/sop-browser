@@ -11,6 +11,10 @@ GUIDE += ('sop/images/sop-native-file.png',)
 RETIRED_PATH=('native-desktop-path-settings.png','native-desktop-remember-reopen.png','02-search-desktop.png','02-search-mobile.png')
 REAL_PATH_NAMES=tuple(('sop-real-path-entry-desktop.png', 'sop-real-path-saved-desktop.png', 'sop-real-path-reselect-desktop.png', 'sop-real-path-reselected-desktop.png', 'sop-real-search-desktop.png', 'sop-real-search-mobile.png'))
 GUIDE=tuple(n for n in GUIDE if n.rsplit('/',1)[-1] not in RETIRED_PATH)+tuple('sop/images/'+n for n in REAL_PATH_NAMES)
+DESKTOP_TOPIC_RETIRED=('01-select-desktop.png','native-desktop-tree-memory.png')
+DESKTOP_TOPIC_NAMES=('topic-root-open.png','topic-root-native.png','topic-root-permission.png','topic-tree-loaded.png','topic-dropdown-open.png','topic-folder-filtered.png')
+GUIDE=tuple(n for n in GUIDE if n.rsplit('/',1)[-1] not in DESKTOP_TOPIC_RETIRED)+tuple('sop/images/'+n for n in DESKTOP_TOPIC_NAMES)
+
 def guide_assets(source, app_hashes):
     receipt=json.loads((source/"capture.json").read_text())
     current_guide=receipt.get("currentGuide")
@@ -22,7 +26,7 @@ def guide_assets(source, app_hashes):
     expected_replacements={"01-select-desktop.png","01-select-mobile.png","native-desktop-path-settings.png","native-desktop-remember-reopen.png","webkit-remember-name.png","webkit-reselect-name.png"}
     if set(replacements)!=expected_replacements or len(update["active"])!=6 or update["pairs"]!=current_guide["pairs"]+1 or update["singleMobile"]!=current_guide["singleMobile"]-1: raise ValueError("Unexpected folder screenshot scope")
     active_names=tuple(q["file"] for q in current_guide["active"])+("native-desktop-path-settings.png","sop-native-file.png")
-    expected={"index.html","style.css","capture.json","images/sop-native-folder.png",*("images/"+n for n in active_names),*("images/"+n for n in REAL_PATH_NAMES)}
+    expected={"index.html","style.css","capture.json","images/sop-native-folder.png",*("images/"+n for n in active_names),*("images/"+n for n in REAL_PATH_NAMES),*("images/"+n for n in DESKTOP_TOPIC_NAMES)}
     items=list(source.rglob("*"))
     if source.is_symlink() or any(p.is_symlink() or (not p.is_file() and not p.is_dir()) for p in items):
         raise ValueError("Unexpected guide entry")
@@ -118,9 +122,22 @@ def guide_assets(source, app_hashes):
         if len(raw)!=q["bytes"] or sha256(raw).hexdigest()!=q["sha256"]:raise ValueError("Retired exact capture evidence changed: "+name)
     current_captures.update({q["file"]:q for q in correction["captures"]})
     active_names=tuple(n for n in active_names if n not in RETIRED_PATH)+REAL_PATH_NAMES
+    topic=receipt.get("desktopTopicUpdate")
+    if not isinstance(topic,dict) or sha256(json.dumps(topic,ensure_ascii=False,sort_keys=True,separators=(",",":")).encode()).hexdigest()!="4d20f2e6ce30a32b49fba72b5d029ed841eb836c659a66716c9b462e484ff780":raise ValueError("Exact native desktop topic receipt mismatch")
+    if topic["formalShellSHA"]!="b03e80036aba339d84de48b5fb8928105415dd3229ff0812c8561043dbc3d6fd" or not all(topic[k] is True for k in ("realNative","isolatedHome","noPrivateFiles")) or tuple(topic["retired"])!=DESKTOP_TOPIC_RETIRED:raise ValueError("No genuine scoped current formal folder proof")
+    new={q["file"]:q for q in topic["captures"]}
+    if set(new)!=set(DESKTOP_TOPIC_NAMES) or new["topic-dropdown-open.png"]["options"]!=["全部資料夾","01-Guide","02-License"] or new["topic-folder-filtered.png"]["selected"]!="01-Guide" or new["topic-folder-filtered.png"]["visibleGuide"] is not True:raise ValueError("Actual expanded and selected folder result missing")
+    for name in DESKTOP_TOPIC_RETIRED:
+        q=current_captures[name];raw=(source/"images"/name).read_bytes()
+        if len(raw)!=q["bytes"] or sha256(raw).hexdigest()!=q["sha256"]:raise ValueError("Retired exact desktop topic evidence changed: "+name)
+    current_captures.update(new)
+    active_names=tuple(n for n in active_names if n not in DESKTOP_TOPIC_RETIRED)+DESKTOP_TOPIC_NAMES
     html=(source/"index.html").read_text()
     if 'data-guide-state="verified-public-publisher-screenshots"' not in html or sorted(re.findall(r'<img[^>]+src="images/([^"]+)"',html))!=sorted(active_names): raise ValueError("Current illustrated guide incomplete")
-    if html.count('class="operation-pair"')!=update["pairs"] or html.count('class="single-mobile"')!=update["singleMobile"] or html.count('<figcaption>手機操作：')!=update["pairs"]+update["singleMobile"] or re.search(r'<a[^>]+href="images/',html): raise ValueError("Current guide dual-device proof mismatch")
+    desktop=html.split('id="guide-desktop"',1)[1].split('id="guide-mobile"',1)[0]
+    mobile=html.split('id="guide-mobile"',1)[1]
+    if 'class="guide-mode-switch"' not in html or 'class="panel toc"' not in desktop or 'class="panel toc"' not in mobile or 'class="mobile"' in desktop or 'class="desktop"' in mobile or 'class="native-picker"' in mobile or re.search(r'<a[^>]+href="images/',html): raise ValueError("Independent guide mode proof mismatch")
+    if desktop.count('class="topic-actions"')<8 or mobile.count('<figcaption>手機操作：')!=update["pairs"]+update["singleMobile"]: raise ValueError("Complete topic and mobile guide coverage required")
     ids=['01-select','02-search','03-preview','04-multiple','05-translation','06-region','07-workspace','04-remember']
     order=[html.index('id="'+i+'"') for i in ids]
     if order!=sorted(order): raise ValueError("Library-first workflow order required")

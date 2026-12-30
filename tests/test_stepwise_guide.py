@@ -5,28 +5,48 @@ class StepwiseGuide(unittest.TestCase):
     def test_numbered_actions_are_adjacent(self):
         html=(Path(__file__).resolve().parents[1]/'illustrated-sop/index.html').read_text()
         figures=re.findall(r'<figure[^>]*>(.*?)</figure>',html,re.S)
-        self.assertEqual(len(figures),45)
+        self.assertEqual(len(figures),49)
         for figure in figures:
             with self.subTest(image=re.search(r'images/([^"]+)',figure).group(1)):
                 marks=re.findall(r'data-mark="(\d+)"',figure)
                 actions=re.findall(r'data-action-number="(\d+)"',figure)
                 self.assertTrue(marks)
                 self.assertEqual(sorted(marks,key=int),actions)
-                self.assertEqual(actions,[str(i+1) for i in range(len(actions))])
+                self.assertEqual(actions,[str(i+int(actions[0])) for i in range(len(actions))])
                 callouts=re.findall(r'data-callout="(\d+) ([^"]+)"',figure)
                 self.assertEqual(sorted((q[0] for q in callouts),key=int),actions)
                 self.assertTrue(all(re.search(r'[\u4e00-\u9fff]',q[1]) for q in callouts))
-                self.assertRegex(figure,r'<figcaption>[^<]*<ol class="figure-actions">')
+                self.assertRegex(figure,r'<figcaption>[^<]*<ol class="figure-actions"(?: aria-label="[^"]+")?>')
 
-    def test_one_real_system_picker_for_both_choices(self):
+    def test_topic_mode_independent_navigation_and_numbering(self):
+        html=(Path(__file__).resolve().parents[1]/'illustrated-sop/index.html').read_text()
+        desktop=html.split('id="guide-desktop"',1)[1].split('id="guide-mobile"',1)[0]
+        mobile=html.split('id="guide-mobile"',1)[1]
+        self.assertNotIn('class="mobile"',desktop)
+        self.assertNotIn('class="desktop"',mobile)
+        for panel,prefix in ((desktop,''),(mobile,'m-')):
+            hrefs=re.findall(r'href="#([^"]+)"',panel)
+            self.assertEqual(len(hrefs),8)
+            self.assertTrue(all(f'id="{h}"' in panel and h.startswith(prefix) for h in hrefs))
+        for t in re.findall(r'<section class="topic".*?</section>',desktop,re.S):
+            steps=re.search(r'<ol class="topic-actions">(.*?)</ol>',t,re.S).group(1)
+            count=steps.count('<li>')
+            marknums=[int(x) for x in re.findall(r'data-mark="(\d+)"',t)]
+            self.assertEqual(sorted(marknums),list(range(1,count+1)))
+            self.assertLessEqual(t.count('<figure'),3,"Dense topics require readable continuation")
+
+    def test_distinct_real_folder_and_file_chooser(self):
         base=Path(__file__).resolve().parents[1]/'illustrated-sop'
         html=(base/'index.html').read_text()
         figures=re.findall(r'<figure class="native-picker">.*?</figure>',html,re.S)
         self.assertEqual(len(figures),1,"The identical system chooser interaction must not be taught twice")
         self.assertIn('sop-native-file.png',figures[0])
-        self.assertIn('選擇本機資料夾',figures[0]); self.assertIn('改選檔案',figures[0])
+        self.assertNotIn('選擇本機資料夾',figures[0]); self.assertIn('改選檔案',figures[0])
         self.assertIn('Open／開啟',figures[0])
         self.assertNotIn('sop-native-folder.png',html)
+        self.assertIn('topic-root-native.png',html)
+        self.assertIn('topic-dropdown-open.png',html)
+        self.assertIn('topic-folder-filtered.png',html)
         self.assertTrue((base/'images/sop-native-folder.png').is_file(),"Preserve original capture evidence")
     def test_peer_workspace_uses_actual_same_shell_without_formal_runtime_claim(self):
         base=Path(__file__).resolve().parents[1]/'illustrated-sop'
@@ -67,8 +87,8 @@ class StepwiseGuide(unittest.TestCase):
 
     def test_red_actions_explain_translation_and_navigation(self):
         html=(Path(__file__).resolve().parents[1]/'illustrated-sop/index.html').read_text()
-        self.assertEqual(html.count('data-callout="1 選擇要翻譯的文件"'),2)
-        self.assertEqual(html.count('data-callout="2 查詢已內建的關聯詞庫"'),2)
-        self.assertEqual(html.count('data-callout="3 開啟設定"'),2)
+        self.assertEqual(len(re.findall(r'data-callout="\d+ 選擇要翻譯的文件"',html)),2)
+        self.assertEqual(len(re.findall(r'data-callout="\d+ 查詢已內建的關聯詞庫"',html)),2)
+        self.assertEqual(len(re.findall(r'data-callout="\d+ 開啟設定"',html)),2)
         for stale in ('data-callout="1 選文件"','data-callout="2 詞庫"','data-callout="3 設定"','data-callout="2 非路徑"'):
             self.assertNotIn(stale,html)
