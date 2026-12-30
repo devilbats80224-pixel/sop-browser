@@ -22,7 +22,7 @@ jobs:
           npm ci
           npx playwright install chromium
           sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb openbox xdotool imagemagick
+          sudo apt-get install -y -qq xvfb openbox xdotool imagemagick tesseract-ocr
           python3 scripts/build-pages.py "$RUNNER_TEMP/sop-pages" --commit "$GITHUB_SHA"
           home="$RUNNER_TEMP/SOP-Guide-Home"
           mkdir -p "$home/Documents/SOP-Public" "$home/Downloads" "$home/.config" "$RUNNER_TEMP/native-picker"
