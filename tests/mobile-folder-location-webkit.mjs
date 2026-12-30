@@ -94,7 +94,14 @@ try{
  await p.evaluate(()=>{localStorage.setItem('sop-favorites','["keep"]');localStorage.setItem('translator-sentinel','unchanged');});
  await p.locator('[data-storage-clear="folder"]').check();await at('sop-storage-clear').click();await at('sop-storage-apply').click();
  assert.equal(await state(),null);assert.equal(await p.evaluate(()=>localStorage.getItem('sop-favorites')),'["keep"]');assert.equal(await p.evaluate(()=>localStorage.getItem('translator-sentinel')),'unchanged');
- assert.equal(await p.locator('.card').count(),1,'Clear location never removes selected file access or originals');
+ assert.equal(await p.locator('.card').count(),0,'Confirmed folder clear unloads current mobile file list');
+ assert.equal(await p.locator('#folder-select option').count(),1,'Confirmed folder clear unloads mobile folder tree');
+ assert.equal(await at('copy-folder-path').isVisible(),false);assert.equal(await at('mobile-folder-provider').inputValue(),'');
+ assert.equal(await readFile(join(roots[2],'source-2.txt'),'utf8'),'synthetic file 2','Original source file remains intact');
+ // A live selected folder can be unloaded even without a persisted path.
+ await select(roots[2],'source-2');await p.locator('[data-storage-clear="folder"]').check();await at('sop-storage-clear').click();await at('sop-storage-apply').click();
+ assert.equal(await p.locator('.card').count(),0);assert.equal(await state(),null);
+ assert.equal(await readFile(join(roots[2],'source-2.txt'),'utf8'),'synthetic file 2');
  assert.deepEqual(await p.evaluate(()=>copyObservations.map(x=>x.value)),['iCloud Drive／Downloads'],'After reload only previously confirmed logical location is copied; relative names never are');
  assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
  await context.close();console.log('Actual iPhone WebKit Files app logical location, clipboard, same-name confirmation and local-only clear passed');
