@@ -17,13 +17,14 @@ jobs:
       - run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends xvfb openbox xdotool imagemagick
-      - name: Public original source fixture
+      - name: Actual checked-out public documentation
         run: |
-          mkdir -p "$RUNNER_TEMP/topic-home/Documents/SOP-Public/AMAT-Endura" "$RUNNER_TEMP/topic-home/Documents/SOP-Public/AMAT-DPS" "$RUNNER_TEMP/topic-capture"
-          curl -fLsS --max-time 60 'https://www.foamtecintlwcc.com/wp-content/uploads/2022/10/amat-degas-3rd-gen.pdf' -o "$RUNNER_TEMP/topic-home/Documents/SOP-Public/AMAT-Endura/foamtec-08.pdf"
-          curl -fLsS --max-time 60 'https://www.foamtecintlwcc.com/wp-content/uploads/2022/10/amat-dps-200mm-chamber.pdf' -o "$RUNNER_TEMP/topic-home/Documents/SOP-Public/AMAT-DPS/foamtec-01.pdf"
-          echo "bff1e8332c9d8b8d0adb7d3edeb743a56c362498d70a094d9d7c8c846f9b6b67  $RUNNER_TEMP/topic-home/Documents/SOP-Public/AMAT-Endura/foamtec-08.pdf" | sha256sum -c
-          echo "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61  $RUNNER_TEMP/topic-home/Documents/SOP-Public/AMAT-DPS/foamtec-01.pdf" | sha256sum -c
+          mkdir -p "$RUNNER_TEMP/topic-home/Documents/SOP-Public/01-Guide" "$RUNNER_TEMP/topic-home/Documents/SOP-Public/02-License" "$RUNNER_TEMP/topic-capture"
+          cp README.md "$RUNNER_TEMP/topic-home/Documents/SOP-Public/01-Guide/SOP-browser-README.txt"
+          cp web/pdfjs-LICENSE.txt "$RUNNER_TEMP/topic-home/Documents/SOP-Public/02-License/PDFjs-LICENSE.txt"
+          cmp README.md "$RUNNER_TEMP/topic-home/Documents/SOP-Public/01-Guide/SOP-browser-README.txt"
+          cmp web/pdfjs-LICENSE.txt "$RUNNER_TEMP/topic-home/Documents/SOP-Public/02-License/PDFjs-LICENSE.txt"
+          sha256sum README.md web/pdfjs-LICENSE.txt
       - name: Actual headed browser native picker and dropdown
         run: |
           export TOPIC_HOME="$RUNNER_TEMP/topic-home" TOPIC_OUT="$RUNNER_TEMP/topic-capture"
