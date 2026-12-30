@@ -32,6 +32,7 @@ try{
  const capture=process.env.SOP_LEGACY_CAPTURE_DIR;
  if(capture)await mkdir(capture,{recursive:true});
  const results=[];
+ const close=async()=>{if(await page.locator('#close').isVisible())await page.locator('#close').click();else{await page.locator('#office-overflow summary').click();await page.locator('#office-overflow-actions').getByRole('button',{name:'關閉這份預覽',exact:true}).click();}assert.equal(await page.locator('.document-panel:not([hidden]) iframe.advanced-office-reader').count(),0);};
  for(const file of fixtures){
   const name=basename(file).replace(/\.[^.]+$/,'');phase=name;
   await page.getByRole('button',{name:'預覽 '+name,exact:true}).click();
@@ -45,14 +46,14 @@ try{
   assert.match(await frame.locator('#status').textContent(),/唯讀.*未執行巨集/u);
   const n=Number(await frame.locator('body').getAttribute('data-count'));assert.ok(n>=1);
   if(name==='vba-user-function'){assert.equal(n,3);await frame.locator('#next').click();await frame.locator('body[data-page="2"]').waitFor();await frame.locator('#prev').click();await frame.locator('body[data-page="1"]').waitFor();}
-  if(name==='macro'){const bb=await canvas.boundingBox();await page.mouse.click(bb.x+bb.width/2,bb.y+bb.height*.72);assert.equal(await page.locator('dialog').count(),0,'Do not execute macro button');}
+  if(name==='macro'){const bb=await canvas.boundingBox();await (ios?page.touchscreen.tap(bb.x+bb.width/2,bb.y+bb.height*.72):page.mouse.click(bb.x+bb.width/2,bb.y+bb.height*.72));assert.equal(await page.locator('dialog').count(),0,'Do not execute macro button');}
   if(capture)await page.screenshot({path:join(capture,(ios?'webkit-':'desktop-')+name+'.png')});
   results.push({name,pages:n,ink:proof.ink,dark:proof.dark});
-  await page.locator('#close').click();
+  await close();
  }
  // Invalid source must not produce a successful blank frame or generic download.
  phase='invalid file';await page.locator('#single-files').setInputFiles({name:'broken.doc',mimeType:'application/msword',buffer:Buffer.from('not an Office document')});
- await page.getByRole('button',{name:'預覽 broken',exact:true}).click();await page.frameLocator('.advanced-office-reader').locator('body[data-failed]').waitFor({timeout:45000});await page.locator('#close').click();
+ await page.getByRole('button',{name:'預覽 broken',exact:true}).click();await page.frameLocator('.advanced-office-reader').locator('body[data-failed]').waitFor({timeout:45000});await close();
  if(!ios){
   phase='offline warm engine';await context.setOffline(true);await page.locator('#single-files').setInputFiles(fixtures[0]);await page.getByRole('button',{name:'預覽 changes-in-footnote',exact:true}).click();await page.frameLocator('.advanced-office-reader').locator('body[data-ready]').waitFor({timeout:45000});await context.setOffline(false);
  }
