@@ -5586,6 +5586,449 @@
       ],
       "artifactId": 18213714892,
       "artifactSHA": "f48b06fdb40d9af314b01e9943ecd227419e8c5ca617a95e14e91ae3e9d51d84"
-    }
+    },
+    "directChineseCallouts": [
+      {
+        "file": "01-select-desktop.png",
+        "number": 1,
+        "short": "選擇資料夾",
+        "align": "end",
+        "nearBox": true
+      },
+      {
+        "file": "01-select-mobile.png",
+        "number": 1,
+        "short": "選擇資料夾",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "sop-native-folder.png",
+        "number": 1,
+        "short": "選資料夾位置",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "sop-native-folder.png",
+        "number": 2,
+        "short": "開啟資料夾",
+        "align": "end",
+        "nearBox": true
+      },
+      {
+        "file": "sop-native-file.png",
+        "number": 1,
+        "short": "選擇手冊檔案",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "sop-native-file.png",
+        "number": 2,
+        "short": "開啟檔案",
+        "align": "end",
+        "nearBox": true
+      },
+      {
+        "file": "native-desktop-path-settings.png",
+        "number": 3,
+        "short": "核對／複製路徑",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "native-desktop-path-settings.png",
+        "number": 1,
+        "short": "貼上完整路徑",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "native-desktop-path-settings.png",
+        "number": 2,
+        "short": "儲存路徑",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "webkit-remember-name.png",
+        "number": 1,
+        "short": "確認資料夾名稱",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "webkit-remember-name.png",
+        "number": 2,
+        "short": "名稱不是路徑",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "webkit-remember-name.png",
+        "number": 3,
+        "short": "選位置",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "webkit-remember-name.png",
+        "number": 4,
+        "short": "填子路徑",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "native-desktop-remember-reopen.png",
+        "number": 1,
+        "short": "重新選取資料夾",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "native-desktop-remember-reopen.png",
+        "number": 2,
+        "short": "核對已記住路徑",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "webkit-reselect-name.png",
+        "number": 1,
+        "short": "核對實際位置",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "webkit-reselect-name.png",
+        "number": 2,
+        "short": "複製路徑",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "webkit-reselect-name.png",
+        "number": 3,
+        "short": "檔案位置",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "webkit-reselect-name.png",
+        "number": 4,
+        "short": "記住位置",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "native-desktop-tree-memory.png",
+        "number": 1,
+        "short": "選機型／腔室",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "native-desktop-tree-memory.png",
+        "number": 2,
+        "short": "輸入關鍵字",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "native-desktop-tree-memory.png",
+        "number": 3,
+        "short": "點文件預覽",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "webkit-classified.png",
+        "number": 1,
+        "short": "選擇腔室",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "webkit-classified.png",
+        "number": 2,
+        "short": "點文件預覽",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "02-search-desktop.png",
+        "number": 1,
+        "short": "輸入文件名稱",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "02-search-desktop.png",
+        "number": 2,
+        "short": "開啟搜尋結果",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "02-search-mobile.png",
+        "number": 1,
+        "short": "輸入文件名稱",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "02-search-mobile.png",
+        "number": 2,
+        "short": "開啟搜尋結果",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "03-preview-desktop.png",
+        "number": 1,
+        "short": "適合整頁",
+        "align": "end",
+        "nearBox": true
+      },
+      {
+        "file": "03-preview-mobile.png",
+        "number": 1,
+        "short": "適合整頁",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "desktop-minimize.png",
+        "number": 1,
+        "short": "縮小預覽",
+        "align": "end",
+        "nearBox": true
+      },
+      {
+        "file": "webkit-minimize.png",
+        "number": 1,
+        "short": "縮小預覽",
+        "align": "end",
+        "nearBox": true
+      },
+      {
+        "file": "native-desktop-multiple-preview.png",
+        "number": 1,
+        "short": "切換已開文件",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "webkit-dock.png",
+        "number": 1,
+        "short": "切換已開文件",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "desktop-01-translate.png",
+        "number": 1,
+        "short": "翻成中文",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "webkit-01-translate.png",
+        "number": 1,
+        "short": "翻成中文",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "desktop-slider-original.png",
+        "number": 1,
+        "short": "滑桿到最左",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "webkit-slider-original.png",
+        "number": 1,
+        "short": "滑桿到最左",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "desktop-slider-split.png",
+        "number": 1,
+        "short": "滑桿到中間",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "webkit-slider-split.png",
+        "number": 1,
+        "short": "滑桿到中間",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "desktop-slider-chinese.png",
+        "number": 1,
+        "short": "滑桿到最右",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "webkit-slider-chinese.png",
+        "number": 1,
+        "short": "滑桿到最右",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "desktop-region-control.png",
+        "number": 1,
+        "short": "啟用框選翻譯",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "webkit-region-control.png",
+        "number": 1,
+        "short": "啟用框選翻譯",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "desktop-region-selection.png",
+        "number": 1,
+        "short": "拖曳框選文字",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "webkit-region-selection.png",
+        "number": 1,
+        "short": "手指拖曳框選",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "desktop-region-result.png",
+        "number": 1,
+        "short": "撤銷譯圖",
+        "align": "end",
+        "nearBox": true
+      },
+      {
+        "file": "webkit-region-result.png",
+        "number": 1,
+        "short": "撤銷譯圖",
+        "align": "end",
+        "nearBox": true
+      },
+      {
+        "file": "desktop-03-workspace.png",
+        "number": 1,
+        "short": "開啟翻譯工作區",
+        "align": "end",
+        "nearBox": true
+      },
+      {
+        "file": "webkit-03-workspace.png",
+        "number": 1,
+        "short": "開啟翻譯工作區",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "desktop-04-file.png",
+        "number": 1,
+        "short": "選擇同一份文件",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "webkit-04-file.png",
+        "number": 1,
+        "short": "選擇同一份文件",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "desktop-05-full-preview.png",
+        "number": 1,
+        "short": "拖曳比較原譯文",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "webkit-05-full-preview.png",
+        "number": 1,
+        "short": "拖曳比較原譯文",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "desktop-06-return.png",
+        "number": 1,
+        "short": "返回 SOP 檔案庫",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "webkit-06-return.png",
+        "number": 1,
+        "short": "返回 SOP 檔案庫",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "desktop-07-restored.png",
+        "number": 1,
+        "short": "核對原先頁碼",
+        "align": "restored",
+        "nearBox": true
+      },
+      {
+        "file": "desktop-07-restored.png",
+        "number": 2,
+        "short": "切回原文",
+        "align": "restored",
+        "nearBox": true
+      },
+      {
+        "file": "desktop-07-restored.png",
+        "number": 3,
+        "short": "拖曳原譯文",
+        "align": "restored",
+        "nearBox": true
+      },
+      {
+        "file": "webkit-07-restored.png",
+        "number": 1,
+        "short": "核對原先頁碼",
+        "align": "restored",
+        "nearBox": true
+      },
+      {
+        "file": "webkit-07-restored.png",
+        "number": 2,
+        "short": "切回原文",
+        "align": "restored",
+        "nearBox": true
+      },
+      {
+        "file": "04-favorite-desktop.png",
+        "number": 1,
+        "short": "加入／取消收藏",
+        "align": "end",
+        "nearBox": true
+      },
+      {
+        "file": "04-favorite-mobile.png",
+        "number": 1,
+        "short": "加入／取消收藏",
+        "align": "end",
+        "nearBox": true
+      }
+    ]
   }
 }

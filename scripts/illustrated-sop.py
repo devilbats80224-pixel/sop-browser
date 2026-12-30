@@ -85,7 +85,7 @@ def guide_assets(source, app_hashes):
     if set(simplified_replacements)!=expected_replacements or len(simplified["active"])!=6:raise ValueError("Unexpected simplified library screenshot scope")
     current_captures.update(simplified_replacements)
     stepwise=receipt.get("stepwiseGuideUpdate")
-    if not isinstance(stepwise,dict) or sha256(json.dumps(stepwise,ensure_ascii=False,sort_keys=True,separators=(",",":")).encode()).hexdigest()!="5159bb6b4c54ed2827ae1f330eb5b66288bcab93cf9f527a25da292e6ff4b541":raise ValueError("Exact numbered guide/current native screenshot receipt mismatch")
+    if not isinstance(stepwise,dict) or sha256(json.dumps(stepwise,ensure_ascii=False,sort_keys=True,separators=(",",":")).encode()).hexdigest()!="7c1eaa41295ab03fefbd650d4c8377600a35ff763679dd9ba0359e3e9428650c":raise ValueError("Exact numbered guide/current native screenshot receipt mismatch")
     fresh=stepwise["currentLibrary"]
     fresh_replacements={q["file"]:q for q in fresh["captures"]}
     if set(fresh_replacements)!={"native-desktop-tree-memory.png","webkit-classified.png","02-search-desktop.png","02-search-mobile.png","04-favorite-desktop.png","04-favorite-mobile.png"} or fresh["sourceSHA"]!="bff1e8332c9d8b8d0adb7d3edeb743a56c362498d70a094d9d7c8c846f9b6b67" or fresh["physicalPhone"] or fresh["externalRequests"]!=0:raise ValueError("Unexpected current actual library evidence")

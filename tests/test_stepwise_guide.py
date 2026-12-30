@@ -13,4 +13,7 @@ class StepwiseGuide(unittest.TestCase):
                 self.assertTrue(marks)
                 self.assertEqual(sorted(marks,key=int),actions)
                 self.assertEqual(actions,[str(i+1) for i in range(len(actions))])
+                callouts=re.findall(r'data-callout="(\d+) ([^"]+)"',figure)
+                self.assertEqual(sorted((q[0] for q in callouts),key=int),actions)
+                self.assertTrue(all(re.search(r'[\u4e00-\u9fff]',q[1]) for q in callouts))
                 self.assertRegex(figure,r'<figcaption>[^<]*<ol class="figure-actions">')
