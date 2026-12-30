@@ -7,7 +7,7 @@ WORKFLOW_NAMES = tuple(n for n in WORKFLOW_CAPTURE_NAMES if n not in ('desktop-0
 ALL_NAMES = NAMES + WORKFLOW_NAMES
 LEGACY_ALL_NAMES = ALL_NAMES
 GUIDE = ('sop/index.html', 'sop/style.css', 'sop/images/01-select-desktop.png', 'sop/images/01-select-mobile.png', 'sop/images/native-desktop-remember-reopen.png', 'sop/images/native-desktop-path-settings.png', 'sop/images/webkit-remember-name.png', 'sop/images/webkit-reselect-name.png', 'sop/images/native-desktop-tree-memory.png', 'sop/images/webkit-classified.png', 'sop/images/02-search-desktop.png', 'sop/images/02-search-mobile.png', 'sop/images/03-preview-desktop.png', 'sop/images/03-preview-mobile.png', 'sop/images/desktop-minimize.png', 'sop/images/webkit-minimize.png', 'sop/images/native-desktop-multiple-preview.png', 'sop/images/webkit-dock.png', 'sop/images/desktop-01-translate.png', 'sop/images/webkit-01-translate.png', 'sop/images/desktop-slider-original.png', 'sop/images/webkit-slider-original.png', 'sop/images/desktop-slider-split.png', 'sop/images/webkit-slider-split.png', 'sop/images/desktop-slider-chinese.png', 'sop/images/webkit-slider-chinese.png', 'sop/images/desktop-region-control.png', 'sop/images/webkit-region-control.png', 'sop/images/desktop-region-selection.png', 'sop/images/webkit-region-selection.png', 'sop/images/desktop-region-result.png', 'sop/images/webkit-region-result.png', 'sop/images/desktop-03-workspace.png', 'sop/images/webkit-03-workspace.png', 'sop/images/desktop-04-file.png', 'sop/images/webkit-04-file.png', 'sop/images/desktop-05-full-preview.png', 'sop/images/webkit-05-full-preview.png', 'sop/images/desktop-06-return.png', 'sop/images/webkit-06-return.png', 'sop/images/desktop-07-restored.png', 'sop/images/webkit-07-restored.png', 'sop/images/04-favorite-desktop.png', 'sop/images/04-favorite-mobile.png')
-GUIDE += ('sop/images/sop-native-folder.png','sop/images/sop-native-file.png')
+GUIDE += ('sop/images/sop-native-file.png',)
 def guide_assets(source, app_hashes):
     receipt=json.loads((source/"capture.json").read_text())
     current_guide=receipt.get("currentGuide")
@@ -18,8 +18,8 @@ def guide_assets(source, app_hashes):
     replacements={q["file"]:q for q in update["active"]}
     expected_replacements={"01-select-desktop.png","01-select-mobile.png","native-desktop-path-settings.png","native-desktop-remember-reopen.png","webkit-remember-name.png","webkit-reselect-name.png"}
     if set(replacements)!=expected_replacements or len(update["active"])!=6 or update["pairs"]!=current_guide["pairs"]+1 or update["singleMobile"]!=current_guide["singleMobile"]-1: raise ValueError("Unexpected folder screenshot scope")
-    active_names=tuple(q["file"] for q in current_guide["active"])+("native-desktop-path-settings.png","sop-native-folder.png","sop-native-file.png")
-    expected={"index.html","style.css","capture.json",*("images/"+n for n in active_names)}
+    active_names=tuple(q["file"] for q in current_guide["active"])+("native-desktop-path-settings.png","sop-native-file.png")
+    expected={"index.html","style.css","capture.json","images/sop-native-folder.png",*("images/"+n for n in active_names)}
     items=list(source.rglob("*"))
     if source.is_symlink() or any(p.is_symlink() or (not p.is_file() and not p.is_dir()) for p in items):
         raise ValueError("Unexpected guide entry")
@@ -92,7 +92,11 @@ def guide_assets(source, app_hashes):
     current_captures.update(fresh_replacements)
     native=stepwise["nativePicker"]
     if not native["realNativeChooser"] or not native["isolatedHome"] or not native["noPrivateFiles"] or native["captures"][0]["file"]!="sop-native-folder.png":raise ValueError("Unexpected original native folder selector evidence")
-    current_captures.update({q["file"]:q for q in native["captures"] if q["file"]=="sop-native-folder.png"})
+    # Keep the genuine folder capture as historical source evidence, but do not
+    # display or publish a second near-identical system picker demonstration.
+    archived=next(q for q in native["captures"] if q["file"]=="sop-native-folder.png")
+    archived_bytes=(source/"images/sop-native-folder.png").read_bytes()
+    if len(archived_bytes)!=archived["bytes"] or sha256(archived_bytes).hexdigest()!=archived["sha256"] or list(struct.unpack(">II",archived_bytes[16:24]))!=archived["dimensions"]: raise ValueError("Archived exact folder picker evidence mismatch")
     file_picker=stepwise["nativeFilePicker"]
     if not file_picker["realNativeChooser"] or not file_picker["isolatedHome"] or not file_picker["noPrivateFiles"] or file_picker["fileSelected"] is not True or len(file_picker["captures"])!=1 or file_picker["captures"][0]["file"]!="sop-native-file.png":raise ValueError("Native real PDF picker confirmation missing")
     current_captures.update({q["file"]:q for q in file_picker["captures"]})

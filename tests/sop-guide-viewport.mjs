@@ -19,14 +19,38 @@ const actualNew=receipt.stepwiseGuideUpdate.currentLibrary.captures;
 const newFiles=new Set(actualNew.map(q=>q.file));
 const numberedMarks=receipt.stepwiseGuideUpdate.annotations.filter(q=>newFiles.has(q.file)||q.class.startsWith('stepwise-')).map(q=>({class:q.class,control:q.control}));
 const numberedNames=new Set(numberedMarks.map(q=>q.class));
-guide.marks=[...guide.marks.filter(q=>!numberedNames.has(q.class)),...numberedMarks];
+guide.marks=[...guide.marks.filter(q=>!numberedNames.has(q.class)),...numberedMarks].filter(q=>!q.class.startsWith("stepwise-native-picker-"));
 
 const server=createServer(async(req,res)=>{const path=new URL(req.url,'http://127.0.0.1').pathname;if(!/^\/sop\/(?:index\.html|style\.css|images\/[a-z0-9-]+\.png)$/.test(path)){res.writeHead(404).end();return;}try{const b=await readFile(resolve('pages-output'+path));res.writeHead(200,{'Content-Security-Policy':"default-src 'self'; style-src 'self'; img-src 'self'",'Content-Type':path.endsWith('.png')?'image/png':path.endsWith('.css')?'text/css':'text/html'});res.end(b);}catch{res.writeHead(404).end();}});await new Promise(r=>server.listen(0,'127.0.0.1',r));try{
 for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){const browser=await engine.launch();try{for(const width of [320,375,390,430,1280]){const page=await browser.newPage({viewport:{width,height:844},deviceScaleFactor:1,isMobile:width<900,hasTouch:width<900});try{await page.goto('http://127.0.0.1:'+server.address().port+'/sop/index.html');const rows=await page.locator('.desktop .operation-context').all();assert.equal(rows.length,guide.pairs);const pairs=await page.locator('.operation-pair').all();assert.equal(pairs.length,guide.pairs);for(const pair of pairs){assert.equal(await pair.locator('figure.desktop').count(),1);assert.equal(await pair.locator('figure.mobile').count(),1);}assert.equal(await page.locator('.single-mobile figure.mobile').count(),guide.singleMobile);assert.equal(await page.locator('.mobile figcaption').count(),guide.pairs+guide.singleMobile);assert.equal(await page.locator('.mobile figcaption').filter({hasText:'手機操作：'}).count(),guide.pairs+guide.singleMobile);
 for(const [i,row] of rows.entries()){await row.scrollIntoViewIfNeeded();const r=await row.evaluate(el=>{const img=el.querySelector('img'),b=el.getBoundingClientRect(),q=img.getBoundingClientRect();return {width:b.width,height:b.height,ratio:q.width/q.height,expected:img.naturalWidth/img.naturalHeight,scale:q.width/img.naturalWidth,nativeWidth:img.naturalWidth,file:img.src.split('/').at(-1),loaded:img.complete&&img.naturalWidth>0};});assert.ok(r.loaded&&Math.abs(r.ratio-r.expected)<.02&&r.width>=Math.min(width-60,600)&&r.height>100&&(width!==1280||r.scale>=(r.nativeWidth===2924?.25:.55/(receipt.stepwiseGuideUpdate.peerWorkspace.active.find(q=>q.file===r.file)?.dpr??1))),name+' '+width+' full context '+i+' '+JSON.stringify(r));if(width===390||width===1280){const png=await row.locator("../..").screenshot({scale:'css'}),file=name+'-'+width+'-context-'+i+'.png';await writeFile(join(out,file),png);captures.push({file,sha256:hash(png),bytes:png.length});}}
 for(const mark of guide.marks){const node=page.locator('.'+mark.class);assert.equal(await node.count(),1);const q=await node.evaluate(e=>{const b=e.getBoundingClientRect(),img=e.parentElement.querySelector('img'),i=img.getBoundingClientRect();return {x:b.x-i.x,y:b.y-i.y,w:b.width,h:b.height,sx:i.width/img.naturalWidth,sy:i.height/img.naturalHeight,style:getComputedStyle(e).borderTopColor};});const r=mark.control;assert.ok([q.x-r.x*q.sx,q.y-r.y*q.sy,q.w-r.width*q.sx,q.h-r.height*q.sy].every(x=>Math.abs(x)<=1.5),mark.class);assert.equal(q.style,'rgb(201, 32, 38)');}
+// Check every actual label against every *other* label and target, not merely
+// against its own frame. This detects the iPhone user's overlapping red words.
+assert.equal(await page.locator('figure.native-picker').count(),1,'one shared real chooser illustration');
+assert.equal(await page.locator('img[src$="sop-native-folder.png"]').count(),0);
+const crossCollisions=await page.evaluate(()=>{
+ const num=v=>{const n=parseFloat(v);return Number.isFinite(n)?n:0};
+ const rect=r=>({x:r.x,y:r.y,r:r.right,d:r.bottom});
+ const hit=(a,b)=>Math.min(a.r,b.r)-Math.max(a.x,b.x)>1&&Math.min(a.d,b.d)-Math.max(a.y,b.y)>1;
+ return [...document.querySelectorAll('figure')].flatMap(f=>{
+  const img=f.querySelector('img'),ir=rect(img.getBoundingClientRect()),out=[];
+  const a=[...f.querySelectorAll('[data-mark]')].map(m=>{
+   const q=m.getBoundingClientRect(),s=getComputedStyle(m,'::before'),style=getComputedStyle(m),bw=num(style.borderLeftWidth),bh=num(style.borderTopWidth),w=num(s.width),h=num(s.height);
+   const x=q.left+bw+(s.left==='auto'?q.width-bw*2-num(s.right)-w-num(s.marginRight):num(s.left)+num(s.marginLeft));
+   const y=q.top+bh+(s.top==='auto'?q.height-bh*2-num(s.bottom)-h-num(s.marginBottom):num(s.top)+num(s.marginTop));
+   return {mark:m.className,label:{x,y,r:x+w,d:y+h},frame:rect(q),border:num(s.borderLeftWidth)};
+  });
+  for(let i=0;i<a.length;i++){const u=a[i];if(u.border!==0)out.push(['label boxed',u.mark]);
+   if(u.label.x<ir.x-3||u.label.r>ir.r+3||u.label.y<ir.y-3||u.label.d>ir.d+3)out.push(['label clipped',u.mark]);
+   for(let j=0;j<a.length;j++)if(i!==j){if(i<j&&hit(u.label,a[j].label))out.push(['labels overlap',u.mark,a[j].mark]);if(hit(u.label,a[j].frame))out.push(['label covers another target',u.mark,a[j].mark]);}
+  }
+  return out.map(x=>[img.src.split('/').at(-1),...x]);
+ });
+});
+assert.deepEqual(crossCollisions,[],name+' '+width+' cross-label visual collisions');
 for(const figure of await page.locator('figure').all()){
- const result=await figure.evaluate(e=>{const img=e.querySelector('img'),ib=img.getBoundingClientRect(),marks=[...e.querySelectorAll('[data-mark]')].map(m=>{const b=m.getBoundingClientRect(),s=getComputedStyle(m,'::before'),v=parseFloat,a=getComputedStyle(m),bw=v(a.borderLeftWidth)||0,bh=v(a.borderTopWidth)||0,w=v(s.width),h=v(s.height),x=b.left+bw+(s.left==='auto'?b.width-bw*2-v(s.right)-w:v(s.left)),y=b.top+bh+(s.top==='auto'?b.height-bh*2-v(s.bottom)-h:v(s.top));return {number:Number(m.dataset.mark),callout:m.dataset.callout,content:s.content,color:s.color,position:s.position,within:x>=ib.left-3&&y>=ib.top-3&&x+w<=ib.right+3&&y+h<=ib.bottom+3,adjacent:(x+w<=b.left+4||x>=b.right-4||y+h<=b.top+4||y>=b.bottom-4)}}),actions=[...e.querySelectorAll('[data-action-number]')].map(m=>Number(m.dataset.actionNumber));return {marks,actions,caption:!!e.querySelector('figcaption .figure-actions'),image:e.querySelector('img')?.naturalWidth??0};});
+ const result=await figure.evaluate(e=>{const img=e.querySelector('img'),ib=img.getBoundingClientRect(),marks=[...e.querySelectorAll('[data-mark]')].map(m=>{const b=m.getBoundingClientRect(),s=getComputedStyle(m,'::before'),v=parseFloat,a=getComputedStyle(m),bw=v(a.borderLeftWidth)||0,bh=v(a.borderTopWidth)||0,w=v(s.width),h=v(s.height),x=b.left+bw+(s.left==='auto'?b.width-bw*2-v(s.right)-w-(v(s.marginRight)||0):v(s.left)+(v(s.marginLeft)||0)),y=b.top+bh+(s.top==='auto'?b.height-bh*2-v(s.bottom)-h-(v(s.marginBottom)||0):v(s.top)+(v(s.marginTop)||0));return {number:Number(m.dataset.mark),callout:m.dataset.callout,content:s.content,color:s.color,position:s.position,within:x>=ib.left-3&&y>=ib.top-3&&x+w<=ib.right+3&&y+h<=ib.bottom+3,adjacent:(x+w<=b.left+4||x>=b.right-4||y+h<=b.top+4||y>=b.bottom-4)}}),actions=[...e.querySelectorAll('[data-action-number]')].map(m=>Number(m.dataset.actionNumber));return {marks,actions,caption:!!e.querySelector('figcaption .figure-actions'),image:e.querySelector('img')?.naturalWidth??0};});
  assert.ok(result.caption&&result.image>0&&result.marks.length>0);
  assert.deepEqual(result.marks.map(m=>m.number).sort((a,b)=>a-b),result.actions);
  assert.ok(result.marks.every(m=>m.callout.startsWith(m.number+' ')&&/[一-龥]/.test(m.callout)&&m.content==='"'+m.callout+'"'&&m.color==='rgb(183, 28, 34)'&&m.position==='absolute'&&m.within&&m.adjacent),JSON.stringify(result));
