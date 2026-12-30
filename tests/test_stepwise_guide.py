@@ -5,7 +5,7 @@ class StepwiseGuide(unittest.TestCase):
     def test_numbered_actions_are_adjacent(self):
         html=(Path(__file__).resolve().parents[1]/'illustrated-sop/index.html').read_text()
         figures=re.findall(r'<figure[^>]*>(.*?)</figure>',html,re.S)
-        self.assertGreaterEqual(len(figures),44)
+        self.assertEqual(len(figures),43)
         for figure in figures:
             with self.subTest(image=re.search(r'images/([^"]+)',figure).group(1)):
                 marks=re.findall(r'data-mark="(\d+)"',figure)
@@ -18,6 +18,16 @@ class StepwiseGuide(unittest.TestCase):
                 self.assertTrue(all(re.search(r'[\u4e00-\u9fff]',q[1]) for q in callouts))
                 self.assertRegex(figure,r'<figcaption>[^<]*<ol class="figure-actions">')
 
+    def test_one_real_system_picker_for_both_choices(self):
+        base=Path(__file__).resolve().parents[1]/'illustrated-sop'
+        html=(base/'index.html').read_text()
+        figures=re.findall(r'<figure class="native-picker">.*?</figure>',html,re.S)
+        self.assertEqual(len(figures),1,"The identical system chooser interaction must not be taught twice")
+        self.assertIn('sop-native-file.png',figures[0])
+        self.assertIn('選擇本機資料夾',figures[0]); self.assertIn('改選檔案',figures[0])
+        self.assertIn('Open／開啟',figures[0])
+        self.assertNotIn('sop-native-folder.png',html)
+        self.assertTrue((base/'images/sop-native-folder.png').is_file(),"Preserve original capture evidence")
     def test_peer_workspace_uses_actual_same_shell_without_formal_runtime_claim(self):
         base=Path(__file__).resolve().parents[1]/'illustrated-sop'
         receipt=json.loads((base/'capture.json').read_text())['stepwiseGuideUpdate']['peerWorkspace']
