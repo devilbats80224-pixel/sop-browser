@@ -1326,9 +1326,10 @@ async function updateFolderBinding(handle,expected,path=null,{bindCurrent=false}
   if(!update.applied){bindingChanged(update.record);return false;}
   rememberedFolder=update.record;folderPreferenceMode=handle?'saved':'none';folderPreferenceNotice='';
   if(activeFolderBinding){
-   // Explicit save/forget only changes next startup. This tab retains its chosen folder.
+   // Saving a path retains the current binding. Forgetting retires it;
+   // the confirmed cleanup below unloads the local source instead of rescanning it.
    activeFolderBinding=bindCurrent?update.record.revision:null;requestCounter++;needsLoad=scanning;
-   if(chosen===folderChoiceEpoch&&!scanning)load();
+   if(handle&&chosen===folderChoiceEpoch&&!scanning)load();
   }
   folderChannel?.postMessage('changed');return true;
  }catch{folderPreferenceNotice='沒能更新資料夾記錄。請確認瀏覽器允許本機儲存後再試一次。';}
@@ -1363,15 +1364,15 @@ function fallbackFolderSnapshot(){
 }
 function refreshFolderClear(){
  const control=$('sop-storage').querySelector('[data-storage-clear="folder"]'),fallback=fallbackFolderSnapshot();
- control.disabled=folderWriteBusy||(!rememberedFolder?.handle&&!fallback?.some(x=>x!==null));
+ control.disabled=folderWriteBusy||(!state.picked&&!rememberedFolder?.handle&&!fallback?.some(x=>x!==null));
 }
 function beginForgetBinding(){
  const fallback=fallbackFolderSnapshot();
- if(!rememberedFolder?.handle&&!fallback?.some(x=>x!==null))return;
- requestedSopClear={key:'folder',revision:rememberedFolder?.handle?rememberedFolder.revision:null,fallback};
+ if(!state.picked&&!rememberedFolder?.handle&&!fallback?.some(x=>x!==null))return;
+ requestedSopClear={key:'folder',revision:rememberedFolder?.handle?rememberedFolder.revision:null,fallback,choice:folderChoiceEpoch};
  $('sop-storage-result').textContent='';
- $('sop-storage-warning').textContent='只取消下次自動開啟並清除該路徑，不會刪除原始檔，也不影響收藏、開啟紀錄或翻譯資料。清除後無法復原。';
- $('sop-storage-affected').textContent='將清除已記住的資料夾與手動路徑。';
+ $('sop-storage-warning').textContent='會關閉目前資料夾、檔案清單與預覽，並取消下次自動開啟及清除已記住的路徑。不會刪除原始檔，也不影響收藏、開啟紀錄或翻譯資料。';
+ $('sop-storage-affected').textContent='將清除目前及已記住的資料夾、關閉預覽與清空手動路徑。';
  $('sop-storage-entries').replaceChildren();$('sop-storage-entries').hidden=true;
  $('sop-storage-apply').textContent='確認清除已記住的資料夾';
  $('sop-storage-confirm').hidden=false;$('sop-storage-cancel').focus();
@@ -1380,17 +1381,30 @@ async function confirmForgetBinding(){
  const snapshot=requestedSopClear;
  if(snapshot?.key!=='folder')return;
  const sameFallback=()=>JSON.stringify(fallbackFolderSnapshot())===JSON.stringify(snapshot.fallback);
- if(!sameFallback()||(rememberedFolder?.handle?rememberedFolder.revision:null)!==snapshot.revision){
+ if(snapshot.choice!==folderChoiceEpoch||!sameFallback()||(rememberedFolder?.handle?rememberedFolder.revision:null)!==snapshot.revision){
   $('sop-storage-result').textContent='資料夾記錄已更新，尚未清除。';finishSopStoragePrompt();return;
  }
+ // Retire any earlier picker or permission/scan continuation. A later
+ // explicit selection owns its own epoch and must not be cleared by this one.
+ const choice=++folderChoiceEpoch;scanAuthorizationEpoch++;
  if(snapshot.revision&&!await updateFolderBinding(null,snapshot.revision)){
   $('sop-storage-result').textContent='未能清除資料夾記錄，請重新確認。';finishSopStoragePrompt();return;
  }
+ if(choice!==folderChoiceEpoch){
+  $('sop-storage-result').textContent='已保留新選取的資料夾；請重新確認要清除的資料。';finishSopStoragePrompt();return;
+ }
+ let result;
  try{
   if(!sameFallback())throw Error('changed');
   if(snapshot.fallback!==null){localStorage.removeItem(manualPathKey);localStorage.removeItem('sop-folder-label-v1');localStorage.removeItem(mobileLocationKey);}
-  activeManualPath=null;activeMobileLocation=null;resetMobileLocationEditor();$('sop-storage-result').textContent=rememberFolderSupported&&folderPreferenceMode==='unavailable'?'已清除可讀的手動路徑；瀏覽器資料夾記錄無法核對。':'已清除已記住的資料夾及路徑。';
- }catch{$('sop-storage-result').textContent='手動路徑未清除，請重新確認。';}
+  result=snapshot.fallback===null?'已關閉目前資料夾；手動路徑無法核對。':
+   rememberFolderSupported&&folderPreferenceMode==='unavailable'?'已關閉目前資料夾並清除可讀路徑；瀏覽器資料夾記錄無法核對。':'已關閉目前資料夾與預覽，清除已記住的資料夾及路徑。';
+ }catch{
+  if(!snapshot.revision){$('sop-storage-result').textContent='手動路徑未清除，請重新確認。';finishSopStoragePrompt();return;}
+  result='已取消記住的資料夾並關閉目前預覽；手動路徑未清除，請重新確認。';
+ }
+ $('folder-path-input').value='';$('folder-path-result').textContent='';
+ resetLocalSource();$('sop-storage-result').textContent=result;
  finishSopStoragePrompt();for(const el of $('sop-storage').querySelectorAll('[name="sop-clear"]'))el.checked=false;presentRememberedFolder();refreshSopStorage();
 }
 if(folderChannel)folderChannel.onmessage=async event=>{
