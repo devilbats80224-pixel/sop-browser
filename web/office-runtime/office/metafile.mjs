@@ -1,0 +1,1 @@
+import{f as e,m as t}from"./pixel-budget-BgD3j6QA.js";import{n}from"./metafile-Bz-2XaMx.js";var r={async render(e,t){let r=await n(e,t);return r&&(r.close??=()=>{}),r}};export{e as OoxmlDecodedImageLimitError,t as isOoxmlDecodedImageLimitError,r as metafile};

@@ -1,0 +1,1 @@
+import{b as e}from"./renderer-DTMCjw7z.js";function t(t,n){return e(t.family,t.sizePt,void 0,t.bold?700:400,t.italic?"italic":"normal",n,void 0,void 0,{family:t.fontFamily,charset:t.charset})}export{t as measureHostLayoutFont};

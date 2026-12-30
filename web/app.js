@@ -729,7 +729,7 @@ async function makePanel(entry,panel){
  }
  if(entry.preview&&entry.preview!=='ready'){
   const reason={'text-limit':'純文字預覽上限為 2 MiB。請在原電腦開啟。','size-limit':'超過網頁預覽大小上限（128 MiB）。請在原電腦開啟。',empty:'檔案是空的，沒有內容可預覽。'}[entry.preview];
-  notice(panel,reason||'此格式目前不能在網頁內預覽，須在原電腦開啟。');
+  notice(panel,reason||'此格式目前不能在網頁內預覽；原檔未變更。');
   return;
  }
  const file=state.localFiles.get(entry.id);
@@ -752,6 +752,25 @@ async function makePanel(entry,panel){
    if(file&&panel.isConnected&&panel.pdfApprovedSourceCount?.(file))mountLocalSearch(entry,file,panel,actions);
   }catch{if(panel.isConnected)notice(panel,'PDF 預覽元件無法載入。請重新整理後再試。');}
   return;
+ }
+ if(state.picked&&SopLocal.isAdvanced(entry.kind)){
+  if(!file){notice(panel,'原檔已移除，請重新掃描。');return;}
+  const frame=make('iframe','advanced-office-reader document-reader');
+  frame.title='本機 Office 版面預覽';frame.setAttribute('sandbox','allow-scripts allow-same-origin');
+  frame.src=new URL('./office-runtime/engine.html?v=6393d746ec3d0713',scriptBase);
+  let live=true,started=false;const origin=location.origin;
+  let pendingZoom;
+  panel.pdfSetZoom=(zoom,fit)=>{pendingZoom={type:'sop-office-zoom',zoom,fit};if(started&&frame.contentWindow)frame.contentWindow.postMessage(pendingZoom,origin);};
+  const message=async e=>{
+   if(!live||!panel.isConnected||e.source!==frame.contentWindow||e.origin!==origin)return;
+   if(e.data?.type==='sop-office-ready'&&!started){
+    started=true;
+    try{const bytes=await file.arrayBuffer();if(live&&panel.isConnected)frame.contentWindow.postMessage({type:'sop-office-open',kind:entry.kind,bytes},origin,[bytes]);}
+    catch{if(live){frame.remove();notice(panel,'無法讀取目前原檔。');}}
+   }else if(e.data?.type==='sop-office-result'&&e.data.ok&&pendingZoom)frame.contentWindow.postMessage(pendingZoom,origin);
+  };
+  window.addEventListener('message',message);panel.officeCleanup=()=>{live=false;window.removeEventListener('message',message);frame.remove();};
+  panel.append(frame);return;
  }
  const sheet=make('div','office-sheet document-reader');panel.append(sheet);const body=make('div','office-content');sheet.append(body);
  sheet.onclick=event=>{if(event.target===sheet)minimizePreview();};notice(body,'讀取同一份原檔…');
@@ -1013,7 +1032,7 @@ for(const [drawer,pdf] of [[officeOverflow,false],[pdfOverflow,true]]){
  drawer.addEventListener('toggle',()=>{if(drawer.open)rebuildReaderOverflow(drawer,pdf);});
  document.addEventListener('pointerdown',e=>{if(drawer.open&&!drawer.contains(e.target))drawer.open=false;});
 }
-function closeTab(id){previewProofEpoch++;const p=state.open.get(id)?.panel;p?.officeInvalidateSelection?.();p?.pdfCleanup?.();if(p?.dataset.blob)URL.revokeObjectURL(p.dataset.blob);p?.remove();state.open.delete(id);if(state.active===id)state.active=[...state.open.keys()].at(-1)||null;syncPreview();}
+function closeTab(id){previewProofEpoch++;const p=state.open.get(id)?.panel;p?.officeInvalidateSelection?.();p?.officeCleanup?.();p?.pdfCleanup?.();if(p?.dataset.blob)URL.revokeObjectURL(p.dataset.blob);p?.remove();state.open.delete(id);if(state.active===id)state.active=[...state.open.keys()].at(-1)||null;syncPreview();}
 function paintPreviewZoom(item){
  const value=item.zoom;item.panel.previewZoom=value;item.panel.previewFit=!!item.fit;
  item.panel.style.setProperty('--preview-zoom',String(value/100));

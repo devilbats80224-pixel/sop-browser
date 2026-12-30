@@ -1,0 +1,10 @@
+{"source":"https://github.com/LibreOffice/core","commit":"44218810613e9d1bced56e6184d812bc58083b33","purpose":"Actual public format regression fixtures, not site content","files":[
+{"path":"sw/qa/extras/ww8import/data/changes-in-footnote.doc","sha256":"96acd04bd4a8c196e8d18df0f7b15aadd40c3c7a67b60828f95203877eb848c1"},
+{"path":"sc/qa/unit/data/xls/cell-multi-line.xls","sha256":"1edfbb525b7f63e9b5342337a2f4595b943eee2d2d3c7ffa1766e307b893a74c"},
+{"path":"sd/qa/unit/data/ppt/hanging-indent.ppt","sha256":"545aa479718848510fbe23edbd3c7c504023f93fb722e6ead3f10bd34fdccffc"},
+{"path":"sw/qa/extras/odfimport/data/borders_ooo33.odt","sha256":"3473a4752c3e3492e63f43bf765b86b78c77d9e702906fe2c6f8e1bbf34b9e6b"},
+{"path":"sc/qa/unit/data/ods/autoheight2rows.ods","sha256":"ef20da7645ce6849bf6c64b3825432d73e1eb5d9c1976a4bd7c6d0bcd32e3f38"},
+{"path":"sd/qa/unit/data/odp/Table_with_Cell_Fill.odp","sha256":"2f5d378f7ea4cd4773745ea481c641da376ebf0751b81f7657d45db5a13b4cc5"},
+{"path":"sw/qa/extras/ooxmlexport/data/hello.docm","sha256":"36e55c7ba9959ba69db34cbaeffdb16e9a8ecb19ea7ad3d85f433b72a3269657"},
+{"path":"sc/qa/unit/data/xlsm/vba-user-function.xlsm","sha256":"20ae63044d0f5edbbdd522cc710a4ef0333e9391cc33aafed875287b91452d4c"},
+{"path":"sd/qa/unit/data/pptm/macro.pptm","sha256":"02c1009df8d24aea07fec00af2421f2474bfbb64833eab0b647d35ff2b3e44b6"}]}
