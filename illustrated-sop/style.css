@@ -252,3 +252,5 @@ body:has(#guide-mobile:target,#guide-mobile :target) .guide-mode-switch .desktop
 
 .operation-context .plain-mark.topic-tree-loaded-2::before,.operation-context .plain-mark.topic-dropdown-open-3::before{left:100%;right:auto;top:0;bottom:auto}
 .operation-context .plain-mark.topic-tree-loaded-1::before{left:0;right:auto;top:100%;bottom:auto;max-width:100%;white-space:normal}
+
+.legacy-office-desktop-mark{left:4.15%;top:17.44%;width:5.43%;height:2.7%}.legacy-office-mobile-mark{left:12.8%;top:23.35%;width:16.45%;height:2.6%}

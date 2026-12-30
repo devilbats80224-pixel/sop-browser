@@ -1,0 +1,1 @@
+function e(e){let t=e.bullet;if(t.type!=="char"&&t.type!=="autoNum")return null;if(t.fontFamily)return t.fontFamily;for(let t of e.runs)if(t.type==="text"&&t.fontFamily)return t.fontFamily;return e.defFontFamily??null}export{e as t};

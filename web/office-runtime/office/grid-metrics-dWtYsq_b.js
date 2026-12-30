@@ -1,0 +1,1 @@
+import{o as e}from"./units-BBDOirYi.js";var t=8;function n(e,t=8){return Math.trunc((256*e+Math.trunc(128/t))/256*t)}function r(e,t=8){return n(Math.trunc((e*t+5)/t*256)/256,t)}function i(e,t){return Math.ceil(Math.round(e*t+5)/8)*8}function a(e,t=8){return e/t}function o(t){return Math.round(t*e)}function s(t){return t/e}export{s as a,a as i,i as n,o,n as r,r as s,t};

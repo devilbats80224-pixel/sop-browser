@@ -13,6 +13,7 @@ from catalog import MAX_TEXT_BYTES, TEXT_SUFFIXES, Catalog, ConfinedCatalog
 from office import preview
 
 PUBLIC=Path(__file__).resolve().parent/"web"
+OFFICE_RUNTIME=set(json.loads((PUBLIC/"office-runtime/vendor-manifest.json").read_text())["files"])|{"office-runtime/engine.html","office-runtime/engine.mjs","office-runtime/engine.css","office-runtime/sw.js","office-runtime/vendor-manifest.json"}
 
 class Handler(BaseHTTPRequestHandler):
     server_version="SOP-Browser"
@@ -28,7 +29,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options","nosniff")
         self.send_header("X-Frame-Options","SAMEORIGIN")
         self.send_header("Referrer-Policy","no-referrer")
-        self.send_header("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; worker-src 'self'; frame-src 'self' blob:; img-src 'self' data:; form-action 'none'; base-uri 'none'; frame-ancestors 'self'")
+        if urlsplit(self.path).path.lstrip("/") in OFFICE_RUNTIME:
+            self.send_header("Content-Security-Policy","default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-IQhpXAFobTVkkzJPA0Kf96r+hUCNDv9mw116brClUmM='; style-src 'self' 'unsafe-inline'; connect-src 'self'; worker-src 'self' blob:; img-src data: blob:; font-src 'self' data: blob:; form-action 'none'; base-uri 'none'; frame-ancestors 'self'")
+        else: self.send_header("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; worker-src 'self'; frame-src 'self' blob:; img-src 'self' data:; form-action 'none'; base-uri 'none'; frame-ancestors 'self'")
 
     def json(self,obj,status=200):
         self.send(json.dumps(obj,ensure_ascii=False),"application/json; charset=utf-8",status)
@@ -57,12 +60,13 @@ class Handler(BaseHTTPRequestHandler):
         request=urlsplit(self.path)
         route=request.path
         files={"/":"index.html","/style.css":"style.css","/app.js":"app.js","/local-reader.js":"local-reader.js", **{"/"+n:n for n in ("mobile-pdf.mjs","pdf.min.mjs","pdf.worker.min.mjs","pdfjs-LICENSE.txt")}}
+        if route.lstrip("/") in OFFICE_RUNTIME: files[route]=route.lstrip("/")
         if route in files:
             path=PUBLIC/files[route]
             data=path.read_bytes()
             if lan and route=="/":
                 data=data.replace(b'<html lang="zh-Hant-TW">', b'<html lang="zh-Hant-TW" data-private-lan="true">', 1)
-            self.send(data,("text/javascript" if path.suffix==".mjs" else mimetypes.guess_type(path)[0] or "text/plain")+"; charset=utf-8"); return
+            self.send(data,("text/javascript" if path.suffix in {".mjs",".js"} else "application/wasm" if path.suffix==".wasm" else mimetypes.guess_type(path)[0] or "text/plain")+"; charset=utf-8"); return
         if route=="/api/library":
             try: docs=self.server.catalog.scan()
             except OSError:

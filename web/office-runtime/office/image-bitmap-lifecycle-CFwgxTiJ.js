@@ -1,0 +1,1 @@
+function e(e){let t=e.close;typeof t=="function"&&t.call(e)}export{e as t};

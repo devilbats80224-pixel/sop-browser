@@ -12,7 +12,7 @@
 
 左欄按資料夾實際名稱與層級顯示，可逐層展開；選取一層會列出該層及以下的文件。手機可用「瀏覽資料夾」下拉欄。Chrome 資料夾授權模式會顯示空資料夾；備用檔案選取只知道有檔案的路徑。
 
-PDF 由瀏覽器原生預覽，可另開。DOCX 顯示正文及表格；PPTX 顯示逐頁文字；XLSX 顯示工作表的已儲存資料，非完整 Office 版面，不執行公式或巨集。舊式 DOC、PPT、XLS 及原始 HTML 不直接預覽。瀏覽器不支援內嵌 PDF 時，使用「另開 PDF」。目前僅作本機試點，未接企業登入、分權、共享碟或公司正式主機。
+PDF 由瀏覽器原生預覽，可另開。DOCX 顯示正文及表格；PPTX 顯示逐頁文字；XLSX 顯示工作表的已儲存資料，非完整 Office 版面，不執行公式或巨集。使用瀏覽器本機選檔時，舊式 DOC／PPT／XLS、ODT／ODS／ODP 與含巨集的 DOCM／PPTM／XLSM 可在頁面內用 Canvas 唯讀預覽；不執行巨集、公式或外部動作。私人 LAN 共享檔路徑與原始 HTML 不因此開放。瀏覽器不支援內嵌 PDF 時，使用「另開 PDF」。目前僅作本機試點，未接企業登入、分權、共享碟或公司正式主機。
 
 空資料夾可用 `python3 tests/make_demo.py sop-library/demo/demo-sop/preview` 建四種純測試樣本。有公開來源的在地文件可另置 `local-corpus.json`（以 SHA-256 連到標題與 HTTPS 公開來源）；原始文件和實際索引預設不納入 Git。部署記錄：本機 Mac 試點使用外接資料碟；GitHub Pages 只發布靜態網頁與程式碼（不包含手冊、索引或伺服器），公司內網部署尚未指定。Pages 從空清單開始，須用 Chrome 選擇本機資料夾。
 
@@ -65,7 +65,7 @@ HTTPS loopback，不會連公司網路、掛載分享或改防火牆。
 
 選取 PDF 後可在頁面內上一頁、下一頁，也可以輸入頁碼；切換分頁再回來會保留頁碼。Android／桌面仍使用瀏覽器預覽。iPhone 按需載入隨站點封裝的 PDF.js 5.4.624（Apache-2.0，官方 `pdfjs-dist` legacy build），不向 CDN 傳送文件或下載模型。
 
-純文字格式 TXT、Markdown（MD）、CSV、TSV、LOG、JSON、XML、YAML 支援 UTF-8（含／不含 BOM）與有 BOM 的 UTF-16，每檔最多 2 MiB。原文做純文字顯示，不執行 HTML、不解析 Markdown 或表格公式。舊版 Office、含巨集的 Office、RTF、ODF、Pages、Numbers、EPUB，及超過預覽上限的已知文件，會列出檔名和類型，但不讀取文件內容、不開放下載。未列入清單的格式不會出現在網頁中。私人 LAN 模式仍只讀取設定的資料夾，建議該資料夾只放已獲准共享的文件。
+純文字格式 TXT、Markdown（MD）、CSV、TSV、LOG、JSON、XML、YAML 支援 UTF-8（含／不含 BOM）與有 BOM 的 UTF-16，每檔最多 2 MiB。原文做純文字顯示，不執行 HTML、不解析 Markdown 或表格公式。本機選檔的舊版 Office、ODF 與含巨集 Office 使用按需載入的獨立唯讀 Canvas/WASM 引擎。特殊格式版本、加密、損毀或不支援的圖形可明確顯示失敗；並非承諾與 Microsoft Office 或 LibreOffice 原生版面完全相同。RTF、Pages、Numbers、EPUB，以及超過預覽上限的文件，目前列出檔名和類型但不開放下載。未列入清單的格式不會出現在網頁中。私人 LAN 模式仍只讀取設定的資料夾，建議該資料夾只放已獲准共享的文件。
 
 台灣 Windows 舊文字檔若不是有效 UTF-8／UTF-16，可按「以 Big5／CP950 重新讀取」嘗試原始位元組；不自動猜編碼，不修改原檔。含明顯二進制控制字元的檔案仍不提供切換。
 
@@ -109,3 +109,7 @@ GitHub Pages 使用同一網址切換「SOP 檔案庫」與完整的「翻譯翻
 若讀取失敗、選取資料夾切換或授權取消，舊快照不當作新原檔；
 保留既有預覽並提示重試或重新選取。此流程不寫回原檔，
 不新增網路請求，不定期重算整個資料夾內容。
+
+### 本機舊版 Office 預覽引擎
+
+@silurus/ooxml、@silurus/ooxml-legacy-office、@silurus/ooxml-opendocument 固定同版本 0.92.0（MIT）。每個原始 npm 發布封包 SHA-512 與逐資產 SHA-256 均固定於 web/office-runtime/vendor-manifest.json；將三家原始 LICENSE 及 THIRD_PARTY_NOTICES 一起提供。原始文件只透過同來源轉移 ArrayBuffer 進入唯讀畫布，父頁原 connect-src none 不變；獨立閱讀器僅允許同來源程式資產載入。第一次使用某類額外格式需要載入引擎；之後在已開啟網站且相關資產已快取的裝置上，即可離線再次閱讀同類格式。瀏覽器無 Service Worker（如私人模式）時仍可在線載入程式後本機開檔，不保證離線重啟。現代 DOCX、PPTX、XLSX 和 PDF 保留原先快速路徑，不下載該引擎。九種真 LibreOffice 公開回歸文件固定於 tests/legacy-office-public-fixtures.json，驗證實際 Canvas、巨集唯讀、錯誤檔案、工作表切換及離線暖快取，正式 CI 另有 iPhone WebKit 模擬。

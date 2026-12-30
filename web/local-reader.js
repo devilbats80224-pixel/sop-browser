@@ -4,8 +4,9 @@ window.SopLocal=(()=>{
  const MAX_FILE=128*1024*1024,MAX_XML=24*1024*1024;
  const textKinds=new Set(['txt','md','csv','tsv','log','json','xml','yaml','yml']);
  const MAX_TEXT=2*1024*1024;
- const listOnly=new Set(['doc','ppt','xls','rtf','odt','ods','odp','docm','pptm','xlsm','pages','numbers','epub']);
- const kinds=new Set(['pdf','docx','pptx','xlsx',...textKinds,...listOnly]);
+ const listOnly=new Set(['rtf','pages','numbers','epub']);
+ const advancedKinds=new Set(['doc','ppt','xls','odt','ods','odp','docm','pptm','xlsm']);
+ const kinds=new Set(['pdf','docx','pptx','xlsx',...textKinds,...advancedKinds,...listOnly]);
  const end=tag=>tag.split(':').at(-1);
  const matches=(n,tag)=>Array.from(n?.getElementsByTagNameNS('*',tag)||[]);
  const children=(n,tag)=>Array.from(n?.children||[]).filter(x=>!tag||x.localName===tag);
@@ -296,5 +297,5 @@ window.SopLocal=(()=>{
   if(parts.some(p=>!folderHintName(p)||p!==p.trim())||parts.at(-1)!==root||(provider==='other'&&parts.length<2))return null;
   return [...(provider==='other'?[]:[mobileLocationProviders[provider]]),...parts].join('／');
  }
- return {mobileFolderLocation,manualFolderPath,rememberDirectorySupported,folderHintName,walk,snapshots,verifyPreviewSource,folderRootName,directoryPickerOptions,digest,office,text,previewStatus,isText:k=>textKinds.has(k)};
+ return {mobileFolderLocation,manualFolderPath,rememberDirectorySupported,folderHintName,walk,snapshots,verifyPreviewSource,folderRootName,directoryPickerOptions,digest,office,text,previewStatus,isAdvanced:k=>advancedKinds.has(k),isText:k=>textKinds.has(k)};
 })();
