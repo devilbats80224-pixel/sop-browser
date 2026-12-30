@@ -1,0 +1,36 @@
+name: Desktop topic actual native capture
+on:
+  workflow_dispatch:
+  push:
+    branches: [docs/desktop-topic-guide-20261231]
+    paths: [tests/desktop-topic-capture.mjs, .github/workflows/desktop-topic-capture.yml]
+permissions: {contents: read}
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: npm ci && npx playwright install --with-deps chromium
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb openbox xdotool imagemagick
+      - name: Actual checked-out public documentation
+        run: |
+          mkdir -p "$RUNNER_TEMP/topic-home/Documents/SOP-Public/01-Guide" "$RUNNER_TEMP/topic-home/Documents/SOP-Public/02-License" "$RUNNER_TEMP/topic-capture"
+          cp README.md "$RUNNER_TEMP/topic-home/Documents/SOP-Public/01-Guide/SOP-browser-README.txt"
+          cp web/pdfjs-LICENSE.txt "$RUNNER_TEMP/topic-home/Documents/SOP-Public/02-License/PDFjs-LICENSE.txt"
+          cmp README.md "$RUNNER_TEMP/topic-home/Documents/SOP-Public/01-Guide/SOP-browser-README.txt"
+          cmp web/pdfjs-LICENSE.txt "$RUNNER_TEMP/topic-home/Documents/SOP-Public/02-License/PDFjs-LICENSE.txt"
+          sha256sum README.md web/pdfjs-LICENSE.txt
+      - name: Build exact formal static app shell
+        run: python3 scripts/build-pages.py "$RUNNER_TEMP/topic-site" --commit "$(git rev-parse HEAD)"
+      - name: Actual headed browser native picker and dropdown
+        run: |
+          export TOPIC_HOME="$RUNNER_TEMP/topic-home" TOPIC_OUT="$RUNNER_TEMP/topic-capture" TOPIC_SITE="$RUNNER_TEMP/topic-site"
+          xvfb-run -a -s '-screen 0 1440x1000x24' sh -c 'openbox >/dev/null 2>&1 & node tests/desktop-topic-capture.mjs'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: desktop-topic-actual, path: '${{ runner.temp }}/topic-capture', if-no-files-found: error}

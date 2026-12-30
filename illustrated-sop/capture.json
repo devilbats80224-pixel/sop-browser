@@ -6742,5 +6742,249 @@
       "guide-native-desktop-tree-memory-1"
     ],
     "singleDesktop": 2
+  },
+  "desktopTopicUpdate": {
+    "schema": "exact-desktop-folder-topic-v1",
+    "captureRun": 52797520440,
+    "captureCommit": "795cfe9",
+    "realNative": true,
+    "isolatedHome": true,
+    "noPrivateFiles": true,
+    "publicSourceNames": [
+      "README.md",
+      "web/pdfjs-LICENSE.txt"
+    ],
+    "publicSourceSHA": [
+      "b9f975aacf9d6dd2fb3f40a68d594010167a190b9cd418c4befba8f633131e24",
+      "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
+    ],
+    "captures": [
+      {
+        "file": "topic-root-open.png",
+        "sha256": "7615c3447e89f4c198623f7181fd702ae9005d402e2fedaa095104edc4ebefff",
+        "bytes": 100930,
+        "dimensions": [
+          1440,
+          913
+        ],
+        "controls": [
+          {
+            "selector": "#pick-folder",
+            "x": 1100.8125,
+            "y": 120.125,
+            "width": 129,
+            "height": 38
+          }
+        ]
+      },
+      {
+        "file": "topic-root-native.png",
+        "sha256": "7b695528a7eec9dcaaa584c8915410897e204d05b026edc2a563206cbd2c19c8",
+        "bytes": 69246,
+        "dimensions": [
+          1440,
+          1000
+        ],
+        "windowTitle": "Select a folder this site can view",
+        "windowGeometry": {
+          "WINDOW": "6291463",
+          "X": "159",
+          "Y": "116",
+          "WIDTH": "1124",
+          "HEIGHT": "822",
+          "SCREEN": "0"
+        },
+        "expectedRootChildren": [
+          "01-Guide",
+          "02-License"
+        ],
+        "stage": "actual selected root before native confirmation"
+      },
+      {
+        "file": "topic-root-permission.png",
+        "sha256": "3ed5165526da1d74585775a1c876de3641eb5fee2c2323d7997f210b7acce3b6",
+        "bytes": 116178,
+        "dimensions": [
+          1440,
+          1000
+        ],
+        "windowTitle": "SOP 檔案庫 - Google Chrome for Testing"
+      },
+      {
+        "file": "topic-tree-loaded.png",
+        "sha256": "e62107ab777fcc65889597b446720cd9193e29760ebc246226e697f8f71f2af6",
+        "bytes": 136953,
+        "dimensions": [
+          1440,
+          913
+        ],
+        "controls": [
+          {
+            "selector": "#folder-tree",
+            "x": 18,
+            "y": 355.6875,
+            "width": 199,
+            "height": 126
+          },
+          {
+            "selector": "#folder-select",
+            "x": 278.1875,
+            "y": 460,
+            "width": 410,
+            "height": 36
+          }
+        ],
+        "options": [
+          "全部資料夾",
+          "01-Guide",
+          "02-License"
+        ],
+        "rows": "全部資料夾\n01-Guide\n1\n02-License\n1"
+      },
+      {
+        "file": "topic-dropdown-open.png",
+        "sha256": "8b477068bd0e4f3278f4401843280a13dff360a4c54ac3f5ab0f357b18a06676",
+        "bytes": 143406,
+        "dimensions": [
+          1440,
+          1000
+        ],
+        "options": [
+          "全部資料夾",
+          "01-Guide",
+          "02-License"
+        ],
+        "control": {
+          "selector": "#folder-select",
+          "x": 278.1875,
+          "y": 460,
+          "width": 410,
+          "height": 36
+        },
+        "stage": "actual native select popup open"
+      },
+      {
+        "file": "topic-folder-filtered.png",
+        "sha256": "3f8c2323b850222fcfa692c45fb63034849da5d5274ea533e6479f49637c35fd",
+        "bytes": 125538,
+        "dimensions": [
+          1440,
+          913
+        ],
+        "controls": [
+          {
+            "selector": "#folder-select",
+            "x": 278.1875,
+            "y": 460,
+            "width": 410,
+            "height": 36
+          }
+        ],
+        "selected": "01-Guide",
+        "visibleGuide": true
+      }
+    ],
+    "marks": [
+      {
+        "class": "topic-root-open-1",
+        "file": "topic-root-open.png",
+        "control": {
+          "x": 1100.8125,
+          "y": 120.125,
+          "width": 129,
+          "height": 38
+        }
+      },
+      {
+        "class": "topic-root-native-2",
+        "file": "topic-root-native.png",
+        "control": {
+          "x": 561,
+          "y": 102,
+          "width": 96,
+          "height": 34
+        }
+      },
+      {
+        "class": "topic-root-native-3",
+        "file": "topic-root-native.png",
+        "control": {
+          "x": 321,
+          "y": 167,
+          "width": 105,
+          "height": 46
+        }
+      },
+      {
+        "class": "topic-root-native-4",
+        "file": "topic-root-native.png",
+        "control": {
+          "x": 1189,
+          "y": 878,
+          "width": 86,
+          "height": 35
+        }
+      },
+      {
+        "class": "topic-root-permission-5",
+        "file": "topic-root-permission.png",
+        "control": {
+          "x": 812,
+          "y": 195,
+          "width": 112,
+          "height": 38
+        }
+      },
+      {
+        "class": "topic-tree-loaded-1",
+        "file": "topic-tree-loaded.png",
+        "control": {
+          "x": 18,
+          "y": 355.6875,
+          "width": 199,
+          "height": 126
+        }
+      },
+      {
+        "class": "topic-tree-loaded-2",
+        "file": "topic-tree-loaded.png",
+        "control": {
+          "x": 278.1875,
+          "y": 460,
+          "width": 410,
+          "height": 36
+        }
+      },
+      {
+        "class": "topic-dropdown-open-3",
+        "file": "topic-dropdown-open.png",
+        "control": {
+          "x": 278,
+          "y": 583,
+          "width": 410,
+          "height": 76
+        }
+      },
+      {
+        "class": "topic-folder-filtered-4",
+        "file": "topic-folder-filtered.png",
+        "control": {
+          "x": 278,
+          "y": 621,
+          "width": 1118,
+          "height": 61
+        }
+      }
+    ],
+    "retired": [
+      "01-select-desktop.png",
+      "native-desktop-tree-memory.png"
+    ],
+    "formalShellSHA": "b03e80036aba339d84de48b5fb8928105415dd3229ff0812c8561043dbc3d6fd",
+    "retiredMarks": [
+      "guide-folder-ui-0-0",
+      "guide-native-desktop-tree-memory-0",
+      "guide-native-desktop-tree-memory-2"
+    ]
   }
 }
