@@ -5,7 +5,7 @@ class StepwiseGuide(unittest.TestCase):
     def test_numbered_actions_are_adjacent(self):
         html=(Path(__file__).resolve().parents[1]/'illustrated-sop/index.html').read_text()
         figures=re.findall(r'<figure[^>]*>(.*?)</figure>',html,re.S)
-        self.assertEqual(len(figures),43)
+        self.assertEqual(len(figures),45)
         for figure in figures:
             with self.subTest(image=re.search(r'images/([^"]+)',figure).group(1)):
                 marks=re.findall(r'data-mark="(\d+)"',figure)
@@ -40,3 +40,27 @@ class StepwiseGuide(unittest.TestCase):
         for figure in re.findall(r'<figure[^>]*>(.*?)</figure>',html,re.S):
             name=re.search(r'images/([^"]+)',figure).group(1)
             if name in names:self.assertIn('工具本身畫面',figure)
+
+    def test_real_path_and_full_search(self):
+        base=Path(__file__).resolve().parents[1]/'illustrated-sop'
+        html=(base/'index.html').read_text()
+        r=json.loads((base/'capture.json').read_text())['realPathSearchCorrection']
+        self.assertTrue(r['actualBrowserFileChooser'] and r['sameRealFolderReselected'] and r['copyButtonEnabled'] and r['fallbackManualReconfirmed'])
+        self.assertIn('/SOP-Public',r['actualCompletePath'])
+        self.assertEqual(r['externalRequests'],0)
+        self.assertNotIn('選機型／腔室',html)
+        self.assertNotIn('選擇腔室',html)
+        shots={q['file']:q for q in r['captures']}
+        self.assertEqual(shots['sop-real-path-entry-desktop.png']['inputValue'],r['actualCompletePath'])
+        self.assertIn(r['actualCompletePath'],shots['sop-real-path-saved-desktop.png']['savedText'])
+        self.assertEqual(shots['sop-real-path-saved-desktop.png']['savedResult'],'已儲存路徑。')
+        self.assertIn(r['actualCompletePath'],shots['sop-real-path-reselected-desktop.png']['pathText'])
+        self.assertIn('foamtec-08',shots['sop-real-path-reselected-desktop.png']['filename'])
+        for mode in ['desktop','mobile']:
+            c=shots['sop-real-search-'+mode+'.png']['controls'][0]
+            self.assertEqual(c['selector'],'.search')
+            self.assertGreaterEqual(c['height'],45)
+            self.assertGreaterEqual(c['width'],350)
+        for name in r['retired']:
+            self.assertTrue((base/'images'/name).is_file())
+            self.assertNotIn('images/'+name+'"',html)

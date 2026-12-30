@@ -6336,5 +6336,411 @@
         }
       ]
     }
+  },
+  "realPathSearchCorrection": {
+    "schema": "sop-real-public-path-search-v1",
+    "commit": "d4b714819cda5dfa2c6d2a56ec4a0dd627d3ce63",
+    "sourceSHA": "bff1e8332c9d8b8d0adb7d3edeb743a56c362498d70a094d9d7c8c846f9b6b67",
+    "actualCompletePath": "/Volumes/DevilProjects/Workspace/SOP_Public_QA.ocHouN/SOP-Public",
+    "publicSampleOnly": true,
+    "isolatedProfile": true,
+    "noPrivateFiles": true,
+    "physicalPhone": false,
+    "sourceApp": {
+      "index.html": "d270fce0e0fb6678ec376da74c0fea38ad4adf4bd4e5de5ca0a047fc71fc495e",
+      "style.css": "21a1cf6011812fd5f1798fbff0de05520abd48c83ae3be3c3b179edefc9fc808",
+      "app.js": "01b465ce8a7005c0e211d6d7027691c8324c0aacf8751c94e77f509377b3a608",
+      "local-reader.js": "4b04f400f92d007438973d85ffdb128ee6d360bcd13739c101c535599bf4e7c7",
+      "mobile-pdf.mjs": "19543dac23ea76e8eb8b738c9e5728d0ae4b1d40dd815626f0393e520336461f",
+      "pdf.min.mjs": "246b088f414359637e6403753a1e815caa4bd20e9c645be4b5ef4c89f405aafa",
+      "pdf.worker.min.mjs": "88b29a656ecf0b104c2ef1b620be099c523be2a57f27fbb8a42bdac6b8c9a4c0",
+      "pdfjs-LICENSE.txt": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
+    },
+    "captures": [
+      {
+        "file": "sop-real-path-entry-desktop.png",
+        "sha256": "d872a6d5d38ec1ae4ef2a8007a3463fe5319928dd64138f7d2ae24866e49fa71",
+        "bytes": 188144,
+        "dimensions": [
+          1280,
+          960
+        ],
+        "controls": [
+          {
+            "selector": "#folder-path-input",
+            "x": 287.140625,
+            "y": 585,
+            "width": 600,
+            "height": 36
+          },
+          {
+            "selector": "#save-folder-path",
+            "x": 287.140625,
+            "y": 627,
+            "width": 86,
+            "height": 37
+          }
+        ],
+        "inputValue": "/Volumes/DevilProjects/Workspace/SOP_Public_QA.ocHouN/SOP-Public"
+      },
+      {
+        "file": "sop-real-path-saved-desktop.png",
+        "sha256": "53322e7e76e2bf9350106ece327d37b836fb0616ceea671d8fd8091187bd02e4",
+        "bytes": 187014,
+        "dimensions": [
+          1280,
+          960
+        ],
+        "controls": [
+          {
+            "selector": "#folder-path-status",
+            "x": 273.390625,
+            "y": 288.25,
+            "width": 968.21875,
+            "height": 17
+          },
+          {
+            "selector": "#copy-folder-path",
+            "x": 273.390625,
+            "y": 309.25,
+            "width": 74,
+            "height": 36
+          },
+          {
+            "selector": "#folder-path-result",
+            "x": 287.140625,
+            "y": 711.5,
+            "width": 940.71875,
+            "height": 21
+          }
+        ],
+        "savedText": "目前資料夾（自行提供的路徑）：/Volumes/DevilProjects/Workspace/SOP_Public_QA.ocHouN/SOP-Public",
+        "savedResult": "已儲存路徑。"
+      },
+      {
+        "file": "sop-real-path-reselect-desktop.png",
+        "sha256": "c86bcaef88074d92e532c464f8f6f1ca1fac28e8e79e81fdc09105e49dc1a3c3",
+        "bytes": 118693,
+        "dimensions": [
+          1280,
+          960
+        ],
+        "controls": [
+          {
+            "selector": "#pick-folder",
+            "x": 945.609375,
+            "y": 120.625,
+            "width": 129,
+            "height": 38
+          },
+          {
+            "selector": "#folder-path-status",
+            "x": 273.390625,
+            "y": 288.25,
+            "width": 968.21875,
+            "height": 17
+          }
+        ],
+        "button": "選擇本機資料夾",
+        "pathText": "目前資料夾（自行提供的路徑）：/Volumes/DevilProjects/Workspace/SOP_Public_QA.ocHouN/SOP-Public"
+      },
+      {
+        "file": "sop-real-path-reselected-desktop.png",
+        "sha256": "ed1d3c315f51075dbfcaf1f21c88b7582c69997912f930d2fa06db7652340127",
+        "bytes": 118709,
+        "dimensions": [
+          1280,
+          960
+        ],
+        "controls": [
+          {
+            "selector": "#folder-path-status",
+            "x": 273.390625,
+            "y": 288.25,
+            "width": 968.21875,
+            "height": 17
+          },
+          {
+            "selector": "#copy-folder-path",
+            "x": 273.390625,
+            "y": 309.25,
+            "width": 74,
+            "height": 36
+          },
+          {
+            "selector": ".card .open",
+            "x": 274.390625,
+            "y": 662,
+            "width": 920.21875,
+            "height": 63
+          }
+        ],
+        "pathText": "目前資料夾（自行提供的路徑）：/Volumes/DevilProjects/Workspace/SOP_Public_QA.ocHouN/SOP-Public",
+        "filename": "PDF\nfoamtec-08\n根資料夾\n›"
+      },
+      {
+        "file": "sop-real-search-desktop.png",
+        "sha256": "5fd7b450523650db76b75e3c2da5daf1416cea94667fa8d7c5d265c4127a699c",
+        "bytes": 115953,
+        "dimensions": [
+          1280,
+          960
+        ],
+        "controls": [
+          {
+            "selector": ".search",
+            "x": 273.390625,
+            "y": 353.25,
+            "width": 968.21875,
+            "height": 50
+          },
+          {
+            "selector": ".card .open",
+            "x": 274.390625,
+            "y": 662,
+            "width": 920.21875,
+            "height": 63
+          }
+        ],
+        "input": "foamtec-08.pdf",
+        "filename": "PDF\nfoamtec-08\n根資料夾\n›"
+      },
+      {
+        "file": "sop-real-search-mobile.png",
+        "sha256": "ff7115bead42c65aec9d3f544c2f3a109f4c51b7ef0bdb7b79a22474be3e1651",
+        "bytes": 77192,
+        "dimensions": [
+          390,
+          844
+        ],
+        "controls": [
+          {
+            "selector": ".search",
+            "x": 13,
+            "y": 360.140625,
+            "width": 364,
+            "height": 50
+          },
+          {
+            "selector": ".card .open",
+            "x": 14,
+            "y": 680.890625,
+            "width": 324,
+            "height": 56
+          }
+        ],
+        "input": "foamtec-08.pdf",
+        "filename": "PDF\nfoamtec-08\n根資料夾\n›"
+      }
+    ],
+    "externalRequests": 0,
+    "actualBrowserFileChooser": true,
+    "copyButtonEnabled": true,
+    "sameRealFolderReselected": true,
+    "fallbackManualReconfirmed": true,
+    "complete": true,
+    "marks": [
+      {
+        "class": "real-path-sop-real-path-entry-desktop-1",
+        "file": "sop-real-path-entry-desktop.png",
+        "control": {
+          "selector": "#folder-path-input",
+          "x": 287.140625,
+          "y": 585,
+          "width": 600,
+          "height": 36
+        },
+        "text": "貼上完整路徑",
+        "position": "above-end"
+      },
+      {
+        "class": "real-path-sop-real-path-entry-desktop-2",
+        "file": "sop-real-path-entry-desktop.png",
+        "control": {
+          "selector": "#save-folder-path",
+          "x": 287.140625,
+          "y": 627,
+          "width": 86,
+          "height": 37
+        },
+        "text": "儲存路徑",
+        "position": "right"
+      },
+      {
+        "class": "real-path-sop-real-path-saved-desktop-1",
+        "file": "sop-real-path-saved-desktop.png",
+        "control": {
+          "selector": "#folder-path-status",
+          "x": 273.390625,
+          "y": 288.25,
+          "width": 968.21875,
+          "height": 17
+        },
+        "text": "核對完整路徑",
+        "position": "above-end"
+      },
+      {
+        "class": "real-path-sop-real-path-saved-desktop-2",
+        "file": "sop-real-path-saved-desktop.png",
+        "control": {
+          "selector": "#copy-folder-path",
+          "x": 273.390625,
+          "y": 309.25,
+          "width": 74,
+          "height": 36
+        },
+        "text": "複製路徑",
+        "position": "right"
+      },
+      {
+        "class": "real-path-sop-real-path-saved-desktop-3",
+        "file": "sop-real-path-saved-desktop.png",
+        "control": {
+          "selector": "#folder-path-result",
+          "x": 287.140625,
+          "y": 711.5,
+          "width": 940.71875,
+          "height": 21
+        },
+        "text": "確認已儲存",
+        "position": "above-end"
+      },
+      {
+        "class": "real-path-sop-real-path-reselect-desktop-1",
+        "file": "sop-real-path-reselect-desktop.png",
+        "control": {
+          "selector": "#pick-folder",
+          "x": 945.609375,
+          "y": 120.625,
+          "width": 129,
+          "height": 38
+        },
+        "text": "重新選資料夾",
+        "position": "above-end"
+      },
+      {
+        "class": "real-path-sop-real-path-reselect-desktop-2",
+        "file": "sop-real-path-reselect-desktop.png",
+        "control": {
+          "selector": "#folder-path-status",
+          "x": 273.390625,
+          "y": 288.25,
+          "width": 968.21875,
+          "height": 17
+        },
+        "text": "核對原路徑",
+        "position": "above-end"
+      },
+      {
+        "class": "real-path-sop-real-path-reselected-desktop-1",
+        "file": "sop-real-path-reselected-desktop.png",
+        "control": {
+          "selector": "#folder-path-status",
+          "x": 273.390625,
+          "y": 288.25,
+          "width": 968.21875,
+          "height": 17
+        },
+        "text": "確認路徑",
+        "position": "above-end"
+      },
+      {
+        "class": "real-path-sop-real-path-reselected-desktop-2",
+        "file": "sop-real-path-reselected-desktop.png",
+        "control": {
+          "selector": "#copy-folder-path",
+          "x": 273.390625,
+          "y": 309.25,
+          "width": 74,
+          "height": 36
+        },
+        "text": "複製路徑",
+        "position": "right"
+      },
+      {
+        "class": "real-path-sop-real-path-reselected-desktop-3",
+        "file": "sop-real-path-reselected-desktop.png",
+        "control": {
+          "selector": ".card .open",
+          "x": 274.390625,
+          "y": 662,
+          "width": 920.21875,
+          "height": 63
+        },
+        "text": "選文件",
+        "position": "above-center"
+      },
+      {
+        "class": "real-path-sop-real-search-desktop-1",
+        "file": "sop-real-search-desktop.png",
+        "control": {
+          "selector": ".search",
+          "x": 273.390625,
+          "y": 353.25,
+          "width": 968.21875,
+          "height": 50
+        },
+        "text": "輸入文件名稱",
+        "position": "above-end"
+      },
+      {
+        "class": "real-path-sop-real-search-desktop-2",
+        "file": "sop-real-search-desktop.png",
+        "control": {
+          "selector": ".card .open",
+          "x": 274.390625,
+          "y": 662,
+          "width": 920.21875,
+          "height": 63
+        },
+        "text": "選文件",
+        "position": "above-center"
+      },
+      {
+        "class": "real-path-sop-real-search-mobile-1",
+        "file": "sop-real-search-mobile.png",
+        "control": {
+          "selector": ".search",
+          "x": 13,
+          "y": 360.140625,
+          "width": 364,
+          "height": 50
+        },
+        "text": "輸入文件名稱",
+        "position": "above-end"
+      },
+      {
+        "class": "real-path-sop-real-search-mobile-2",
+        "file": "sop-real-search-mobile.png",
+        "control": {
+          "selector": ".card .open",
+          "x": 14,
+          "y": 680.890625,
+          "width": 324,
+          "height": 56
+        },
+        "text": "選文件",
+        "position": "above-center"
+      }
+    ],
+    "retired": [
+      "native-desktop-path-settings.png",
+      "native-desktop-remember-reopen.png",
+      "02-search-desktop.png",
+      "02-search-mobile.png"
+    ],
+    "retiredMarks": [
+      "guide-folder-ui-2-0",
+      "guide-folder-ui-2-1",
+      "guide-folder-ui-2-2",
+      "guide-folder-ui-4-0",
+      "guide-folder-ui-4-1",
+      "stepwise-02-search-desktop-0",
+      "stepwise-02-search-desktop-1",
+      "stepwise-02-search-mobile-0",
+      "stepwise-02-search-mobile-1",
+      "guide-native-desktop-tree-memory-1"
+    ],
+    "singleDesktop": 2
   }
 }

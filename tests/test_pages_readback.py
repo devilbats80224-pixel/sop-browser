@@ -27,7 +27,7 @@ class PagesReadback(unittest.TestCase):
             verify=runpy.run_path(str(ROOT/"scripts/verify-pages.py"))["verify"]
             build(root,COMMIT)
             verify(root,COMMIT)
-            for name in ("app.js","sop/images/01-select-mobile.png","sop/images/native-desktop-path-settings.png","sop/images/webkit-remember-name.png","sop/images/webkit-reselect-name.png"):
+            for name in ("app.js","sop/images/01-select-mobile.png","sop/images/sop-real-path-entry-desktop.png","sop/images/sop-real-path-saved-desktop.png","sop/images/sop-real-path-reselected-desktop.png","sop/images/sop-real-search-desktop.png","sop/images/sop-real-search-mobile.png","sop/images/webkit-remember-name.png","sop/images/webkit-reselect-name.png"):
                 path=root/name;old=path.read_bytes()
                 manifest=root/"build.json";original=manifest.read_bytes()
                 changed=old+b"x";path.write_bytes(changed)
