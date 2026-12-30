@@ -25,9 +25,11 @@ jobs:
           cmp README.md "$RUNNER_TEMP/topic-home/Documents/SOP-Public/01-Guide/SOP-browser-README.txt"
           cmp web/pdfjs-LICENSE.txt "$RUNNER_TEMP/topic-home/Documents/SOP-Public/02-License/PDFjs-LICENSE.txt"
           sha256sum README.md web/pdfjs-LICENSE.txt
+      - name: Build exact formal static app shell
+        run: python3 scripts/build-pages.py "$RUNNER_TEMP/topic-site" --commit "$(git rev-parse HEAD)"
       - name: Actual headed browser native picker and dropdown
         run: |
-          export TOPIC_HOME="$RUNNER_TEMP/topic-home" TOPIC_OUT="$RUNNER_TEMP/topic-capture"
+          export TOPIC_HOME="$RUNNER_TEMP/topic-home" TOPIC_OUT="$RUNNER_TEMP/topic-capture" TOPIC_SITE="$RUNNER_TEMP/topic-site"
           xvfb-run -a -s '-screen 0 1440x1000x24' sh -c 'openbox >/dev/null 2>&1 & node tests/desktop-topic-capture.mjs'
       - uses: actions/upload-artifact@v4
         if: always()
