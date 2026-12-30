@@ -85,7 +85,7 @@ def guide_assets(source, app_hashes):
     if set(simplified_replacements)!=expected_replacements or len(simplified["active"])!=6:raise ValueError("Unexpected simplified library screenshot scope")
     current_captures.update(simplified_replacements)
     stepwise=receipt.get("stepwiseGuideUpdate")
-    if not isinstance(stepwise,dict) or sha256(json.dumps(stepwise,ensure_ascii=False,sort_keys=True,separators=(",",":")).encode()).hexdigest()!="7c1eaa41295ab03fefbd650d4c8377600a35ff763679dd9ba0359e3e9428650c":raise ValueError("Exact numbered guide/current native screenshot receipt mismatch")
+    if not isinstance(stepwise,dict) or sha256(json.dumps(stepwise,ensure_ascii=False,sort_keys=True,separators=(",",":")).encode()).hexdigest()!="12f41955c5a6d9588dec51fcc15885f91a974c576a1d5012a232a67b55a6fb13":raise ValueError("Exact numbered guide/current native screenshot receipt mismatch")
     fresh=stepwise["currentLibrary"]
     fresh_replacements={q["file"]:q for q in fresh["captures"]}
     if set(fresh_replacements)!={"native-desktop-tree-memory.png","webkit-classified.png","02-search-desktop.png","02-search-mobile.png","04-favorite-desktop.png","04-favorite-mobile.png"} or fresh["sourceSHA"]!="bff1e8332c9d8b8d0adb7d3edeb743a56c362498d70a094d9d7c8c846f9b6b67" or fresh["physicalPhone"] or fresh["externalRequests"]!=0:raise ValueError("Unexpected current actual library evidence")
@@ -96,6 +96,9 @@ def guide_assets(source, app_hashes):
     file_picker=stepwise["nativeFilePicker"]
     if not file_picker["realNativeChooser"] or not file_picker["isolatedHome"] or not file_picker["noPrivateFiles"] or file_picker["fileSelected"] is not True or len(file_picker["captures"])!=1 or file_picker["captures"][0]["file"]!="sop-native-file.png":raise ValueError("Native real PDF picker confirmation missing")
     current_captures.update({q["file"]:q for q in file_picker["captures"]})
+    peer=stepwise["peerWorkspace"]
+    if peer["formalTrackedCommit"]!="7735b6bbf49f2532a873618bc376fa68ea3c55d2" or peer["formalShellSHA"]!="aae8f9d7c5420d098020b0b35a7fb2f2209bd061141bb126bbd3eff20f5804ac" or peer["exactFormalRuntimeClaim"] is not False or peer["standalone"] is not True or peer["sourceOriginalSHA"]!="4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61" or {q["file"] for q in peer["active"]}!={"desktop-04-file.png","webkit-04-file.png","desktop-05-full-preview.png","webkit-05-full-preview.png"}:raise ValueError("Exact same-shell historical standalone guide proof mismatch")
+    current_captures.update({q["file"]:q for q in peer["active"]})
     html=(source/"index.html").read_text()
     if 'data-guide-state="verified-public-publisher-screenshots"' not in html or sorted(re.findall(r'<img[^>]+src="images/([^"]+)"',html))!=sorted(active_names): raise ValueError("Current illustrated guide incomplete")
     if html.count('class="operation-pair"')!=update["pairs"] or html.count('class="single-mobile"')!=update["singleMobile"] or html.count('<figcaption>手機操作：')!=update["pairs"]+update["singleMobile"] or re.search(r'<a[^>]+href="images/',html): raise ValueError("Current guide dual-device proof mismatch")

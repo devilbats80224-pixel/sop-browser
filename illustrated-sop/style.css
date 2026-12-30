@@ -74,10 +74,10 @@ figure.desktop .focus{position:relative;overflow:hidden;aspect-ratio:var(--ratio
 .stepwise-04-favorite-desktop-0{left:93.32885742%;top:75.00000000%;width:3.59375000%;height:7.61904762%}
 .stepwise-webkit-06-return-0{left:25.38461538%;top:1.28012048%;width:20.54487179%;height:5.57228916%}
 .stepwise-desktop-06-return-0{left:10.80000000%;top:1.30769231%;width:8.36625000%;height:5.69230769%}
-.stepwise-webkit-05-full-preview-0{left:12.05128205%;top:50.84713855%;width:76.92307692%;height:6.32530120%}
-.stepwise-desktop-05-full-preview-0{left:14.64000000%;top:50.99278846%;width:71.04000000%;height:6.46153846%}
-.stepwise-webkit-04-file-0{left:8.20512821%;top:46.85146837%;width:83.58974359%;height:18.37349398%}
-.stepwise-desktop-04-file-0{left:13.44000000%;top:54.19471154%;width:34.40000000%;height:18.64182692%}
+.stepwise-webkit-05-full-preview-0{left:9.23076923%;top:47.51184834%;width:82.56410256%;height:4.97630332%}
+.stepwise-desktop-05-full-preview-0{left:17.65625000%;top:83.40006510%;width:65.00000000%;height:4.37500000%}
+.stepwise-webkit-04-file-0{left:6.41025641%;top:8.41232227%;width:87.17948718%;height:12.79620853%}
+.stepwise-desktop-04-file-0{left:16.79687500%;top:8.93717448%;width:66.40625000%;height:12.95735677%}
 .stepwise-webkit-03-workspace-0{left:42.82051282%;top:39.45783133%;width:54.61538462%;height:5.12048193%}
 .stepwise-desktop-03-workspace-0{left:90.80000000%;top:0.61538462%;width:2.48000000%;height:4.92307692%}
 .stepwise-webkit-region-selection-0{left:23.33333333%;top:22.59036145%;width:53.33333333%;height:4.81927711%}
@@ -119,3 +119,10 @@ figcaption{padding:14px 16px;font-size:16px;color:#172b3c;font-weight:700}.figur
 .guide-confirmed-mobile-1-0::before{top:100%;bottom:auto;left:auto;right:0}
 .guide-confirmed-mobile-0-3::before{top:100%;bottom:auto}
 @media(max-width:360px){.guide-folder-ui-2-2[data-label-placement=right]::before{top:auto;bottom:0}.guide-desktop-slider-original-0::before,.guide-desktop-slider-split-0::before,.guide-desktop-slider-chinese-0::before{top:100%;bottom:auto}}
+
+.stepwise-desktop-04-file-1{left:75.00000000%;top:1.49902344%;width:4.53125000%;height:4.16666667%}
+.stepwise-desktop-04-file-2{left:80.00000000%;top:1.49902344%;width:4.53125000%;height:4.16666667%}
+.stepwise-desktop-05-full-preview-1{left:17.50000000%;top:72.12727865%;width:7.18750000%;height:4.83235677%}
+.stepwise-webkit-04-file-1{left:69.74358974%;top:1.06635071%;width:12.82051282%;height:4.73933649%}
+.stepwise-webkit-04-file-2{left:84.10256410%;top:1.06635071%;width:12.82051282%;height:4.73933649%}
+.stepwise-webkit-05-full-preview-1{left:8.71794872%;top:29.85781991%;width:23.58974359%;height:5.45023697%}

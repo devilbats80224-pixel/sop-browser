@@ -1,5 +1,5 @@
 """Each actual operating screenshot must have matching visible numbered instructions."""
-import re, unittest
+import json, re, unittest
 from pathlib import Path
 class StepwiseGuide(unittest.TestCase):
     def test_numbered_actions_are_adjacent(self):
@@ -17,3 +17,16 @@ class StepwiseGuide(unittest.TestCase):
                 self.assertEqual(sorted((q[0] for q in callouts),key=int),actions)
                 self.assertTrue(all(re.search(r'[\u4e00-\u9fff]',q[1]) for q in callouts))
                 self.assertRegex(figure,r'<figcaption>[^<]*<ol class="figure-actions">')
+
+    def test_peer_workspace_uses_actual_same_shell_without_formal_runtime_claim(self):
+        base=Path(__file__).resolve().parents[1]/'illustrated-sop'
+        receipt=json.loads((base/'capture.json').read_text())['stepwiseGuideUpdate']['peerWorkspace']
+        self.assertIs(receipt['standalone'],True)
+        self.assertIs(receipt['exactFormalRuntimeClaim'],False)
+        self.assertEqual(receipt['formalShellSHA'],'aae8f9d7c5420d098020b0b35a7fb2f2209bd061141bb126bbd3eff20f5804ac')
+        html=(base/'index.html').read_text()
+        names={'desktop-04-file.png','webkit-04-file.png','desktop-05-full-preview.png','webkit-05-full-preview.png'}
+        self.assertEqual({q['file'] for q in receipt['active']},names)
+        for figure in re.findall(r'<figure[^>]*>(.*?)</figure>',html,re.S):
+            name=re.search(r'images/([^"]+)',figure).group(1)
+            if name in names:self.assertIn('工具本身畫面',figure)

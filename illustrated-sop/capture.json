@@ -4942,50 +4942,6 @@
         }
       },
       {
-        "file": "webkit-05-full-preview.png",
-        "class": "stepwise-webkit-05-full-preview-0",
-        "number": 1,
-        "control": {
-          "x": 47,
-          "y": 337.625,
-          "width": 300,
-          "height": 42
-        }
-      },
-      {
-        "file": "desktop-05-full-preview.png",
-        "class": "stepwise-desktop-05-full-preview-0",
-        "number": 1,
-        "control": {
-          "x": 183,
-          "y": 331.453125,
-          "width": 888,
-          "height": 42
-        }
-      },
-      {
-        "file": "webkit-04-file.png",
-        "class": "stepwise-webkit-04-file-0",
-        "number": 1,
-        "control": {
-          "x": 32,
-          "y": 311.09375,
-          "width": 326,
-          "height": 122
-        }
-      },
-      {
-        "file": "desktop-04-file.png",
-        "class": "stepwise-desktop-04-file-0",
-        "number": 1,
-        "control": {
-          "x": 168,
-          "y": 352.265625,
-          "width": 430,
-          "height": 121.171875
-        }
-      },
-      {
         "file": "webkit-03-workspace.png",
         "class": "stepwise-webkit-03-workspace-0",
         "number": 1,
@@ -5558,6 +5514,126 @@
           "width": 85,
           "height": 34
         }
+      },
+      {
+        "file": "desktop-04-file.png",
+        "class": "stepwise-desktop-04-file-0",
+        "number": 1,
+        "control": {
+          "selector": "#drop",
+          "x": 430,
+          "y": 171.59375,
+          "width": 1700,
+          "height": 248.78125
+        }
+      },
+      {
+        "file": "desktop-04-file.png",
+        "class": "stepwise-desktop-04-file-1",
+        "number": 2,
+        "control": {
+          "selector": "#relation-open",
+          "x": 1920,
+          "y": 28.78125,
+          "width": 116,
+          "height": 80
+        }
+      },
+      {
+        "file": "desktop-04-file.png",
+        "class": "stepwise-desktop-04-file-2",
+        "number": 3,
+        "control": {
+          "selector": "#settings-open",
+          "x": 2048,
+          "y": 28.78125,
+          "width": 116,
+          "height": 80
+        }
+      },
+      {
+        "file": "desktop-05-full-preview.png",
+        "class": "stepwise-desktop-05-full-preview-0",
+        "number": 1,
+        "control": {
+          "selector": "#pdf-compare-range",
+          "x": 452,
+          "y": 1601.28125,
+          "width": 1664,
+          "height": 84
+        }
+      },
+      {
+        "file": "desktop-05-full-preview.png",
+        "class": "stepwise-desktop-05-full-preview-1",
+        "number": 2,
+        "control": {
+          "selector": "#region-mode",
+          "x": 448,
+          "y": 1384.84375,
+          "width": 184,
+          "height": 92.78125
+        }
+      },
+      {
+        "file": "webkit-04-file.png",
+        "class": "stepwise-webkit-04-file-0",
+        "number": 1,
+        "control": {
+          "selector": "#drop",
+          "x": 75,
+          "y": 213,
+          "width": 1020,
+          "height": 324
+        }
+      },
+      {
+        "file": "webkit-04-file.png",
+        "class": "stepwise-webkit-04-file-1",
+        "number": 2,
+        "control": {
+          "selector": "#relation-open",
+          "x": 816,
+          "y": 27,
+          "width": 150,
+          "height": 120
+        }
+      },
+      {
+        "file": "webkit-04-file.png",
+        "class": "stepwise-webkit-04-file-2",
+        "number": 3,
+        "control": {
+          "selector": "#settings-open",
+          "x": 984,
+          "y": 27,
+          "width": 150,
+          "height": 120
+        }
+      },
+      {
+        "file": "webkit-05-full-preview.png",
+        "class": "stepwise-webkit-05-full-preview-0",
+        "number": 1,
+        "control": {
+          "selector": "#pdf-compare-range",
+          "x": 108,
+          "y": 1203,
+          "width": 966,
+          "height": 126
+        }
+      },
+      {
+        "file": "webkit-05-full-preview.png",
+        "class": "stepwise-webkit-05-full-preview-1",
+        "number": 2,
+        "control": {
+          "selector": "#region-mode",
+          "x": 102,
+          "y": 756,
+          "width": 276,
+          "height": 138
+        }
       }
     ],
     "nativePickerConfirmed": false,
@@ -5939,34 +6015,6 @@
         "nearBox": true
       },
       {
-        "file": "desktop-04-file.png",
-        "number": 1,
-        "short": "選擇同一份文件",
-        "align": "start",
-        "nearBox": true
-      },
-      {
-        "file": "webkit-04-file.png",
-        "number": 1,
-        "short": "選擇同一份文件",
-        "align": "start",
-        "nearBox": true
-      },
-      {
-        "file": "desktop-05-full-preview.png",
-        "number": 1,
-        "short": "拖曳比較原譯文",
-        "align": "start",
-        "nearBox": true
-      },
-      {
-        "file": "webkit-05-full-preview.png",
-        "number": 1,
-        "short": "拖曳比較原譯文",
-        "align": "start",
-        "nearBox": true
-      },
-      {
         "file": "desktop-06-return.png",
         "number": 1,
         "short": "返回 SOP 檔案庫",
@@ -6028,7 +6076,265 @@
         "short": "加入／取消收藏",
         "align": "end",
         "nearBox": true
+      },
+      {
+        "file": "desktop-04-file.png",
+        "number": 1,
+        "short": "選擇同一份文件",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "desktop-04-file.png",
+        "number": 2,
+        "short": "詞庫",
+        "align": "end",
+        "nearBox": true
+      },
+      {
+        "file": "desktop-04-file.png",
+        "number": 3,
+        "short": "設定",
+        "align": "end",
+        "nearBox": true
+      },
+      {
+        "file": "desktop-05-full-preview.png",
+        "number": 1,
+        "short": "拖曳原譯文",
+        "align": "end",
+        "nearBox": true
+      },
+      {
+        "file": "desktop-05-full-preview.png",
+        "number": 2,
+        "short": "框選翻譯",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "webkit-04-file.png",
+        "number": 1,
+        "short": "選擇同一份文件",
+        "align": "start",
+        "nearBox": true
+      },
+      {
+        "file": "webkit-04-file.png",
+        "number": 2,
+        "short": "詞庫",
+        "align": "end",
+        "nearBox": true
+      },
+      {
+        "file": "webkit-04-file.png",
+        "number": 3,
+        "short": "設定",
+        "align": "end",
+        "nearBox": true
+      },
+      {
+        "file": "webkit-05-full-preview.png",
+        "number": 1,
+        "short": "拖曳原譯文",
+        "align": "end",
+        "nearBox": true
+      },
+      {
+        "file": "webkit-05-full-preview.png",
+        "number": 2,
+        "short": "框選翻譯",
+        "align": "start",
+        "nearBox": true
       }
-    ]
+    ],
+    "peerWorkspace": {
+      "schema": "sop-current-peer-shell-actual-standalone-v1",
+      "formalTrackedCommit": "7735b6bbf49f2532a873618bc376fa68ea3c55d2",
+      "formalShellSHA": "aae8f9d7c5420d098020b0b35a7fb2f2209bd061141bb126bbd3eff20f5804ac",
+      "sourceCommit": "787037bcf5517a5950717b18b8fe80b17cf17126",
+      "sourceAppSHA": "ce75984f89adf07becc8efbb759ebf1fd39f26d55d672dd326b9aec549efe75c",
+      "sourceHtmlSHA": "92af334051b4785692906a73f71fed9f116450cdf6a596ce21abeb1702b46a49",
+      "sourceOriginalSHA": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+      "sourcePages": 8,
+      "exactFormalRuntimeClaim": false,
+      "standalone": true,
+      "provenance": {
+        "workflow": "verify.yml",
+        "producerCommit": "48de2fef9d12266306e274c3df76ffd80e8c016b",
+        "runId": 52478075764,
+        "artifactId": 18126352655,
+        "bytes": 5282670,
+        "artifactSHA": "3a71215c30e713019a092d5896b74e3e77febaaeb5574693d4fd4e68a3d11dfd",
+        "receiptSHA": "552bfc6bcf03ea9711b7a4ac3e7b2c322c326de73205f1c4b66753514f5309ee",
+        "capturedAt": "2026-12-29T08:10:43Z"
+      },
+      "active": [
+        {
+          "file": "desktop-04-file.png",
+          "originalFile": "current-entry-desktop.png",
+          "sha256": "a839f4dcc424d6180e890ac6cb01b2a500faf209ce73cc143521518f273114bb",
+          "bytes": 239911,
+          "dimensions": [
+            2560,
+            1920
+          ],
+          "dpr": 2,
+          "controls": [
+            {
+              "selector": "#drop",
+              "x": 430,
+              "y": 171.59375,
+              "width": 1700,
+              "height": 248.78125
+            },
+            {
+              "selector": "#relation-open",
+              "x": 1920,
+              "y": 28.78125,
+              "width": 116,
+              "height": 80
+            },
+            {
+              "selector": "#settings-open",
+              "x": 2048,
+              "y": 28.78125,
+              "width": 116,
+              "height": 80
+            }
+          ]
+        },
+        {
+          "file": "desktop-05-full-preview.png",
+          "originalFile": "current-reading-entry-desktop.png",
+          "sha256": "89d927dceef430921e91e0a730b544a23c185b042533f7b083fbacfa06558642",
+          "bytes": 535155,
+          "dimensions": [
+            2560,
+            1920
+          ],
+          "dpr": 2,
+          "controls": [
+            {
+              "selector": "#pdf-compare-range",
+              "x": 452,
+              "y": 1601.28125,
+              "width": 1664,
+              "height": 84
+            },
+            {
+              "selector": "#region-mode",
+              "x": 448,
+              "y": 1384.84375,
+              "width": 184,
+              "height": 92.78125
+            }
+          ]
+        },
+        {
+          "file": "webkit-04-file.png",
+          "originalFile": "current-entry-mobile.png",
+          "sha256": "3e1f36cef97092ae7eb153aea3ae77814755ba4cbeab86d05d398dd6da3ad0a7",
+          "bytes": 96820,
+          "dimensions": [
+            1170,
+            2532
+          ],
+          "dpr": 3,
+          "controls": [
+            {
+              "selector": "#drop",
+              "x": 75,
+              "y": 213,
+              "width": 1020,
+              "height": 324
+            },
+            {
+              "selector": "#relation-open",
+              "x": 816,
+              "y": 27,
+              "width": 150,
+              "height": 120
+            },
+            {
+              "selector": "#settings-open",
+              "x": 984,
+              "y": 27,
+              "width": 150,
+              "height": 120
+            }
+          ]
+        },
+        {
+          "file": "webkit-05-full-preview.png",
+          "originalFile": "current-reading-entry-mobile.png",
+          "sha256": "3cb012a78b0512947220a72c8a4024481bfcc89731d7297a69315ca478f1c6a8",
+          "bytes": 843959,
+          "dimensions": [
+            1170,
+            2532
+          ],
+          "dpr": 3,
+          "controls": [
+            {
+              "selector": "#pdf-compare-range",
+              "x": 108,
+              "y": 1203,
+              "width": 966,
+              "height": 126
+            },
+            {
+              "selector": "#region-mode",
+              "x": 102,
+              "y": 756,
+              "width": 276,
+              "height": 138
+            }
+          ]
+        }
+      ],
+      "sourceActual": [
+        {
+          "mode": "desktop",
+          "wholeBody": "正文 8 / 8",
+          "firstBodyChinese": true,
+          "sliderMoved": true,
+          "sourcePages": 8,
+          "sourceOnly": false,
+          "originalLoaded": true,
+          "publicPublisherSource": true,
+          "customCrud": true,
+          "localScopedCrud": true,
+          "exactFirstAndCommonFilter": true,
+          "directReturn": true,
+          "customRetainedOnReload": true,
+          "translationClaimed": false,
+          "downloadVerified": true,
+          "downloadNotClaimed": false,
+          "outbound": 0,
+          "errors": 0
+        },
+        {
+          "mode": "mobile",
+          "wholeBody": "正文 8 / 8",
+          "firstBodyChinese": true,
+          "sliderMoved": true,
+          "sourcePages": 8,
+          "sourceOnly": false,
+          "originalLoaded": true,
+          "publicPublisherSource": true,
+          "customCrud": true,
+          "localScopedCrud": true,
+          "exactFirstAndCommonFilter": true,
+          "directReturn": true,
+          "customRetainedOnReload": false,
+          "translationClaimed": false,
+          "downloadVerified": true,
+          "downloadNotClaimed": false,
+          "outbound": 0,
+          "errors": 0
+        }
+      ]
+    }
   }
 }
