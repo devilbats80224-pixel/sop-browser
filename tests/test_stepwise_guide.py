@@ -5,8 +5,8 @@ class StepwiseGuide(unittest.TestCase):
     def test_numbered_actions_are_adjacent(self):
         html=(Path(__file__).resolve().parents[1]/'illustrated-sop/index.html').read_text()
         figures=re.findall(r'<figure[^>]*>(.*?)</figure>',html,re.S)
-        self.assertEqual(len(figures),53)
-        for name in ("legacy-office-desktop.png", "legacy-office-mobile.png", "local-epub-desktop.png", "local-epub-mobile.png"):
+        self.assertEqual(len(figures),55)
+        for name in ("legacy-office-desktop.png", "legacy-office-mobile.png", "local-epub-desktop.png", "local-epub-mobile.png", "local-numbers-desktop.png", "local-numbers-mobile.png"):
             self.assertEqual(sum("images/" + name in f for f in figures),1)
         for figure in figures:
             with self.subTest(image=re.search(r'images/([^"]+)',figure).group(1)):

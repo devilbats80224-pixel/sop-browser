@@ -1,0 +1,52 @@
+{
+  "schema": "actual-browser-legacy-numbers-reading-guide-v1",
+  "publicFixtureCommit": "547ce4af36acac6006c4112351d575ead0a45595",
+  "capturedActual": true,
+  "physicalPhone": false,
+  "actualDeviceProfiles": [
+    "Chromium 1200x780 desktop",
+    "Chromium iPhone 13 simulation CSS 390x664"
+  ],
+  "records": [
+    {
+      "file": "local-numbers-desktop.png",
+      "device": "desktop",
+      "sha256": "e832f3b0e68b00877d9993271501e1d71543f93efb4174d48a517e59365870d4",
+      "bytes": 74966,
+      "dimensions": [
+        1200,
+        780
+      ],
+      "fixtureSHA": "6fb57a2fc3cfc532713ac3e58d2b7e9de93342f7d84cf76599901281a26d56cc",
+      "actualCellRow": "Food-226",
+      "control": {
+        "x": 140.5,
+        "y": 325.734375,
+        "width": 305.171875,
+        "height": 38.59375
+      },
+      "sourceRevision": "23dce97e38773c5991d406be454a0469c9cf240e",
+      "documentRequests": 0
+    },
+    {
+      "file": "local-numbers-mobile.png",
+      "device": "mobile",
+      "sha256": "fd32a38434ec7c6bc7f29127f3155059bc0168f2c722d3170da9b4377a43deaf",
+      "bytes": 53074,
+      "dimensions": [
+        390,
+        664
+      ],
+      "fixtureSHA": "6fb57a2fc3cfc532713ac3e58d2b7e9de93342f7d84cf76599901281a26d56cc",
+      "actualCellRow": "Food-226",
+      "control": {
+        "x": 20.5,
+        "y": 361.734375,
+        "width": 305.171875,
+        "height": 38.59375
+      },
+      "sourceRevision": "23dce97e38773c5991d406be454a0469c9cf240e",
+      "documentRequests": 0
+    }
+  ]
+}

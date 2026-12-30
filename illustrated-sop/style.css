@@ -256,3 +256,7 @@ body:has(#guide-mobile:target,#guide-mobile :target) .guide-mode-switch .desktop
 .legacy-office-desktop-mark{left:4.15%;top:17.44%;width:5.43%;height:2.7%}.legacy-office-mobile-mark{left:12.8%;top:23.35%;width:16.45%;height:2.6%}
 
 .local-epub-desktop-mark{left:11.6667%;top:53.4615%;width:16.8333%;height:5.1282%}.local-epub-mobile-mark{left:5.1282%;top:69.5783%;width:51.7949%;height:6.0241%}
+
+.local-numbers-desktop-mark{left:11.70833%;top:41.76082%;width:25.43099%;height:4.94792%}
+.local-numbers-mobile-mark{left:5.25641%;top:54.47807%;width:78.24920%;height:5.81231%}
+.operation-context .local-numbers-mobile-mark::before{font-size:10px;max-width:34px;white-space:normal;line-height:1.15}
