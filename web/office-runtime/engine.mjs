@@ -10,15 +10,23 @@ let viewer,accepted=false,kind,loading=false,index=0;
 // Cache only exact static runtime resources, never the transferred document.
 // A fresh device needs the one-time code download; ordinary modern previews
 // do not initialize this runtime or its service worker.
-const ENGINE_VERSION='7f56ef52d2debfc9';
-const cacheReady=(async()=>{try{
+const ENGINE_VERSION='1b7961281d670329';
+// Privacy mode can expose ServiceWorker but leave .ready unresolved forever.
+// Keep the one-time cache warm-up opportunistic; actual document reading
+// must proceed independently after the same existing 2.5-second budget.
+const cacheReady=new Promise(resolve=>{
+ let settled=false;
+ const finish=()=>{if(settled)return;settled=true;clearTimeout(budget);resolve();};
+ const budget=setTimeout(finish,2500);
+ (async()=>{try{
  if(!navigator.serviceWorker)return;
  const script=new URL('./sw.js?v='+ENGINE_VERSION,location.href);
  await navigator.serviceWorker.register(script,{scope:'./'});
  await navigator.serviceWorker.ready;
  if(navigator.serviceWorker.controller?.scriptURL!==script.href)await new Promise(resolve=>{let timer=setTimeout(resolve,2500);const done=()=>{if(navigator.serviceWorker.controller?.scriptURL===script.href){clearTimeout(timer);resolve();}};navigator.serviceWorker.addEventListener('controllerchange',done,{once:true});});
  if(navigator.serviceWorker.controller?.scriptURL===script.href)await Promise.all([location.href,new URL('engine.css?v='+ENGINE_VERSION,location.href),new URL('engine.mjs?v='+ENGINE_VERSION,location.href)].map(url=>fetch(url,{credentials:'same-origin'})));
-}catch{/* In private browsing or unsupported environments continue locally. */}})();
+}catch{/* In private browsing or unsupported environments continue locally. */}finally{finish();}})();
+});
 const send=(data)=>parent.postMessage(data,location.origin);
 function count(){return (kind==='docx'||kind==='book')?viewer.pageCount:kind==='pptx'?viewer.slideCount:viewer.sheetCount;}
 function sync(){const n=count();$('count').textContent=(index+1)+' / '+n+(kind==='xlsx'?' 工作表':'');$('prev').disabled=loading||index<=0;$('next').disabled=loading||index>=n-1;$('fit').disabled=loading;document.body.dataset.page=String(index+1);document.body.dataset.count=String(n);}
@@ -32,7 +40,7 @@ addEventListener('message',async e=>{
  accepted=true;const docFallback=e.data.kind==='doc'&&e.data.bytes.byteLength<=16*1024*1024?e.data.bytes.slice(0):null;const odfFallback=['odt','ods','odp'].includes(e.data.kind)&&e.data.bytes.byteLength<=32*1024*1024?e.data.bytes.slice(0):null;await cacheReady;const [format,addon,sub,option]=mapping[e.data.kind];kind=format;
  try{
   if(format==='book'){
-   const {readBook}=await import('./book-reader.mjs?v=7f56ef52d2debfc9'),book=await readBook(e.data.kind,e.data.bytes);
+   const {readBook}=await import('./book-reader.mjs?v=1b7961281d670329'),book=await readBook(e.data.kind,e.data.bytes);
    let current=0,scale=1,canvas;
    async function draw(i){
     current=i;surface.replaceChildren();

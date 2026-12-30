@@ -281,6 +281,7 @@ jobs:
           SOP_LEGACY_CAPTURE_DIR="$RUNNER_TEMP/legacy-office-proof" node tests/legacy-office-pages-browser.mjs pages-output --webkit 2>&1 | tee -a legacy-office.log
           SOP_BOOK_CAPTURE_DIR="$RUNNER_TEMP/legacy-office-proof" node tests/book-preview-pages-browser.mjs pages-output 2>&1 | tee -a legacy-office.log
           SOP_BOOK_CAPTURE_DIR="$RUNNER_TEMP/legacy-office-proof" node tests/book-preview-pages-browser.mjs pages-output --webkit 2>&1 | tee -a legacy-office.log
+          node tests/book-preview-pages-browser.mjs pages-output --cache-only 2>&1 | tee -a legacy-office.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
