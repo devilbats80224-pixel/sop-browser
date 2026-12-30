@@ -1,0 +1,35 @@
+name: Capture real public SOP path and complete search box
+on:
+  push:
+    branches: [qa/sop-public-real-path-search-20261230]
+    paths: ['tests/real-path-guide-capture.mjs', '.github/workflows/real-path-guide-capture.yml']
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: {node-version: '24'}
+      - run: npm ci && npx playwright install --with-deps chromium
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb openbox xdotool imagemagick tesseract-ocr fonts-noto-cjk
+      - name: Exact public PDF and app, isolated real native path
+        run: |
+          set -euo pipefail
+          home="$RUNNER_TEMP/SOP-Guide-Home"
+          mkdir -p "$home/Documents/SOP-Public" "$home/Downloads" "$RUNNER_TEMP/path-capture"
+          curl --fail --silent --show-error --max-time 35 https://www.foamtecintlwcc.com/wp-content/uploads/2022/10/amat-dps-200mm-chamber.pdf -o "$home/Documents/SOP-Public/amat-dps-200mm-chamber.pdf"
+          echo "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61  $home/Documents/SOP-Public/amat-dps-200mm-chamber.pdf" | sha256sum -c --strict
+          python3 scripts/build-pages.py "$RUNNER_TEMP/sop-pages" --commit "$GITHUB_SHA"
+          xvfb-run -a -s '-screen 0 1440x1000x24' bash -c 'openbox >/dev/null 2>&1 & WM=$!; trap "kill $WM 2>/dev/null || true" EXIT; sleep 1; node tests/real-path-guide-capture.mjs "$RUNNER_TEMP/sop-pages" "$RUNNER_TEMP/SOP-Guide-Home" "$RUNNER_TEMP/path-capture"'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: actual-real-path-and-search-proof
+          path: ${{ runner.temp }}/path-capture
+          if-no-files-found: warn
+          retention-days: 2
