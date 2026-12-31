@@ -1,5 +1,6 @@
 import {makeScratch,useScratch,closeServer} from './test-scratch.mjs';
 import assert from 'node:assert/strict';
+import {readingLayout} from './layout-acceptance.mjs';
 import {execFileSync} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
@@ -54,11 +55,11 @@ try{
    };
    const oneRow=async ()=>{
     const geom=await page.locator('.preview-head').evaluate(h=>{
-     const r=h.getBoundingClientRect(),body=document.querySelector('.document-panel:not([hidden]) .document-reader')?.getBoundingClientRect();
-     return {height:r.height,top:r.top,bodyTop:body?.top,bodyWidth:body?.width,width:r.width};
+     const box=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};},body=document.querySelector('.document-panel:not([hidden]) .document-reader'),root=document.documentElement;
+     return {toolbar:box(h),body:box(body),controls:[...h.querySelectorAll('button,input,a,summary')].filter(x=>!x.closest('.office-overflow-actions')).map(box).filter(x=>x.width&&x.height),viewport:{x:0,y:0,width:root.clientWidth,height:root.clientHeight},scrollWidth:root.scrollWidth};
     });
-    assert.ok(geom.height<=45&&geom.top===0&&Math.abs(geom.bodyTop-geom.height)<1&&Math.abs(geom.bodyWidth-geom.width)<.01,JSON.stringify(geom));
-    return geom.height;
+    const result=readingLayout(geom);assert.ok(result.ok,JSON.stringify({geom,result}));
+    return geom.toolbar.height;
    };
    const checked=[];
    async function complete(id,end,selector){
