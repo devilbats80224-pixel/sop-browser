@@ -13,3 +13,9 @@ test('source guide frames may vary by relative scale, not point at unrelated con
 test('actual image uses available figure and can be scrolled without clipping or distortion',()=>{
  const g={loaded:true,imageWidth:350,imageHeight:175,naturalWidth:1280,naturalHeight:640,figureWidth:350,containerWidth:350,scrollWidth:350,scrollable:false};assert.ok(imageContextReadable(g));assert.ok(imageContextReadable({...g,imageWidth:620,imageHeight:310,scrollWidth:620,scrollable:true}));assert.equal(imageContextReadable({...g,imageWidth:80,imageHeight:40}),false);assert.equal(imageContextReadable({...g,imageWidth:620,imageHeight:310,scrollWidth:620,scrollable:false}),false);assert.equal(imageContextReadable({...g,imageHeight:44}),false);
 });
+test('real Android Chrome fractional viewport geometry is not mistaken for horizontal overflow',()=>{
+ const g={viewport:r(0,0,412,783),toolbar:r(0,0,412.19049072265625,42.761905670166016),body:r(0,42.761905670166016,412.19049072265625,740.4761962890625),controls:[r(4,4,13.452381134033203,34),r(378.1845397949219,4,30,34)],scrollWidth:412};
+ assert.ok(readingLayout(g).ok,JSON.stringify(readingLayout(g)));
+ assert.equal(readingLayout({...g,body:r(0,43,440,740),scrollWidth:440}).ok,false);
+ assert.equal(readingLayout({...g,controls:[r(390,4,35,34)]}).ok,false);
+});

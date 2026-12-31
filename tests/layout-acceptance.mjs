@@ -1,7 +1,9 @@
 // Behavior checks, independent of CSS pixel-perfect implementation details.
 const right=r=>r.x+r.width,bottom=r=>r.y+r.height;
 const valid=r=>r&&[r.x,r.y,r.width,r.height].every(Number.isFinite)&&r.width>0&&r.height>0;
-const inside=(a,b)=>Math.floor(a.x)>=Math.floor(b.x)&&Math.floor(a.y)>=Math.floor(b.y)&&Math.ceil(right(a))<=Math.ceil(right(b))&&Math.ceil(bottom(a))<=Math.ceil(bottom(b));
+// CSSOM viewport clientWidth/clientHeight are integer-rounded, unlike DOMRect.
+// Compare both in the same coordinate representation and independently check actual scroll overflow.
+const inside=(a,b)=>Math.round(a.x)>=Math.round(b.x)&&Math.round(a.y)>=Math.round(b.y)&&Math.round(right(a))<=Math.round(right(b))&&Math.round(bottom(a))<=Math.round(bottom(b));
 export function actualControlCovered(frame,target,{targetCoverage=.9,frameCoverage=.8}={}){
  if(!valid(frame)||!valid(target))return false;
  const area=Math.max(0,Math.min(right(frame),right(target))-Math.max(frame.x,target.x))*Math.max(0,Math.min(bottom(frame),bottom(target))-Math.max(frame.y,target.y));
