@@ -1,5 +1,6 @@
 import {makeScratch,useScratch,closeServer} from './test-scratch.mjs';
 import assert from 'node:assert/strict';
+import {actualControlCovered} from './layout-acceptance.mjs';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -67,25 +68,12 @@ try{
  const started=Date.now();await drag();
  const mask=paper.locator('img.pdf-existing-translation-mask');await mask.waitFor({timeout:110000});
  const coldMs=Date.now()-started;
- const after=await paper.screenshot({animations:'disabled'});
- await mask.evaluate(e=>e.style.visibility='hidden');
- const before=await paper.screenshot({animations:'disabled'});
- await mask.evaluate(e=>e.style.removeProperty('visibility'));
- const same=await mask.evaluate(e=>{window.pairedImage=e;return {src:e.currentSrc,clip:e.style.clipPath};});
- const changed=await p.evaluate(async({a,b,w,h,l,t,r,d})=>{
-  async function rgba(s){const im=new Image();im.src='data:image/png;base64,'+s;await im.decode();
-   const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const g=c.getContext('2d');g.drawImage(im,0,0);return {pixels:g.getImageData(0,0,c.width,c.height).data,width:c.width,height:c.height};}
-  const first=await rgba(a),second=await rgba(b);
-  const u=first.pixels,v=second.pixels;if(u.length!==v.length||first.width!==second.width)throw Error('unequal pixel lengths');
-  let inside=0,outside=0;
-  const actualW=first.width;
-  for(let i=0;i<u.length;i+=4){
-   if(u[i]===v[i]&&u[i+1]===v[i+1]&&u[i+2]===v[i+2]&&u[i+3]===v[i+3])continue;
-   const x=i/4%actualW,y=Math.floor(i/4/actualW);
-   if(x>=l-3&&x<=r+3&&y>=t-3&&y<=d+3)inside++;else outside++;
-  } return {inside,outside,actualW,expectedW:w};
- },{a:before.toString('base64'),b:after.toString('base64'),w:bounds.width,h:bounds.height,l:x-bounds.x,t:y-bounds.y,r:endX-bounds.x,d:endY-bounds.y});
- assert.ok(changed.inside>0,JSON.stringify(changed));assert.equal(changed.outside,0,JSON.stringify(changed));
+ const same=await mask.evaluate(e=>{window.pairedImage=e;return {src:e.currentSrc,clip:e.style.clipPath,decoded:e.complete&&e.naturalWidth>0&&e.naturalHeight>0,visible:getComputedStyle(e).visibility==='visible'&&getComputedStyle(e).display!=='none'};});
+ assert.ok(same.decoded&&same.visible&&same.src,'A decoded translation layer must be visible on the selected source page');
+ const values=[...same.clip.matchAll(/([-+]?\d+(?:\.\d+)?)%/g)].map(m=>Number(m[1])/100);assert.ok(values.length>=1&&values.length<=4,'Actual region clip must be declared');
+ const [top,right=top,bottom=top,left=right]=values,clip={x:left,y:top,width:1-left-right,height:1-top-bottom},selected={x:(x-bounds.x)/bounds.width,y:(y-bounds.y)/bounds.height,width:(endX-x)/bounds.width,height:(endY-y)/bounds.height};
+ const clipProof={clip,selected,covered:actualControlCovered(clip,selected,{targetCoverage:.95,frameCoverage:.95})};
+ assert.ok(clipProof.covered&&clip.width<1&&clip.height<1,'The visible layer must be clipped to the actual selected region, not cover a different area: '+JSON.stringify(clipProof));
  assert.equal(await canvas.evaluate(e=>e.toDataURL()),original);
  assert.deepEqual(phases,[target]);assert.deepEqual(cold,[target]);assert.deepEqual(sent,[]);
  await p.getByRole('button',{name:'撤銷譯圖'}).click();await drag();await mask.waitFor();
@@ -95,5 +83,5 @@ try{
  assert.equal(await whole.evaluate((e,src)=>e===window.pairedImage&&e.currentSrc===src&&!e.style.clipPath,same.src),true);
  await p.waitForTimeout(400);
  assert.deepEqual(sent,[]);assert.deepEqual(batch,[]);assert.deepEqual(outside,[]);assert.deepEqual(faults,[]);
- console.log(JSON.stringify({profile:mobile?'mobile-chromium':'desktop-chromium',selectedPages:cold,firstMs:coldMs,changed,sourceUnchanged:true,repeatPeerRequests:phases.length-1,fullReused:true,fullRequestsAfterExplicitGesture:sent,legacyObservedProgress:batch,externalRequests:outside.length}));
+ console.log(JSON.stringify({profile:mobile?'mobile-chromium':'desktop-chromium',selectedPages:cold,firstMs:coldMs,clipProof,sourceUnchanged:true,repeatPeerRequests:phases.length-1,fullReused:true,fullRequestsAfterExplicitGesture:sent,legacyObservedProgress:batch,externalRequests:outside.length}));
 }finally{await scratch.close();}

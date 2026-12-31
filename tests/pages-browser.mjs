@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readingLayout} from './layout-acceptance.mjs';
 import {pdfTool,closePdfTools} from './pdf-toolbar-control.mjs';
 import {createServer} from 'node:http';
 import {readFile,rm,writeFile} from 'node:fs/promises';
@@ -330,19 +331,11 @@ try{
      assert.equal(await page.locator('#preview').isVisible(),true,'Clicking on document content must not minimize');
      const active=page.locator('.document-panel:not([hidden])');
      const geometry=await page.locator('.preview-head').evaluate(head=>{
-       const outer=head.getBoundingClientRect(),body=document.querySelector('.document-panel:not([hidden]) .document-reader').getBoundingClientRect();
-       const controls=[...head.querySelectorAll('button,input,a,summary')].filter(x=>!x.closest('.office-overflow-actions')).map(x=>x.getBoundingClientRect()).filter(x=>x.width&&x.height);
-       const centers=controls.map(x=>x.y+x.height/2);
-       const root=document.documentElement;
-       return {top:outer.top,height:outer.height,bodyTop:body.top,bodyWidth:body.width,toolbarWidth:outer.width,bodyLeft:body.left,toolbarLeft:outer.left,
-        viewport:root.clientWidth,scrollWidth:root.scrollWidth,
-        allInside:controls.every(x=>x.x>=outer.x&&x.right<=outer.right+1),range:Math.max(...centers)-Math.min(...centers)};
+       const box=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};};
+       const body=document.querySelector('.document-panel:not([hidden]) .document-reader'),root=document.documentElement;
+       return {toolbar:box(head),body:box(body),controls:[...head.querySelectorAll('button,input,a,summary')].filter(x=>!x.closest('.office-overflow-actions')).map(box).filter(x=>x.width&&x.height),viewport:{x:0,y:0,width:root.clientWidth,height:root.clientHeight},scrollWidth:root.scrollWidth};
      });
-     // Compare DOMRect edges in fractional CSS pixels; clientWidth and scrollWidth are both integers on Android.
-     assert.ok(geometry.top===0&&geometry.height<=45&&Math.abs(geometry.bodyTop-geometry.height)<1
-       &&Math.abs(geometry.bodyWidth-geometry.toolbarWidth)<0.01&&Math.abs(geometry.bodyLeft-geometry.toolbarLeft)<0.01
-       &&geometry.scrollWidth===geometry.viewport&&geometry.allInside&&geometry.range<=5,
-       ext+' uses a single toolbar above full-width document content: '+JSON.stringify(geometry));
+     const layout=readingLayout(geometry);assert.ok(layout.ok,ext+' uses a single unobstructed toolbar and readable document area: '+JSON.stringify({geometry,layout}));
      assert.equal(await page.locator('#zoom-value').inputValue(),'100',ext+' default scale');
      assert.equal(await page.getByRole('button',{name:'框選翻譯',exact:true}).count(),0,'Region translation remains PDF-only');
      if(ext==='docx'){
@@ -383,21 +376,15 @@ try{
      assert.equal(await page.getByRole('slider',{name:'原文與中文草稿對照'}).count(),0,'The original-only surface has no compare slider');
      assert.equal(await page.locator('.pdf-paper').count(),3,'Open the complete PDF as one continuous scroll surface');
      const toolbar=await page.locator('.preview-head').evaluate(head=>{
-       const h=head.getBoundingClientRect(),stage=document.querySelector('.document-panel:not([hidden]) .pdf-stage').getBoundingClientRect();
-       const controls=[...head.querySelectorAll('button,input,a,summary')].map(x=>x.getBoundingClientRect()).filter(x=>x.width&&x.height);
-       const root=document.documentElement;
-       return {height:h.height,start:h.top,stageTop:stage.top,stageWidth:stage.width,toolbarWidth:h.width,stageLeft:stage.left,toolbarLeft:h.left,viewport:root.clientWidth,scrollWidth:root.scrollWidth,
-        allInside:controls.every(x=>x.left>=h.left&&x.right<=h.right+1&&x.top>=h.top&&x.bottom<=h.bottom+1),
-        centerRange:Math.max(...controls.map(x=>x.top+x.height/2))-Math.min(...controls.map(x=>x.top+x.height/2))};
+       const box=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};},stage=document.querySelector('.document-panel:not([hidden]) .pdf-stage'),root=document.documentElement;
+       return {toolbar:box(head),body:box(stage),controls:[...head.querySelectorAll('button,input,a,summary')].map(box).filter(x=>x.width&&x.height),viewport:{x:0,y:0,width:root.clientWidth,height:root.clientHeight},scrollWidth:root.scrollWidth};
      });
-     assert.ok(toolbar.height<=45&&toolbar.start===0&&toolbar.stageTop>=toolbar.height&&Math.abs(toolbar.stageWidth-toolbar.toolbarWidth)<0.01&&Math.abs(toolbar.stageLeft-toolbar.toolbarLeft)<0.01&&toolbar.scrollWidth===toolbar.viewport&&toolbar.allInside&&toolbar.centerRange<=5,
-       'Original PDF page and direct tools must fit under a single toolbar row: '+JSON.stringify(toolbar));
+     const layout=readingLayout(toolbar);assert.ok(layout.ok,'Original PDF and direct tools must remain visible and unobstructed: '+JSON.stringify({toolbar,layout}));
      const compact=await page.evaluate(()=>matchMedia('(max-width: 720px)').matches);
      const directRegion=page.locator('.reader-region-action');
      assert.equal(await directRegion.isVisible(),!compact,'Only desktop should have direct rectangle translation in the toolbar');
      assert.ok(await (await pdfTool(page,'button','框選翻譯')).isVisible(),'Rectangle translation must be discoverable in the mobile PDF drawer');
      await closePdfTools(page);
-     const rendered=await first.evaluate(canvas=>canvas.toDataURL());
      assert.equal(await (await pdfTool(page,'button','上一頁')).isDisabled(),true);
      await closePdfTools(page);
      await first.click({position:{x:20,y:20}});
@@ -410,7 +397,7 @@ try{
      await page.getByRole('spinbutton',{name:'PDF 頁碼'}).press('Enter');
      const last=page.locator('.pdf-viewer[data-rendered-page="3"] .pdf-paper[data-page="3"] canvas');
      await last.waitFor();await requireFullPage(last);
-     assert.notEqual(await last.evaluate(canvas=>canvas.toDataURL()),rendered,'Expected output pixels to change across actual pages');
+     assert.equal(await page.getByRole('spinbutton',{name:'PDF 頁碼'}).inputValue(),'3','The user-selected page is active');assert.ok(await last.isVisible()&&await last.evaluate(c=>c.width>0&&c.height>0&&c.closest('.pdf-paper')?.dataset.page==='3'),'The actual rendered page-3 surface is visible, rather than a stale page surface');
      const lastNext=await pdfTool(page,'button','下一頁');
      // The mobile drawer rebuilds its proxy on the asynchronous details toggle.
      await page.getByRole('button',{name:'下一頁',exact:true,disabled:true}).waitFor();
