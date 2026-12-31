@@ -121,6 +121,8 @@ jobs:
           set -o pipefail
           node tests/pages-browser.mjs 2>&1 | tee pages-browser.log
           node tests/pages-browser.mjs --webkit 2>&1 | tee -a pages-browser.log
+          node tests/mobile-library-controls-browser.mjs pages-output 2>&1 | tee -a pages-browser.log
+          node tests/mobile-library-controls-browser.mjs pages-output --webkit 2>&1 | tee -a pages-browser.log
           audit_tmp="$(mktemp -d)"
           trap 'rm -rf -- "$audit_tmp"' EXIT
           SOP_FOLDER_CAPTURE_DIR="$RUNNER_TEMP/current-folder-guide" SOP_CAPTURE_DIR="$audit_tmp/app" node tests/sop-responsive-guide-capture.mjs 2>&1 | tee -a pages-browser.log
