@@ -1,3 +1,4 @@
+import {revealOfficeItem} from './office-reader-scroll.mjs';
 import {makeScratch,useScratch,closeServer} from './test-scratch.mjs';
 import assert from 'node:assert/strict';
 import {readingLayout} from './layout-acceptance.mjs';
@@ -82,20 +83,7 @@ try{
     // exists. No fixed number of presses or arbitrary row boundary.
     await p.locator('.office-content').waitFor();
     console.log(JSON.stringify({phase,event:'reader-mounted'}));
-    while(!await found.count()){
-     const more=p.getByRole('button',{name:'載入後續內容',exact:true});
-     await Promise.race([found.waitFor({state:'attached'}),more.waitFor()]);
-     if(await found.count())break;
-     const before=await more.evaluateAll(nodes=>nodes[0]?.textContent??null);
-     if(before===null){await found.waitFor({state:'attached'});break;}
-     // Scroll the actual reader, not the moving sentinel. Playwright's
-     // element-stability scroll can otherwise chase a legitimately moving
-     // sentinel whenever IntersectionObserver adds another viewport.
-     await p.locator('.document-reader').evaluate(e=>{e.scrollTop=e.scrollHeight;});
-     if(!await page.evaluate(()=>typeof IntersectionObserver==='function')&&await more.count()&&await more.textContent()===before)await more.click();
-     await page.waitForFunction(({before})=>{const n=document.querySelector('.document-panel:not([hidden]) .reading-more');return !n||n.textContent!==before;},{before});
-    }
-    await found.scrollIntoViewIfNeeded();
+    await revealOfficeItem(page,p,p.locator('.document-reader'),found);
     console.log(JSON.stringify({phase,event:'requested-source-visible'}));
    }
    async function complete(id,end,selector){

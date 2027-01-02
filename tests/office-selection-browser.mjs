@@ -1,3 +1,4 @@
+import {revealOfficeItem} from './office-reader-scroll.mjs';
 import {makeScratch,useScratch,closeServer,closeChild} from './test-scratch.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -11,6 +12,7 @@ const root=useScratch(scratch);
 let server,browser,staticServer;
 async function checkBold(page,body){
    const mixed=body.locator('.paragraph').filter({hasText:/^Before /});
+   await revealOfficeItem(page,body,page.locator('.document-panel:visible .document-reader'),mixed);
    await mixed.evaluate(el=>{
     const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT), ns=[];
     while(w.nextNode())ns.push(w.currentNode);
