@@ -98,8 +98,10 @@ try{
    }
    await complete('word-complete','W205-2');
    await complete('word-limit','Word end');
+   {const p=await open('word-limit');assert.equal(await p.getByText('W241-2',{exact:true}).count(),1);assert.equal(await p.getByText('W1-33',{exact:true}).count(),1);assert.equal(await p.getByText('Word block 301',{exact:true}).count(),1);assert.equal(await p.getByText('R101;',{exact:true}).count(),1);await page.locator('#minimize').click();}
    await complete('slides-complete','P85');
    await complete('slides-limit','Slide 81 END');
+   {const p=await open('slides-limit');assert.equal(await p.getByText('P101',{exact:true}).count(),1);assert.equal(await p.getByText('X'.repeat(3001),{exact:true}).count(),1);assert.equal(await p.locator('.slide').count(),81);await page.locator('#minimize').click();}
    // Check the workbook beyond the former first sheet/first 20 tabs, and retain selection.
    await complete('workbook-complete','X1-205');
    {
@@ -118,7 +120,7 @@ try{
     await p.getByRole('button',{name:'Sheet25',exact:true}).click();
     await reveal(p,p.getByText('Native last column',{exact:true}));
     assert.equal(await p.getByText('Shared 25000',{exact:true}).count(),1);
-    assert.equal(await p.locator('.office-coverage').count(),0);
+    assert.equal(await p.locator('.office-coverage').count(),0);await oneRow();
     await page.locator('#minimize').click();
    }
    await complete('text-complete','TEXT END',p=>p.locator('pre').filter({hasText:/TEXT END$/u}));
