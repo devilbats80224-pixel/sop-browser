@@ -144,6 +144,7 @@ try{
     const notice=await p.locator('.notice').textContent();
     assert.match(notice,/純文字預覽上限為 2 MiB/u);
     assert.equal(await p.locator('pre').count(),0,'Oversize TXT cannot silently show a partial text file');
+    await page.locator('#minimize').click();console.log(JSON.stringify({phase,event:'explicit-existing-text-limit-pass'}));
    }
    if(includes('workbook-invalid-cell')){
     const p=await open('workbook-invalid-cell');
