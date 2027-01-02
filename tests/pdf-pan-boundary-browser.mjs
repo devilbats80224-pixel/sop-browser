@@ -14,8 +14,9 @@ const gen=spawnSync('python3',['tests/make_demo.py','--bridge-smoke',tmp],{encod
 assert.equal(gen.status,0,gen.stderr);
 const assets=['index.html','app.js','local-reader.js','style.css','mobile-pdf.mjs','local-pdf-range.mjs','local-digest.mjs','local-digest-runtime/sha2.js','local-digest-runtime/utils.js','local-digest-runtime/_md.js','local-digest-runtime/_u64.js','pdf.min.mjs','pdf.worker.min.mjs','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
 const server=createServer(async(req,res)=>{
- const name=req.url.split('/').at(-1)||'index.html';
- if(!assets.includes(name))return res.writeHead(404).end();
+ const pathname=new URL(req.url,'http://localhost').pathname,prefix='/sop-browser/';
+ const name=pathname.startsWith(prefix)?pathname.slice(prefix.length)||'index.html':null;
+ if(req.method!=='GET'||!assets.includes(name))return res.writeHead(404).end();
  res.writeHead(200,{'Content-Type':name.endsWith('.html')?'text/html':name.endsWith('.css')?'text/css':name.endsWith('.png')?'image/png':name.endsWith('.webmanifest')?'application/manifest+json':'text/javascript'}).end(await readFile(join(root,name)));
 });
 let browser;
