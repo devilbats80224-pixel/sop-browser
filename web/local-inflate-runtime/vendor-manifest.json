@@ -1,0 +1,11 @@
+{
+  "name": "pako",
+  "version": "3.0.3",
+  "license": "MIT AND Zlib",
+  "source": "https://registry.npmjs.org/pako/-/pako-3.0.3.tgz",
+  "npmIntegrity": "sha512-tmrebBBYI5FOw8QICGwJNqE8fotC8R+gwcxOvoFNv+GKehOI6Lc6YBolNcQNnC4v96l1wt7rh102ifD4kVeZAQ==",
+  "files": {
+    "local-inflate-runtime/LICENSE": "a04665b3b2de56c66730c1f720f528175739e4104f79073614aa611da1e85539",
+    "local-inflate-runtime/pako_inflate.esm.min.mjs": "5238369ce4c228f249391e166d7ff8a5eee903d69642a9c97b81d76dcab813b2"
+  }
+}

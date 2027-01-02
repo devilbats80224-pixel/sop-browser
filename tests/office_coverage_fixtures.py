@@ -55,7 +55,7 @@ def write(root):
       'xl/sharedStrings.xml':f'<sst xmlns="{S}"><si><t>first</t></si></sst>',
       'xl/worksheets/sheet1.xml':f'<worksheet xmlns="{S}"><sheetData><row r="1"><c r="A1" t="s"><v>1e0</v></c><c r="XFE1" t="inlineStr"><is><t>invalid</t></is></c><c r="B1" t="inlineStr"><is><t>valid following</t></is></c><c r="B1" t="inlineStr"><is><t>malformed duplicate</t></is></c></row></sheetData></worksheet>'})
     (root/'text-complete.txt').write_text('first\n'+'text line\n'*300+'TEXT END',encoding='utf8')
-    (root/'text-limit.txt').write_bytes(b'A'*(2*1024*1024+1))
+    (root/'text-limit.txt').write_text(('晶圓測試 '+('A'*80)+'\n')*25000+'LARGE TEXT END',encoding='utf8')
 
 if __name__=='__main__':
     write(sys.argv[1])

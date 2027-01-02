@@ -1,3 +1,4 @@
+import {sourceReaderAssets} from './local-reader-assets.mjs';
 import assert from 'node:assert/strict';
 import {readingLayout} from './layout-acceptance.mjs';
 import {createRequire} from 'node:module';
@@ -8,6 +9,7 @@ import {makeScratch,useScratch,closeServer} from './test-scratch.mjs';
 const require=createRequire(import.meta.url),{chromium,webkit}=require('playwright');
 const root=resolve(process.argv[2]||'pages-output'),engine=process.argv.includes('--webkit')?webkit:chromium;
 const names=new Set(['index.html','app.js','style.css','local-reader.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png']),types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.webmanifest':'application/manifest+json'},outside=[];
+for(const name of sourceReaderAssets)names.add(name);types['.mjs']='text/javascript';
 const server=createServer(async(req,res)=>{const name=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';if(!names.has(name))return res.writeHead(404).end();try{res.setHeader('Content-Type',types[extname(name)]);res.end(await readFile(join(root,name)));}catch{return res.writeHead(404).end();}});
 const scratch=await makeScratch('sop-mobile-');useScratch(scratch);let browser;
 scratch.prepare(()=>browser?.close(),()=>closeServer(server));

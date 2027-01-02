@@ -32,7 +32,7 @@ try {
  await writeFile(join(folder,'legacy-win.txt'),cp.stdout);
  await writeFile(join(folder,'broken-big5.txt'),Buffer.from([0x81]));
  await writeFile(join(folder,'demo-unsupported.rtf'),'{rtf}');
- await writeFile(join(folder,'demo-oversize.txt'),Buffer.alloc(2*1024*1024+1,65));
+ await writeFile(join(folder,'demo-oversize.txt'),Buffer.from(("A".repeat(80)+"\n").repeat(26000)+"LARGE TEXT END"));
  run('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-keyout',join(dir,'key'),'-out',join(dir,'cert'),'-days','1','-subj','/CN=127.0.0.1']);
  server=spawn(python,['-u','app.py','--private-lan','--library',root,'--bind','127.0.0.1','--lan-name','127.0.0.1','--port','0','--certificate',join(dir,'cert'),'--private-key',join(dir,'key'),'--password-file',join(dir,'secret')],{stdio:['ignore','pipe','inherit']});
  const address=await new Promise((resolve,reject)=>{
@@ -77,8 +77,8 @@ try {
   await open(kind);await page.getByText(label,{exact:true}).waitFor();await dismiss();
  }
  phase='authorized plain-text preview and strict encoder';
- for(const [kind,content] of [['txt',literal],['md','繁體大端序']]){
-  await open(kind);
+ for(const [kind,name,content] of [['txt','demo-text',literal],['md','demo-text','繁體大端序']]){
+  await page.locator('.card[data-card^="'+kind+'-"]').getByRole('button',{name:'預覽 '+name,exact:true}).click();
   const text=page.locator('.document-panel:not([hidden]) .literal-text');
   await text.waitFor();assert.equal(await text.textContent(),content);
   assert.equal(await text.locator('img').count(),0);await dismiss();
@@ -104,7 +104,7 @@ try {
 
  await page.locator('#query').fill('腔室 demo');
  phase='metadata-only entries cannot be previewed or fetched';
- for(const [name,msg] of [['unsupported',/目前不能在網頁內預覽/],['oversize',/2 MiB/]]){
+ for(const [name,msg] of [['unsupported',/目前不能在網頁內預覽/]]){
   const entry=page.locator('.card').filter({hasText:name});
   const id=await entry.getAttribute('data-card');assert.match(id,/^meta-/);
   await entry.locator('button.open').click();
@@ -114,6 +114,14 @@ try {
    assert.equal(rejection.status(),422);
   }
  }
+ phase='valid large text is available through the authenticated source route';
+ const largeEntry=page.locator('.card').filter({hasText:'oversize'});
+ const largeId=await largeEntry.getAttribute('data-card');assert.match(largeId,/^txt-/);
+ await largeEntry.locator('button.open').click();
+ const large=page.locator('.document-panel:not([hidden]) .literal-text');await large.waitFor();
+ assert.deepEqual(await large.evaluate(e=>[e.textContent.length,e.textContent.slice(-14)]),[81*26000+14,'LARGE TEXT END']);
+ await dismiss();
+ assert.equal((await ctx.request.get(address+'/api/pdf/'+largeId)).status(),404);
  phase='phone same-origin PDF preview sends authenticated request';
  const response=page.waitForResponse(r=>r.url().includes('/api/pdf/')&&[200,206].includes(r.status()));
  await open('pdf');await response;

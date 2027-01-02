@@ -6,6 +6,8 @@ import {join} from 'node:path';
 import {pipeline} from 'node:stream/promises';
 import {Readable} from 'node:stream';
 import {pathToFileURL} from 'node:url';
+import {sourceReaderAssets} from './local-reader-assets.mjs';
+const localReaderPaths=new Set(sourceReaderAssets.map(name=>'/sop-browser/'+name));
 
 // Only immutable, exact shared static assets from the real published peer.
 // Requests are fulfilled locally; no browser request leaves the isolated test.
@@ -63,8 +65,9 @@ export async function routePinnedPeerRuntime(records,route,{localOrigin,outside,
  // two exact staged peers at their public origin, but forward only their
  // local fixture paths to our isolated loopback server; never route.fetch.
  if(records.size&&safe&&url.startsWith(peerOrigin+'/')){
-  const path=new URL(url).pathname;
-  if(!/^\/(?:sop-browser|offline-manual-translator)\/(?:[a-z0-9.-]+)?$/u.test(path)){outside.push(method);return route.abort();}
+  const parsed=new URL(url),path=parsed.pathname;
+  const exactReader=localReaderPaths.has(path)&&!parsed.search&&!parsed.hash;
+  if(!exactReader&&!/^\/(?:sop-browser|offline-manual-translator)\/(?:[a-z0-9.-]+)?$/u.test(path)){outside.push(method);return route.abort();}
   const response=await fetchLocal(localOrigin+path,{redirect:'error',credentials:'omit',referrerPolicy:'no-referrer'});
   return route.fulfill({status:response.status,body:Buffer.from(await response.arrayBuffer()),headers:{'content-type':response.headers.get('content-type')??'application/octet-stream'}});
  }

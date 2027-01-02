@@ -65,7 +65,7 @@ HTTPS loopback，不會連公司網路、掛載分享或改防火牆。
 
 選取 PDF 後可在頁面內上一頁、下一頁，也可以輸入頁碼；切換分頁再回來會保留頁碼。Android／桌面仍使用瀏覽器預覽。iPhone 按需載入隨站點封裝的 PDF.js 5.4.624（Apache-2.0，官方 `pdfjs-dist` legacy build），不向 CDN 傳送文件或下載模型。
 
-純文字格式 TXT、Markdown（MD）、CSV、TSV、LOG、JSON、XML、YAML 支援 UTF-8（含／不含 BOM）與有 BOM 的 UTF-16，每檔最多 2 MiB。原文做純文字顯示，不執行 HTML、不解析 Markdown 或表格公式。本機選檔的舊版 Office、ODF 與含巨集 Office 使用按需載入的獨立唯讀 Canvas/WASM 引擎。特殊格式版本、加密、損毀或不支援的圖形可明確顯示失敗；並非承諾與 Microsoft Office 或 LibreOffice 原生版面完全相同。RTF、EPUB、Pages、Numbers 現提供唯讀內容閱讀或原本內嵌 PDF 預覽。舊 Numbers XML 工作表可讀取已儲存的原文、數值與公式結果，不執行公式；圖表及特殊版面未還原時明示。舊 iWork 如果只有內嵌縮圖，明確標示不完整；不將縮圖等同全文件。特殊不相容 DOC/ODF 使用原文閱讀 fallback，未能顯示的圖片與特殊版面明示。超過預覽上限的文件僅列出檔名和類型。未列入清單的格式不會出現在網頁中。私人 LAN 模式仍只讀取設定的資料夾，建議該資料夾只放已獲准共享的文件。
+純文字格式 TXT、Markdown（MD）、CSV、TSV、LOG、JSON、XML、YAML 支援 UTF-8（含／不含 BOM）與有 BOM 的 UTF-16，分段讀取完整原文，不設純文字檔的固定容量上限。原文做純文字顯示，不執行 HTML、不解析 Markdown 或表格公式。本機選檔的舊版 Office、ODF 與含巨集 Office 使用按需載入的獨立唯讀 Canvas/WASM 引擎。特殊格式版本、加密、損毀或不支援的圖形可明確顯示失敗；並非承諾與 Microsoft Office 或 LibreOffice 原生版面完全相同。RTF、EPUB、Pages、Numbers 現提供唯讀內容閱讀或原本內嵌 PDF 預覽。舊 Numbers XML 工作表可讀取已儲存的原文、數值與公式結果，不執行公式；圖表及特殊版面未還原時明示。舊 iWork 如果只有內嵌縮圖，明確標示不完整；不將縮圖等同全文件。特殊不相容 DOC/ODF 使用原文閱讀 fallback，未能顯示的圖片與特殊版面明示。非空的支援文件不再因預設容量被拒絕：本機來源以串流驗證 SHA-256；純文字同次串流解碼，PDF 按需原始位元範圍，ZIP/XML 僅解讀需要的原件並驗證 CRC、長度及真實壓縮邊界。EPUB 按章節載入；舊版試算表的重複列／欄以原始座標範圍閱讀，可直接跳到任何實際列／欄。舊版原生版面引擎及特殊文字格式仍可能需要完整邏輯內容或其原生輸入，裝置記憶體或未支援的真實格式失敗會明示。未列入清單的格式不會出現在網頁中。私人 LAN 模式仍只讀取設定的資料夾，建議該資料夾只放已獲准共享的文件。
 
 台灣 Windows 舊文字檔若不是有效 UTF-8／UTF-16，可按「以 Big5／CP950 重新讀取」嘗試原始位元組；不自動猜編碼，不修改原檔。含明顯二進制控制字元的檔案仍不提供切換。
 

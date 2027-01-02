@@ -192,7 +192,7 @@ window.addEventListener('message',e=>{
   if(data.phase==='unavailable'){s.finish(null);return;}
   if(data.phase!=='preview')return;
   const {blob,incomplete}=data;
-  s.finish(blob instanceof Blob&&blob.type==='image/png'&&blob.size>0&&blob.size<=32*1024*1024&&
+  s.finish(blob instanceof Blob&&blob.type==='image/png'&&blob.size>0&&
    typeof incomplete==='boolean'?{blob,incomplete}:null);
  };
  const file=s.file.type==='application/pdf'?s.file:new File([s.file],s.file.name,{type:'application/pdf'});
@@ -298,27 +298,25 @@ function orderExactSku(rows, rawQuery) {
 // This is called only after an explicit approval/import action. No raw PDF
 // text/OCR is indexed by searching. activate handles trusted local byte and PDF
 // metadata; only approved search terms (not body text or source paths) remain.
-function approvedBodyIndex({current, inScope, subtle}) {
+function approvedBodyIndex({current, inScope, digest:readDigest}) {
  const approvals=new WeakMap(), pending=new WeakMap(), anchors=new WeakMap();
  const fold=v=>String(v??"").normalize("NFKC").toLowerCase().trim();
- const hex=bytes=>[...new Uint8Array(bytes)].map(n=>n.toString(16).padStart(2,"0")).join("");
- const validPageCount=n=>Number.isSafeInteger(n)&&n>=1&&n<=8000;
+ const validPageCount=n=>Number.isSafeInteger(n)&&n>=1;
  async function activate(id, packet, keepEpoch=()=>true, trustedNativeProof) {
   const active=current(id);
   const file=active?.file, pageCount=active?.pageCount;
-  if(!(file instanceof Blob)||file.size<1||file.size>64*1024*1024||!validPageCount(pageCount)||
+  if(!(file instanceof Blob)||file.size<1||!validPageCount(pageCount)||
      packet?.pageCount!==pageCount||!/^[a-f0-9]{64}$/u.test(packet?.sourceDigest??"")||
-     !Array.isArray(packet?.pages)||packet.pages.length<1||packet.pages.length>160||!keepEpoch())return false;
+     !Array.isArray(packet?.pages)||packet.pages.length<1||packet.pages.length>pageCount||!keepEpoch())return false;
   const prepared=new Map();
-  let characters=0;
   for(const row of packet.pages){
    if(!Number.isSafeInteger(row?.page)||row.page<1||row.page>pageCount||prepared.has(row.page)||
-      !Array.isArray(row.terms)||row.terms.length<1||row.terms.length>80)return false;
+      !Array.isArray(row.terms)||row.terms.length<1)return false;
    const terms=new Set();
    for(const word of row.terms){
-    if(typeof word!=="string"||word.length<2||word.length>96)return false;
+    if(typeof word!=="string"||!word.length)return false;
     const norm=fold(word);
-    if(norm.length<2||norm.length>96||(characters+=norm.length)>24000)return false;
+    if(!norm.length)return false;
     terms.add(norm);
    }
    prepared.set(row.page,[...terms]);
@@ -326,7 +324,7 @@ function approvedBodyIndex({current, inScope, subtle}) {
   const expected=packet.sourceDigest, generation={};
   pending.set(file,generation);
   let digest;
-  try{digest=trustedNativeProof?.(file,packet)===true?expected:hex(await subtle()?.digest("SHA-256",await file.arrayBuffer()));}catch{return false;}
+  try{digest=trustedNativeProof?.(file,packet)===true?expected:await readDigest(file,keepEpoch);}catch{return false;}
   const live=current(id);
   if(digest!==expected||pending.get(file)!==generation||live?.file!==file||live?.pageCount!==pageCount||!keepEpoch())return false;
   approvals.set(file,{id,pageCount,pages:[...prepared].sort(([a],[b])=>a-b)});
@@ -336,9 +334,8 @@ function approvedBodyIndex({current, inScope, subtle}) {
   const active=current(id),file=active?.file, record=approvals.get(file);
   if(record?.id!==id||active?.pageCount!==record.pageCount||!inScope(id))return null;
   const q=fold(rawQuery);
-  if(q.length<2||q.length>128)return null;
+  if(!q.length)return null;
   const tokens=q.split(/\s+/u);
-  if(tokens.length>12)return null;
   const page=record.pages.find(([_n,terms])=>tokens.every(key=>terms.some(term=>term.includes(key))))?.[0];
   if(!page)return null;
   const anchor=Object.freeze({id,page});
@@ -375,7 +372,7 @@ function inApprovedSearchScope(id){
  return !!(row&&state.picked&&state.mode==='all'&&row.kind==='pdf'&&
   (!state.kind||state.kind==='pdf')&&(!state.selectedFolder||row.path.startsWith(state.selectedFolder+'/')));
 }
-const approvedLocalTerms=approvedBodyIndex({current:approvedCurrent,inScope:inApprovedSearchScope,subtle:()=>globalThis.crypto?.subtle});
+const approvedLocalTerms=approvedBodyIndex({current:approvedCurrent,inScope:inApprovedSearchScope,digest:(file,keep)=>SopLocal.digest(file,keep)});
 const activateApprovedLocalTerms=async(row,packet,keep=()=>true,trustedNativeProof)=>{
  const live=currentApprovedInput(row.id),epoch=approvedSearchEpoch;
  if(!live||!inApprovedSearchScope(row.id))return false;
@@ -496,7 +493,10 @@ async function collectLocal(source,progress,active){
   const kind=file.name.split('.').at(-1).toLowerCase();
   const stamp=path+'|'+file.size+'|'+file.lastModified;
   const preview=SopLocal.previewStatus(file,kind);
-  const id=preview==='ready'?(source.stamps.get(stamp)||kind+'-'+await SopLocal.digest(file)):'meta-'+await SopLocal.digest(new Blob([path]));
+  const known=preview==='ready'?source.stamps.get(stamp):null;
+  const hash=known?null:await SopLocal.digest(preview==='ready'?file:new Blob([path]),active);
+  if(!active()||(!known&&hash===null))return null;
+  const id=known||(preview==='ready'?kind:'meta')+'-'+hash;
   stamps.set(stamp,id);progress(++checked);
   if(docs.has(id))continue;
   const before=source.localHints.get(id), parts=path.split('/').slice(0,-1);
@@ -524,7 +524,7 @@ async function load(){
    if(!result||!active())return;
    if(source.binding&&(!await checkActiveFolderBinding(source.binding)||!active()))return;
    ({docs,folders}=result);state.localFiles=result.files;state.stamps=result.stamps;
-   if(selectedScan)pickerStatus(docs.length?(docs.some(d=>d.preview!=='ready')?'已找到 '+docs.length+' 份本機文件（含僅列名的檔案）。':'已讀取 '+docs.length+' 份本機文件。'):'沒有找到可預覽的檔案。支援 PDF、DOCX、PPTX、XLSX 和純文字（2 MB 以內）。');
+   if(selectedScan)pickerStatus(docs.length?(docs.some(d=>d.preview!=='ready')?'已找到 '+docs.length+' 份本機文件（含僅列名的檔案）。':'已讀取 '+docs.length+' 份本機文件。'):'沒有找到可預覽的檔案。支援 PDF、DOCX、PPTX、XLSX 和純文字。');
    presentFolderLocation(docs,selectedScan);
   }else if(staticPages){
    docs=[];folders=[];
@@ -806,14 +806,14 @@ function showOfficeCoverage(body,result,subject='這份檔案'){
  body.append(message);
 }
 function safeHttps(u){try{const x=new URL(u);return x.protocol==='https:'&&!x.username&&!x.password;}catch{return false;}}
-async function makePanel(entry,panel){
+async function makePanel(entry,panel,preparedText=null){
  const id=encodeURIComponent(entry.id);
  const actions=panel.previewTools;
  for(const u of (entry.sources||[]).slice(0,1).filter(safeHttps)){
   const a=make('a','source','公開來源 ↗');a.href=u;a.target='_blank';a.rel='noreferrer noopener';actions.append(a);
  }
  if(entry.preview&&entry.preview!=='ready'){
-  const reason={'text-limit':'純文字預覽上限為 2 MiB。請在原電腦開啟。','size-limit':'超過網頁預覽大小上限（128 MiB）。請在原電腦開啟。',empty:'檔案是空的，沒有內容可預覽。'}[entry.preview];
+  const reason={'text-limit':'舊版預覽狀態，請重新掃描目前檔案。','size-limit':'舊版預覽狀態，請重新掃描目前檔案。',empty:'檔案是空的，沒有內容可預覽。'}[entry.preview];
   notice(panel,reason||'此格式目前不能在網頁內預覽；原檔未變更。');
   return;
  }
@@ -833,7 +833,7 @@ async function makePanel(entry,panel){
   }
   try{
    const {mountPdf}=await import(new URL('./mobile-pdf.mjs',scriptBase));
-   if(panel.isConnected)await mountPdf(panel,{file,url,tools:actions,minimize:minimizePreview,translate:canTranslate?new URL('../offline-manual-translator/sop-pdf.html',scriptBase):null});
+   if(panel.isConnected)await mountPdf(panel,{file,url,sourceDigest:file&&entry.id==='pdf-'+SopLocal.currentDigest(file)?SopLocal.currentDigest(file):null,tools:actions,minimize:minimizePreview,translate:canTranslate?new URL('../offline-manual-translator/sop-pdf.html',scriptBase):null});
    if(file&&panel.isConnected&&panel.pdfApprovedSourceCount?.(file))mountLocalSearch(entry,file,panel,actions);
   }catch{if(panel.isConnected)notice(panel,'PDF 預覽元件無法載入。請重新整理後再試。');}
   return;
@@ -842,7 +842,7 @@ async function makePanel(entry,panel){
   if(!file){notice(panel,'原檔已移除，請重新掃描。');return;}
   const frame=make('iframe','advanced-office-reader document-reader');
   frame.title='本機 Office 版面預覽';frame.setAttribute('sandbox','allow-scripts allow-same-origin');
-  frame.src=new URL('./office-runtime/engine.html?v=ee87eddaf0ea41cd',scriptBase);
+  frame.src=new URL('./office-runtime/engine.html?v=6e75be507a39570a',scriptBase);
   let live=true,started=false;const origin=location.origin;
   let pendingZoom;
   panel.pdfSetZoom=(zoom,fit)=>{pendingZoom={type:'sop-office-zoom',zoom,fit};if(started&&frame.contentWindow)frame.contentWindow.postMessage(pendingZoom,origin);};
@@ -850,7 +850,7 @@ async function makePanel(entry,panel){
    if(!live||!panel.isConnected||e.source!==frame.contentWindow||e.origin!==origin)return;
    if(e.data?.type==='sop-office-ready'&&!started){
     started=true;
-    try{const bytes=await file.arrayBuffer();if(live&&panel.isConnected)frame.contentWindow.postMessage({type:'sop-office-open',kind:entry.kind,bytes},origin,[bytes]);}
+    try{const source=file.slice(0,file.size,file.type);if(live&&panel.isConnected)frame.contentWindow.postMessage({type:'sop-office-open',kind:entry.kind,source},origin);}
     catch{if(live){frame.remove();notice(panel,'無法讀取目前原檔。');}}
    }else if(e.data?.type==='sop-office-result'&&e.data.ok&&pendingZoom)frame.contentWindow.postMessage(pendingZoom,origin);
   };
@@ -864,7 +864,7 @@ async function makePanel(entry,panel){
   async function loadText(legacy=false){
    try{
     let x;
-    if(state.picked){if(!file)throw Error('原檔已移除，請重新掃描。');x=await SopLocal.text(file,legacy);}
+    if(state.picked){if(!file)throw Error('原檔已移除，請重新掃描。');if(!legacy&&preparedText?.file===file){const result=preparedText;preparedText=null;if(result.error)throw result.error;x=result.value;}else x=await SopLocal.text(file,legacy);}
     else{
      let response;
      try{response=await fetch('/api/preview/'+id+(legacy?'?encoding=big5':''));}
@@ -954,10 +954,10 @@ function retireProvenOldPreview(id){
 async function openSourceEntry(entry,{anchor=null,query='',fromDock=false}={}){
  const native=state.picked&&state.root&&entry.preview==='ready';
  const token=++previewProofEpoch;
- const ordinary=()=>{
+ const ordinary=(preparedText=null)=>{
   if(anchor)return openApprovedLocalBodyResult(entry,anchor,query);
   if(fromDock&&state.open.has(entry.id)){state.active=entry.id;syncPreview();return state.open.get(entry.id);}
-  return openDoc(entry);
+  return openDoc(entry,preparedText);
  };
  if(!native)return ordinary();
  const root=state.root,binding=activeFolderBinding,choice=folderChoiceEpoch,scope=approvedSearchEpoch;
@@ -965,7 +965,7 @@ async function openSourceEntry(entry,{anchor=null,query='',fromDock=false}={}){
  let proof;
  try{
   if(binding&&!await checkActiveFolderBinding(binding)||!active())return;
-  proof=await SopLocal.verifyPreviewSource(root,entry,active);
+  proof=await SopLocal.verifyPreviewSource(root,entry,active,{prepareText:!state.open.has(entry.id)});
   if(!proof||!active())return;
   if(binding&&!await checkActiveFolderBinding(binding)||!active())return;
  }catch{
@@ -977,7 +977,7 @@ async function openSourceEntry(entry,{anchor=null,query='',fromDock=false}={}){
   // revive an old approved search anchor if its independent proof changed.
   if(anchor){if(!await ordinary()){if(active())sourcePreviewNotice('此搜尋結果的原文位置已失效，請重新搜尋或開啟原檔。');}return;}
   const existing=state.open.get(entry.id);state.localFiles.set(entry.id,existing?.localSourceFile??proof.file);
-  return ordinary();
+  return ordinary(proof.textPreview);
  }
  // Only a proven byte difference retires the old preview/approval. Cancel
  // any in-flight normal scan so its old stamp cannot overwrite this proof.
@@ -1000,16 +1000,16 @@ async function openSourceEntry(entry,{anchor=null,query='',fromDock=false}={}){
  state.byId=new Map(state.docs.map(r=>[r.id,r]));
  for(const id of [entry.id,known?.id])if(id&&!state.byId.has(id))state.localFiles.delete(id);
  state.localFiles.set(next.id,file);categories();render();
- const result=openDoc(next);
+ const result=openDoc(next,proof.textPreview);
  sourcePreviewNotice('已核對原檔新版本；舊預覽與舊內文搜尋位置已撤除。');
  return result;
 }
-function openDoc(entry){
+function openDoc(entry,preparedText=null){
  const id=entry.id;
  if(!state.open.has(id)){
   const panel=make('section','document-panel');panel.dataset.doc=id;panel.hidden=true;panel.previewTools=make('div','reader-tools-content');$('frames').append(panel);
   const item={entry,panel,zoom:100,localSourceFile:state.localFiles.get(id)};
-  state.open.set(id,item);item.ready=makePanel(entry,panel).catch(e=>notice(panel,e.message));
+  state.open.set(id,item);item.ready=makePanel(entry,panel,preparedText).catch(e=>notice(panel,e.message));
  }
  state.active=id;save('recent',[id,...read('recent').filter(x=>x!==id)].slice(0,50));syncPreview();
  return state.open.get(id);
@@ -1032,13 +1032,13 @@ function mountLocalSearch(entry,file,panel,actions){
    inApprovedSearchScope(entry.id)&&state.localFiles.get(entry.id)===file;
   running=true;controller=new AbortController();add.disabled=true;remove.hidden=false;syncDrawer();
   status.textContent='正在讀取這份 PDF 的原文。只在此瀏覽器使用，不會上傳。';
-  const result=await panel.pdfLocalSearchTerms(file,keep,controller.signal);
+  const result=await panel.pdfLocalSearchTerms(file,keep,controller.signal,(visited,total)=>{if(keep())status.textContent='正在讀取本機 PDF 原文：'+visited+' / '+total+' 頁。';});
   const valid=result?.packet?.pages.length&&keep()&&await activateApprovedLocalTerms(entry,result.packet,keep,
    (f,packet)=>panel.pdfVerifyNativeSearchPacket?.(f,packet)===true);
   if(revision!==token)return;
   running=false;approved=!!valid;remove.hidden=!valid;add.disabled=!!valid;syncDrawer();
-  if(!valid){status.textContent=!keep()?'已停止，未加入搜尋。':result?.timeout?'本機內文讀取逾時，未加入搜尋。':'沒有可加入的原生 PDF 文字；未執行 OCR。';return;}
-  status.textContent=result.limited?'已加入可讀原文（有頁數或內容上限）。':'已加入可讀原文；掃描圖像不在搜尋內。';
+  if(!valid){status.textContent=!keep()?'已停止，未加入搜尋。':'沒有可加入的原生 PDF 文字；未執行 OCR。';return;}
+  status.textContent='已加入可讀原文；掃描圖像不在搜尋內。';
   render();
  };
 }
@@ -1568,7 +1568,7 @@ for(const input of [$('folder-files'),$('single-files')]){
   const snapshots=SopLocal.snapshots(e.target.files);
   e.target.value='';
   if(snapshots.length){userChoosesFolder();switchFolder(null,snapshots,{rootName});}
-  else pickerStatus('沒有選取可預覽的檔案。支援 PDF、DOCX、PPTX、XLSX 和純文字（2 MB 以內）。');
+  else pickerStatus('沒有選取可預覽的檔案。支援 PDF、DOCX、PPTX、XLSX 和純文字。');
  };
 }
 $('refresh').onclick=()=>{if(!$('refresh').hidden)load();};

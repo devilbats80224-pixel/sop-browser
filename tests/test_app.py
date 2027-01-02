@@ -41,6 +41,17 @@ class CatalogTests(unittest.TestCase):
         status,_, b=self.get("/api/library")
         self.assertEqual(status,200)
         return {x["kind"]:x for x in json.loads(b)["documents"]}
+    def test_complete_large_text_preview_uses_original_content(self):
+        value="開始\n"+("晶圓\n"*310000)+"結尾 END"
+        path=self.root/"large.txt"
+        path.write_text(value,encoding="utf-8")
+        self.assertGreater(path.stat().st_size,2*1024*1024)
+        doc=self.docs()["txt"]
+        self.assertEqual(doc["preview"],"ready")
+        status,_,data=self.get("/api/preview/"+doc["id"])
+        self.assertEqual(status,200)
+        self.assertEqual(json.loads(data)["text"],value)
+
     def test_four_types_same_folders_autodiscovered(self):
         docs=self.docs()
         self.assertEqual(set(docs),{"pdf","docx","pptx","xlsx"})

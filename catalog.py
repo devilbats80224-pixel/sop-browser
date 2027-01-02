@@ -11,11 +11,9 @@ import re
 import time
 
 TEXT_SUFFIXES = frozenset({".txt", ".md", ".csv", ".tsv", ".log", ".json", ".xml", ".yaml", ".yml"})
-MAX_TEXT_BYTES = 2 * 1024 * 1024
 RENDERABLE = {".pdf", ".docx", ".pptx", ".xlsx"} | TEXT_SUFFIXES
 LIST_ONLY = frozenset({".doc", ".ppt", ".xls", ".rtf", ".odt", ".ods", ".odp", ".docm", ".pptm", ".xlsm", ".pages", ".numbers", ".epub"})
 SUPPORTED = RENDERABLE | LIST_ONLY
-MAX_BYTES = 128 * 1024 * 1024
 
 @dataclass(frozen=True)
 class Entry:
@@ -116,8 +114,7 @@ class Catalog:
                     if not self.accepted(st):
                         continue
                     suffix = path.suffix.lower()
-                    cap = MAX_TEXT_BYTES if suffix in TEXT_SUFFIXES else MAX_BYTES
-                    status = ("text-limit" if suffix in TEXT_SUFFIXES else "size-limit") if st.st_size > cap else "empty" if not st.st_size else "ready"
+                    status = "empty" if not st.st_size else "ready"
                     if suffix in LIST_ONLY:
                         status = "unsupported"
                     if status != "ready":
@@ -229,7 +226,7 @@ class ConfinedCatalog(Catalog):
                 directory = child
             fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
             st = os.fstat(fd)
-            if not stat.S_ISREG(st.st_mode) or not self.accepted(st) or not 0 < st.st_size <= MAX_BYTES:
+            if not stat.S_ISREG(st.st_mode) or not self.accepted(st) or st.st_size <= 0:
                 raise OSError("File is not a confined regular document")
             if expected is not None and (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns) != (
                     expected.st_dev, expected.st_ino, expected.st_size, expected.st_mtime_ns, expected.st_ctime_ns):

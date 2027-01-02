@@ -1,82 +1,48 @@
-import {getDocument, GlobalWorkerOptions} from './pdf.min.mjs';
+import {getDocument, GlobalWorkerOptions, PDFDataRangeTransport} from './pdf.min.mjs';
+import {localPdfRange} from './local-pdf-range.mjs';
 
 GlobalWorkerOptions.workerSrc=new URL('./pdf.worker.min.mjs',import.meta.url).href;
 
 // Already-open, byte-bound native document only. No OCR, provider, storage,
 // network requests, source names, or use of a different File object.
-async function extractLocalPdfTerms({file,expectedPages,keep,signal,load,subtle=globalThis.crypto?.subtle,deadline=8000}){
- if(!(file instanceof Blob)||file.size<1||file.size>64*1024*1024||!subtle||
-   !Number.isSafeInteger(expectedPages)||expectedPages<1||expectedPages>8000||!keep())return null;
- let task,reader,stopped=false,destroyed=false,cancelled=false,timer,pulse,expire;
+async function extractLocalPdfTerms({file,expectedPages,keep,signal,documentNow,sourceDigest,progress=()=>{}}){
+ if(!(file instanceof Blob)||file.size<1||!/^[a-f0-9]{64}$/u.test(sourceDigest??'')||
+   !Number.isSafeInteger(expectedPages)||expectedPages<1||!keep())return null;
+ const doc=documentNow();if(doc?.numPages!==expectedPages)return null;
+ let reader,stopped=false,cancelled=false,pulse,expire;
  const ended=new Promise(resolve=>{expire=resolve;});
  const stop=()=>{stopped=true;expire(null);cleanup();};
- const timedOut=()=>{stopped=true;expire({timeout:true});cleanup();};
- function cleanup(){
-  if(reader&&!cancelled){cancelled=true;try{Promise.resolve(reader.cancel()).catch(()=>{});}catch{}}
-  if(task&&!destroyed){destroyed=true;try{Promise.resolve(task.destroy()).catch(()=>{});}catch{}}
- }
- const alive=()=>{if(stopped||signal?.aborted||!keep())throw Error('aborted');};
+ function cleanup(){if(reader&&!cancelled){cancelled=true;try{Promise.resolve(reader.cancel()).catch(()=>{});}catch{}}}
+ const alive=()=>{if(stopped||signal?.aborted||!keep()||documentNow()!==doc)throw Error('aborted');};
  const run=async()=>{
-  let bytes=await file.arrayBuffer();alive();
-  const raw=await subtle.digest('SHA-256',bytes);alive();
-  const sourceDigest=[...new Uint8Array(raw)].map(n=>n.toString(16).padStart(2,'0')).join('');
-  task=load(new Uint8Array(bytes));bytes=null;
-  const doc=await task.promise;alive();
-  const pageCount=doc?.numPages;
-  if(pageCount!==expectedPages)return null;
-  const pages=[];let budget=24000,visited=0,limited=pageCount>160;
-  for(let page=1;page<=Math.min(pageCount,160);page++){
+  const pages=[];let visited=0;
+  for(let page=1;page<=expectedPages;page++){
    alive();const p=await doc.getPage(page);alive();
    if(p.pageNumber!==page||typeof p.streamTextContent!=='function')return null;
    reader=p.streamTextContent({includeMarkedContent:false,disableNormalization:false}).getReader();cancelled=false;
-   const terms=[];let text='',complete=false,units=0;const perPage=()=>{
-    const normalized=text.normalize('NFKC').toLowerCase().trim();text='';
-    if(normalized.length<2)return true;
-    // Keep bounded native segments without treating arbitrary model output
-    // or very long fragments as a single verified term.
-    const chunks=normalized.match(/.{1,96}(?:\s|$)|.{1,96}/gu)??[];
-    for(const chunk of chunks){
-     const term=chunk.trim();if(term.length<2)continue;
-     if(term.length>96||terms.length>=80||budget<term.length)return false;
-     terms.push(term);budget-=term.length;
-    }
-    return true;
-   };
+   const terms=[],line=[];
+   const perLine=()=>{const value=line.join(' ').normalize('NFKC').toLowerCase().trim();line.length=0;if(value)terms.push(value);};
    try{
-    while(true){
+    for(;;){
      alive();const {done,value}=await reader.read();alive();
-     if(done){complete=perPage();break;}
-     let exhausted=false;
-     for(const item of value?.items??[]){
-      if(typeof item.str!=='string')continue;
-      if(item.str.length>6000||(units+=item.str.length)>6000){exhausted=true;break;}
-      text+=(text?' ':'')+item.str;
-      if(item.hasEOL&&!perPage()){exhausted=true;break;}
-     }
-     if(exhausted){limited=true;break;}
+     if(done){perLine();break;}
+     for(const item of value?.items??[]){if(typeof item.str==='string')line.push(item.str);if(item.hasEOL)perLine();}
     }
    }finally{
-    if(!cancelled){cancelled=true;try{Promise.resolve(reader.cancel()).catch(()=>{});}catch{}}
-    try{reader.releaseLock();}catch{}
-    reader=null;
+    cleanup();try{reader.releaseLock();}catch{}reader=null;
    }
-   visited++;
-   if(!complete)limited=true;
-   if(terms.length)pages.push({page,terms});
-   if(budget<96){if(page<pageCount)limited=true;break;}
+   visited++;if(terms.length)pages.push({page,terms});progress(visited,expectedPages);
   }
-  alive();
-  return {packet:{sourceDigest,pageCount,pages},visited,limited};
+  alive();return {packet:{sourceDigest,pageCount:expectedPages,pages},visited,limited:false};
  };
  if(signal?.aborted)return null;
  signal?.addEventListener('abort',stop,{once:true});
- // Scope changes are monitored even if the PDF worker stalls on getPage/read.
- timer=setTimeout(timedOut,deadline);pulse=setInterval(()=>{if(!keep())stop();},75);
+ // Cancellation follows actual user/source scope even if a native read
+ // has stalled. Never destroy the mounted document or stop valid content
+ // merely because an arbitrary time/page/term budget elapsed.
+ pulse=setInterval(()=>{if(!keep()||documentNow()!==doc)stop();},75);
  try{return await Promise.race([run().catch(()=>null),ended]);}
- finally{
-  stopped=true;cleanup();clearTimeout(timer);clearInterval(pulse);
-  signal?.removeEventListener('abort',stop);
- }
+ finally{stopped=true;cleanup();clearInterval(pulse);signal?.removeEventListener('abort',stop);}
 }
 
 function approvedLocalPdfNavigation(sourceFile, documentNow, ready, go){
@@ -90,7 +56,7 @@ function approvedLocalPdfNavigation(sourceFile, documentNow, ready, go){
   },
  };
 }
-export async function mountPdf(panel,{file,url,translate,minimize,tools}){
+export async function mountPdf(panel,{file,url,translate,minimize,tools,sourceDigest}){
  const root=document.createElement('section');root.className='pdf-viewer';panel.append(root);
  const bar=document.createElement('div');bar.className='pdf-page-bar';(tools||root).prepend(bar);
  const button=(label)=>{const el=document.createElement('button');el.type='button';el.textContent=label;el.disabled=true;bar.append(el);return el;};
@@ -239,12 +205,11 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
  const slots=[],frames=new Map();
  Object.assign(panel,approvedLocalPdfNavigation(file,()=>doc,()=>!disposed&&!!doc&&slots.length===doc.numPages,go));
  const nativeProofs=new WeakSet();
- panel.pdfLocalSearchTerms=async(claimed,keep,signal)=>{
+ panel.pdfLocalSearchTerms=async(claimed,keep,signal,progress)=>{
   const expectedPages=panel.pdfApprovedSourceCount?.(claimed);
   if(!file||claimed!==file||!expectedPages)return null;
   const result=await extractLocalPdfTerms({file,expectedPages,keep:()=>!disposed&&keep()&&
-   panel.pdfApprovedSourceCount?.(claimed)===expectedPages,signal,
-   load:data=>getDocument({data,isEvalSupported:false,useWasm:false})});
+   panel.pdfApprovedSourceCount?.(claimed)===expectedPages,signal,documentNow:()=>doc,sourceDigest,progress});
   if(result?.packet&&keep()&&!signal?.aborted)nativeProofs.add(result.packet);
   return result;
  };
@@ -454,7 +419,7 @@ export async function mountPdf(panel,{file,url,translate,minimize,tools}){
   await paintNear();
  }
  try{
-  const input=file?{data:new Uint8Array(await file.arrayBuffer())}:{url};
+  const input=file?{range:localPdfRange(file,PDFDataRangeTransport,error=>{documentTask?.destroy().catch(()=>{});if(!disposed){panel.dataset.pdfSourceError='true';}}),disableStream:true,disableAutoFetch:true}:{url};
   if(disposed)return;
   documentTask=getDocument({...input,isEvalSupported:false,useWasm:false});
   doc=await documentTask.promise;

@@ -1,3 +1,4 @@
+import {sourceReaderAssets} from './local-reader-assets.mjs';
 import {makeScratch,useScratch,closeServer} from './test-scratch.mjs';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
@@ -11,11 +12,12 @@ const captureDir=process.env.SOP_FOLDER_CAPTURE_DIR;
 if(captureDir)await mkdir(captureDir,{recursive:true});
 const output=resolve(process.argv[2]??'pages-output'), prefix='/sop-browser/';
 const assets=new Map([['index.html','text/html'],['app.js','text/javascript'],['local-reader.js','text/javascript'],['style.css','text/css'],['manifest.webmanifest','application/manifest+json'],...['icon-180.png','icon-192.png','icon-512.png'].map(n=>[n,'image/png'])]);
+for(const name of sourceReaderAssets)assets.set(name,'text/javascript');
 const unexpected=[],errors=[];
 const server=createServer(async(req,res)=>{
  const u=new URL(req.url,'http://127.0.0.1');
  if(u.pathname==='/favicon.ico')return res.writeHead(204).end();
- const file=u.pathname===prefix?'index.html':basename(u.pathname);
+ const file=u.pathname===prefix?'index.html':u.pathname.slice(prefix.length);
  if(req.method!=='GET'||!u.pathname.startsWith(prefix)||!assets.has(file)){
   unexpected.push(req.method+' '+u.pathname);return res.writeHead(404).end();
  }

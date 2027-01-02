@@ -1,3 +1,4 @@
+import {sourceReaderAssets} from './local-reader-assets.mjs';
 import assert from 'node:assert/strict';
 import {webkit,devices} from 'playwright';
 import {createServer} from 'node:http';
@@ -8,6 +9,7 @@ import {createHash} from 'node:crypto';
 import {makeScratch,useScratch,closeServer} from './test-scratch.mjs';
 const output=resolve(process.argv[2]??'pages-output'),prefix='/sop-browser/';
 const assets=new Map([['index.html','text/html'],['app.js','text/javascript'],['local-reader.js','text/javascript'],['style.css','text/css'],['manifest.webmanifest','application/manifest+json'],...['icon-180.png','icon-192.png','icon-512.png'].map(n=>[n,'image/png'])]);
+for(const name of sourceReaderAssets)assets.set(name,'text/javascript');
 const unexpected=[],errors=[];
 const server=createServer(async(req,res)=>{
  const u=new URL(req.url,'http://127.0.0.1'),f=u.pathname===prefix?'index.html':u.pathname.slice(prefix.length);

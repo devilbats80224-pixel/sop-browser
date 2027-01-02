@@ -14,7 +14,7 @@ const isDps=createHash("sha256").update(await readFile(source)).digest("hex")===
 const scratch=await makeScratch('sop-test-');
 const mount=useScratch(scratch);
 await copyFile(source,join(mount,'public-manual.pdf'));
-const assets=new Set(['/sop-browser/index.html','/sop-browser/app.js','/sop-browser/local-reader.js','/sop-browser/style.css','/sop-browser/mobile-pdf.mjs','/sop-browser/pdf.min.mjs','/sop-browser/pdf.worker.min.mjs','/offline-manual-translator/sop-pdf.html','/offline-manual-translator/index.html']);
+const assets=new Set(['/sop-browser/index.html','/sop-browser/app.js','/sop-browser/local-reader.js','/sop-browser/style.css','/sop-browser/mobile-pdf.mjs','/sop-browser/local-pdf-range.mjs','/sop-browser/local-digest.mjs','/sop-browser/local-digest-runtime/sha2.js','/sop-browser/local-digest-runtime/utils.js','/sop-browser/local-digest-runtime/_md.js','/sop-browser/local-digest-runtime/_u64.js','/sop-browser/pdf.min.mjs','/sop-browser/pdf.worker.min.mjs','/offline-manual-translator/sop-pdf.html','/offline-manual-translator/index.html']);
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css'};
 const server=createServer(async(req,res)=>{
  const raw=new URL(req.url,'http://127.0.0.1').pathname;const path=raw.endsWith('/')?raw+'index.html':raw;

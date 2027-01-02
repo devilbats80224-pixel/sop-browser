@@ -10,10 +10,10 @@ import {readPinnedPeerRuntime,routePinnedPeerRuntime,peerTestOrigin} from './pin
 const [sender,producer,source]=process.argv.slice(2);
 const target=Number(process.env.SOP_PAIR_PAGE??17),count=Number(process.env.SOP_PAIR_PAGES??18);
 assert.ok(Number.isSafeInteger(target)&&target>1&&target<=count);
-const assets=new Set(['index.html','app.js','local-reader.js','style.css','mobile-pdf.mjs','pdf.min.mjs','pdf.worker.min.mjs']);
+const assets=new Set(['index.html','app.js','local-reader.js','style.css','mobile-pdf.mjs','local-pdf-range.mjs','local-digest.mjs','local-digest-runtime/sha2.js','local-digest-runtime/utils.js','local-digest-runtime/_md.js','local-digest-runtime/_u64.js','pdf.min.mjs','pdf.worker.min.mjs']);
 const peers=new Set(['sop-full.html','sop-pdf.html']);
 const server=createServer(async(req,res)=>{
- const match=/^\/(sop-browser|offline-manual-translator)\/([a-z.-]+)$/u.exec(new URL(req.url,'http://localhost').pathname);
+ const match=/^\/(sop-browser|offline-manual-translator)\/([^?#]+)$/u.exec(new URL(req.url,'http://localhost').pathname);
  if(req.method!=='GET'||!match)return res.writeHead(404).end();
  const local=match[1]==='sop-browser',name=match[2];
  if(!(local?assets:peers).has(name))return res.writeHead(404).end();

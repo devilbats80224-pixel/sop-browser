@@ -12,8 +12,13 @@ ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ("index.html", "style.css", "app.js", "local-reader.js")
 OFFICE_MANIFEST=ROOT/"web/office-runtime/vendor-manifest.json"
 OFFICE_VENDOR=json.loads(OFFICE_MANIFEST.read_text())["files"]
-OFFICE_ASSETS=("office-runtime/engine.html","office-runtime/engine.mjs","office-runtime/engine.css","office-runtime/sw.js","office-runtime/book-reader.mjs","office-runtime/verified-zip.mjs","office-runtime/iwork-reader-worker.mjs","office-runtime/vendor-manifest.json",*OFFICE_VENDOR)
-PDF_ASSETS = ("mobile-pdf.mjs", "pdf.min.mjs", "pdf.worker.min.mjs", "pdfjs-LICENSE.txt")
+OFFICE_ASSETS=("office-runtime/engine.html","office-runtime/engine.mjs","office-runtime/engine.css","office-runtime/sw.js","office-runtime/book-reader.mjs","office-runtime/iwork-reader-worker.mjs","office-runtime/iwork-source.mjs","office-runtime/verified-iwork-source.mjs","office-runtime/logical-grid.mjs","office-runtime/vendor-manifest.json",*OFFICE_VENDOR)
+DIGEST_MANIFEST=ROOT/"web/local-digest-runtime/vendor-manifest.json"
+DIGEST_VENDOR=json.loads(DIGEST_MANIFEST.read_text())["files"]
+INFLATE_MANIFEST=ROOT/"web/local-inflate-runtime/vendor-manifest.json"
+INFLATE_VENDOR=json.loads(INFLATE_MANIFEST.read_text())["files"]
+DIGEST_ASSETS=("local-zip.mjs","local-digest.mjs","local-digest-runtime/vendor-manifest.json","local-inflate-runtime/vendor-manifest.json",*DIGEST_VENDOR,*INFLATE_VENDOR)
+PDF_ASSETS = ("mobile-pdf.mjs", "local-pdf-range.mjs", "pdf.min.mjs", "pdf.worker.min.mjs", "pdfjs-LICENSE.txt")
 ICON_ASSETS = {'icon-180.png': '19532d350dda36118a93b967e8a2b6aa347867cdebd3e745741c6e760b1e3837', 'icon-192.png': '510865af57a66a6e543a1cdf3b11c563dfdf5434ef284d41d6c9eef67c396acc', 'icon-512.png': '24c44c22d08366e4d5025f189a6f43d9baba9725682f52b9dbe4a1ae169a1fd4', 'manifest.webmanifest': '539019ad73b5254884e18e1925c2551bb01b8357b8521e466aef2a2e05f52c1e'}
 ICON_META = '<meta name="apple-mobile-web-app-title" content="SOP 檔案庫"><link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png"><link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png"><link rel="manifest" href="./manifest.webmanifest">'
 CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; worker-src 'self'; frame-src 'self' blob:; img-src 'self' data: blob:; form-action 'none'; base-uri 'none'; object-src 'none'"
@@ -38,7 +43,7 @@ def build(dst, commit):
         raise ValueError("Invalid checked-out commit")
     dst.mkdir(parents=True,exist_ok=True)
     contents={}
-    for name in ASSETS + PDF_ASSETS + OFFICE_ASSETS:
+    for name in ASSETS + PDF_ASSETS + OFFICE_ASSETS + DIGEST_ASSETS:
         path=ROOT/"web"/name
         if not path.is_file() or path.is_symlink():
             raise ValueError("Missing verified static UI asset: "+name)
@@ -47,6 +52,7 @@ def build(dst, commit):
             data=render_static_index(data)
         contents[name]=sha256(data).hexdigest()
         if name in OFFICE_VENDOR and contents[name]!=OFFICE_VENDOR[name]: raise ValueError("Changed Office vendor asset: "+name)
+        if name in (DIGEST_VENDOR|INFLATE_VENDOR) and contents[name]!=(DIGEST_VENDOR|INFLATE_VENDOR)[name]: raise ValueError("Changed source integrity vendor asset: "+name)
         (dst/name).parent.mkdir(parents=True,exist_ok=True)
         (dst/name).write_bytes(data)
     guides=runpy.run_path(str(ROOT/"scripts/illustrated-sop.py"))["guide_assets"](ROOT/"illustrated-sop",dict(contents))

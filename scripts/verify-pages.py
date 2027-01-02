@@ -11,13 +11,14 @@ ICONS=set(BUILD["ICON_ASSETS"])
 
 GUIDE=set(runpy.run_path(str(Path(__file__).with_name("illustrated-sop.py")))["GUIDE"])
 OFFICE=set(BUILD["OFFICE_ASSETS"])
-ALLOWED=GUIDE|STATIC|ICONS|OFFICE|{"mobile-pdf.mjs","pdf.min.mjs","pdf.worker.min.mjs","pdfjs-LICENSE.txt"}
+DIGEST=set(BUILD["DIGEST_ASSETS"])
+ALLOWED=GUIDE|STATIC|ICONS|OFFICE|DIGEST|{"mobile-pdf.mjs","local-pdf-range.mjs","pdf.min.mjs","pdf.worker.min.mjs","pdfjs-LICENSE.txt"}
 
 def verify(root, commit=None):
     items=list(root.rglob("*"))
     files={p.relative_to(root).as_posix() for p in items if p.is_file()}
     assert files==ALLOWED|{".nojekyll","build.json"}, ("unexpected Pages files", files^(ALLOWED|{".nojekyll","build.json"}))
-    assert all(not p.is_symlink() and (p.is_file() or p.relative_to(root).as_posix() in {"sop","sop/images"}|{str(q.parent) for name in OFFICE for q in (Path(name),*Path(name).parents) if str(q.parent)!="."}) for p in items)
+    assert all(not p.is_symlink() and (p.is_file() or p.relative_to(root).as_posix() in {"sop","sop/images"}|{str(q.parent) for name in (OFFICE|DIGEST) for q in (Path(name),*Path(name).parents) if str(q.parent)!="."}) for p in items)
     m=json.loads((root/"build.json").read_text())
     if commit: assert m["commit"]==commit
     assert set(m["sha256"])==ALLOWED
@@ -31,9 +32,9 @@ def verify(root, commit=None):
     visible=text.replace(meta,"",1).replace(policy,BUILD["CSP"],1)
     source=Path(__file__).resolve().parents[1]/"web"
     assert visible.encode()==BUILD["render_static_index"]((source/"index.html").read_bytes()), "packaged index must match exact current source"
-    for name in (STATIC-{"index.html"})|set(BUILD["PDF_ASSETS"])|OFFICE:
+    for name in (STATIC-{"index.html"})|set(BUILD["PDF_ASSETS"])|OFFICE|DIGEST:
         assert m["sha256"][name]==sha256((source/name).read_bytes()).hexdigest(), ("packaged source bytes differ",name)
-    for name,digest in BUILD["OFFICE_VENDOR"].items(): assert m["sha256"][name]==digest
+    for name,digest in (BUILD["OFFICE_VENDOR"]|BUILD["DIGEST_VENDOR"]|BUILD["INFLATE_VENDOR"]).items(): assert m["sha256"][name]==digest
     guide_source=source.parent/"illustrated-sop"
     verified_guides=runpy.run_path(str(Path(__file__).with_name("illustrated-sop.py")))["guide_assets"](guide_source,{})
     for name,data in verified_guides.items(): assert (root/name).read_bytes()==data, ("packaged guide bytes differ",name)
