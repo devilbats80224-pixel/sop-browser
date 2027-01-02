@@ -77,8 +77,8 @@ try {
   await open(kind);await page.getByText(label,{exact:true}).waitFor();await dismiss();
  }
  phase='authorized plain-text preview and strict encoder';
- for(const [kind,content] of [['txt',literal],['md','繁體大端序']]){
-  await open(kind);
+ for(const [kind,name,content] of [['txt','demo-text',literal],['md','demo-text','繁體大端序']]){
+  await page.locator('.card[data-card^="'+kind+'-"]').getByRole('button',{name:'預覽 '+name,exact:true}).click();
   const text=page.locator('.document-panel:not([hidden]) .literal-text');
   await text.waitFor();assert.equal(await text.textContent(),content);
   assert.equal(await text.locator('img').count(),0);await dismiss();

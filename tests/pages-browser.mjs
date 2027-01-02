@@ -238,7 +238,9 @@ try{
  await picker.setFiles(folder);
  }
  const card=ext=>page.locator('.card[data-card^="'+ext+'-"]');
- for(const kind of ['pdf','docx','pptx','xlsx','txt','md'])await card(kind).waitFor();
+ const initialCard=ext=>ext==='txt'?card(ext).filter({has:page.getByRole('button',{name:'預覽 utf8-sop-5500-txz-腔室清潔',exact:true})}):card(ext);
+ for(const kind of ['pdf','docx','pptx','xlsx','txt','md'])await initialCard(kind).waitFor();
+ await card('txt').filter({has:page.getByRole('button',{name:'預覽 oversize',exact:true})}).waitFor();
  assert.equal(await page.locator('.card').count(),8);
  assert.equal(await page.locator('#refresh').isVisible(),false,'Fallback cannot rescan files without reselecting');assert.equal(await page.locator('#open-current-folder').count(),0);
  assert.match(await page.locator('#folder-location-help').textContent(),ios?/手機網頁無法取得完整路徑；可記住檔案 App 的所在位置/:/不是完整磁碟路徑.*無法指定系統選取視窗/);
@@ -309,7 +311,7 @@ try{
  phase='preview four local documents and retain all tabs';
  for(const [ext,expected] of Object.entries({pdf:null,docx:'步驟一：確認腔室已冷卻。',pptx:'腔室保養：確認安全狀態',xlsx:'合格數量',txt:literal,md:'繁中維修紀錄'})){
    phase='open '+ext+' after prior documents were minimized';
-   const open=card(ext).locator('button.open');
+   const open=initialCard(ext).locator('button.open');
    await open.click();
    const panelWidth=await page.locator('#preview').evaluate(panel=>({
      viewport:document.querySelector('#shell').getBoundingClientRect().width,

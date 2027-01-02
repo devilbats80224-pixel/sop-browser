@@ -48,6 +48,12 @@ test('real receiver shared assets are staged once and byte-pinned before browser
   assert.deepEqual(localFetches,[[localOrigin+'/offline-manual-translator/sop-pdf.html',{redirect:'error',credentials:'omit',referrerPolicy:'no-referrer'}]]);
   assert.equal(decisions.at(-1)[1].headers['content-type'],'text/html');
   assert.deepEqual(decisions.at(-1)[1].body,bytes);
+  const nested='/sop-browser/local-digest-runtime/sha2.js',seen=[];
+  const opts={localOrigin,outside,fetchLocal:async path=>{seen.push(path);return new Response(bytes,{headers:{'content-type':'text/javascript'}});}};
+  await routePinnedPeerRuntime(map,route(peerOrigin+nested),opts);
+  assert.deepEqual(seen,[localOrigin+nested]);assert.deepEqual(decisions.at(-1)[1].body,bytes);
+  for(const [path,method] of [[nested+'?private=x','GET'],['/sop-browser/local-digest-runtime/other.js','GET'],[nested,'POST']])await routePinnedPeerRuntime(map,route(peerOrigin+path,method),opts);
+  assert.deepEqual(seen,[localOrigin+nested]);assert.deepEqual(decisions.slice(-3),[['abort'],['abort'],['abort']]);
   await writeFile(join(producer,'assets','runtime',name),Buffer.alloc(bytes.length));
   await assert.rejects(readPinnedPeerRuntime(manifestPath,producer,{required:true}),/SHA differs/);
   await assert.rejects(readPinnedPeerRuntime(join(root,'absent.json'),producer,{required:true}),{code:'ENOENT'});
