@@ -28,27 +28,34 @@ window.SopLocal=(()=>{
   if(file.size>(textKinds.has(k)?MAX_TEXT:MAX_FILE))return textKinds.has(k)?'text-limit':'size-limit';
   return file.size?'ready':'empty';
  }
+ // Iterative DFS preserves the real tree without consuming one JS call stack
+ // frame per filesystem level. Exact filesystem handle access remains read-only.
  async function* walk(dir,parents=[]){
-  if(parents.length>22)return;
-  for await(const [name,entry] of dir.entries()){
-   if(name.startsWith('.')||name.startsWith('~$'))continue;
-   if(entry.kind==='directory'){
-    const pieces=[...parents,name];
-    yield {path:pieces.join('/'),directory:true};
-    yield* walk(entry,pieces);
+  const iterate=handle=>{const entries=handle.entries();return entries[Symbol.asyncIterator]?.()||entries[Symbol.iterator]();};
+  const stack=[{parents,entries:iterate(dir)}];
+  try{
+   while(stack.length){
+    const frame=stack.at(-1),next=await frame.entries.next();
+    if(next.done){stack.pop();continue;}
+    const [name,entry]=next.value;
+    if(!name||name.startsWith('.')||name.startsWith('~$')||name.includes('\\')||name.includes('/'))continue;
+    const pieces=[...frame.parents,name];
+    if(entry.kind==='directory'){
+     yield {path:pieces.join('/'),directory:true};
+     stack.push({parents:pieces,entries:iterate(entry)});
+    }else if(entry.kind==='file'&&kinds.has(name.split('.').at(-1).toLowerCase())){
+     try{const file=await entry.getFile();if(supported(file))yield {path:pieces.join('/'),file};}
+     catch(e){if(e.name!=='NotFoundError')throw e;}
+    }
    }
-   else if(entry.kind==='file'&&kinds.has(name.split('.').at(-1).toLowerCase())){
-    try{const file=await entry.getFile();if(supported(file))yield {path:[...parents,name].join('/'),file};}
-    catch(e){if(e.name!=='NotFoundError')throw e;}
-   }
-  }
+  }finally{for(const frame of stack.reverse())await frame.entries.return?.();}
  }
  // Per-user-open current file proof. A scan's path/size/time stamp is
  // only an index optimization, never a current-content proof.
  async function verifyPreviewSource(root,entry,active){
   const parts=typeof entry?.path==='string'?entry.path.split('/'):[];
   if(root?.kind!=='directory'||entry.preview!=='ready'||typeof active!=='function'||
-     !parts.length||parts.length>23||parts.some(x=>!x||x.startsWith('.')||x.startsWith('~$')||x.includes('\\'))||/^[A-Za-z]:$/.test(parts[0]))throw Error('無法核對目前檔案位置。');
+     !parts.length||parts.some(x=>!x||x.startsWith('.')||x.startsWith('~$')||x.includes('\\'))||/^[A-Za-z]:$/.test(parts[0]))throw Error('無法核對目前檔案位置。');
   let handle=root;
   for(const [i,name] of parts.entries()){
    if(!active())return null;
@@ -143,38 +150,29 @@ window.SopLocal=(()=>{
  }
  const pageNo=s=>Number(s.match(/(\d+)\.xml$/)?.[1]||0);
  const names=(z,rule)=>z.names.filter(s=>rule.test(s)).sort((a,b)=>pageNo(a)-pageNo(b));
- const col=ref=>[...(ref.match(/^[A-Z]{1,3}/)?.[0]||'A')].reduce((a,c)=>a*26+c.charCodeAt(0)-64,0)-1;
- const ROW_LIMIT=240,CELL_LIMIT=32,SHEET_LIMIT=24,SLIDE_LINE_LIMIT=100,CHAR_LIMIT=3000;
+ // XLSX worksheet coordinates are bounded by the actual SpreadsheetML grid
+ // (XFD, 1,048,576), not an arbitrary preview window. Reject malformed refs.
+ const col=ref=>{
+  const m=/^([A-Z]{1,3})([1-9][0-9]*)$/u.exec(ref);if(!m)return null;
+  const index=[...m[1]].reduce((a,c)=>a*26+c.charCodeAt(0)-64,0)-1;
+  return index<16384&&Number(m[2])<=1048576?index:null;
+ };
  function officeCoverage(){
-  const flags=new Set();let items=0,characters=0;
-  const reached=()=>{
-   if(items<16000&&characters<1000000)return false;
-   flags.add('document-budget');return true;
-  };
-  return {flags,reached,value(s){
-   if(reached())return '';
-   items++;
-   const max=Math.min(CHAR_LIMIT,1000000-characters);
-   if(s.length>max)flags.add(max<CHAR_LIMIT?'document-budget':'text-length');
-   const value=s.slice(0,max).replace(/[\ud800-\udbff]$/u,'');
-   characters+=value.length;
-   return value;
-  },done(data){return {...data,coverage:[...flags].sort(),limited:!!flags.size};}};
+  const flags=new Set();
+  return {flags,done(data){return {...data,coverage:[...flags].sort(),limited:!!flags.size};}};
  }
  async function office(file,kind){
   const z=await zip(file),check=officeCoverage();
   if(kind==='docx'){
    const body=desc(await z.xml('word/document.xml'),'body');
    if(!body)throw Error('找不到文件正文');
-   if(body.children.length>300)check.flags.add('word-blocks');
    if(['drawing','pict','altChunk'].some(key=>desc(body,key)))check.flags.add('word-graphics');
    const blocks=[];
-   for(const n of children(body).slice(0,300)){
-    if(check.reached())break;
+   for(const n of children(body)){
     if(n.localName==='p'){
      const t=txt(n);
      if(t.trim()){
-      const value=check.value(t), runs=children(n,'r').slice(0,100).map(run=>{
+      const value=t, runs=children(n,'r').map(run=>{
        const b=children(children(run,'rPr')[0]??run,'b')[0];
        return {text:txt(run),bold:!!b&&![...b.attributes].some(a=>a.localName==='val'&&/^(false|0|off)$/i.test(a.value))};
       });
@@ -183,12 +181,9 @@ window.SopLocal=(()=>{
     }
     if(n.localName==='tbl'){
      const rows=children(n,'tr'),keep=[];
-     if(rows.length>ROW_LIMIT)check.flags.add('table-rows');
-     for(const tr of rows.slice(0,ROW_LIMIT)){
-      if(check.reached())break;
+     for(const tr of rows){
       const cells=children(tr,'tc');
-      if(cells.length>CELL_LIMIT)check.flags.add('table-columns');
-      keep.push(cells.slice(0,CELL_LIMIT).map(td=>check.value(txt(td,' '))));
+      keep.push(cells.map(td=>txt(td,' ')));
      }
      blocks.push({type:'table',rows:keep});
     }
@@ -197,17 +192,13 @@ window.SopLocal=(()=>{
   }
   if(kind==='pptx'){
    const files=names(z,/^ppt\/slides\/slide\d+\.xml$/),slides=[];
-   if(files.length>80)check.flags.add('slide-count');
-   for(const source of files.slice(0,80)){
-    if(check.reached())break;
+   for(const source of files){
     const doc=await z.xml(source),lines=[];
     if(desc(doc,'pic')||desc(doc,'graphicFrame'))check.flags.add('slide-graphics');
     for(const para of matches(doc,'p')){
      const text=txt(para).trim();
      if(!text)continue;
-     if(lines.length>=SLIDE_LINE_LIMIT){check.flags.add('slide-lines');break;}
-     if(check.reached())break;
-     lines.push(check.value(text));
+     lines.push(text);
     }
     slides.push({number:pageNo(source),lines});
    }
@@ -228,30 +219,24 @@ window.SopLocal=(()=>{
    if(relations.has(id))tabs.set(relations.get(id),t.getAttribute('name'));
   }
   const ordered=[...new Set([...tabs.keys(),...sheetFiles])];
-  const shared=z.names.includes('xl/sharedStrings.xml')?matches(await z.xml('xl/sharedStrings.xml'),'si').slice(0,25000).map(x=>txt(x)):[];
+  const shared=z.names.includes('xl/sharedStrings.xml')?matches(await z.xml('xl/sharedStrings.xml'),'si').map(x=>txt(x)):[];
   const sheets=[];
-  if(ordered.length>SHEET_LIMIT)check.flags.add('sheet-count');
-  for(const path of ordered.slice(0,SHEET_LIMIT)){
-   if(check.reached())break;
+  for(const path of ordered){
    const full=matches(desc(await z.xml(path),'sheetData'),'row'),sheetFlags=new Set();
-   if(full.length>ROW_LIMIT)sheetFlags.add('sheet-rows');
    const rows=[];
-   for(const r of full.slice(0,ROW_LIMIT)){
-    if(check.reached())break;
+   for(const r of full){
     const line=[],cells=children(r,'c');
-    if(cells.length>120)sheetFlags.add('sheet-columns');
-    for(const [i,c] of cells.slice(0,120).entries()){
+    for(const [i,c] of cells.entries()){
      const j=c.getAttribute('r')?col(c.getAttribute('r')):i;
-     if(j>=CELL_LIMIT){sheetFlags.add('sheet-columns');continue;}
+     if(j===null||j>=16384){sheetFlags.add('invalid-cell');continue;}
      let v=desc(c,'v')?.textContent||'';
      if(c.getAttribute('t')==='s'){
       const idx=Number(v);
-      if(!v.trim()||!Number.isSafeInteger(idx)||idx<0||idx>=shared.length){sheetFlags.add('shared-string');v='';}
+      if(!/^\+?[0-9]+$/u.test(v.trim())||!Number.isSafeInteger(idx)||idx<0||idx>=shared.length){sheetFlags.add('shared-string');v='';}
       else v=shared[idx];
      }else if(c.getAttribute('t')==='inlineStr')v=txt(c);
      else if(desc(c,'f')&&!v)v='（未儲存計算結果）';
-     if(v.length>CHAR_LIMIT)sheetFlags.add('text-length');
-     while(line.length<=j)line.push('');line[j]=check.value(v);
+     while(line.length<=j)line.push('');line[j]=v;
     }
     rows.push(line);
    }

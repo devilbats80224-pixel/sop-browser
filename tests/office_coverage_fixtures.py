@@ -20,13 +20,21 @@ def write(root):
         rows=241 if over else 205
         ncols=33 if over else 2
         table=''.join('<w:tr>'+''.join(f'<w:tc><w:p><w:r><w:t>W{r}-{c}</w:t></w:r></w:p></w:tc>' for c in range(1,ncols+1 if r==1 else 3))+'</w:tr>' for r in range(1,rows+1))
-        pack('word-'+case+'.docx',{'word/document.xml':f'<w:document xmlns:w="{W}"><w:body><w:tbl>{table}</w:tbl><w:p><w:r><w:t>Word end</w:t></w:r></w:p></w:body></w:document>'})
+        paragraphs=''.join(f'<w:p><w:r><w:t>Word block {i}</w:t></w:r></w:p>' for i in range(1,302)) if over else ''
+        runs='<w:p>'+''.join(f'<w:r><w:rPr><w:b/></w:rPr><w:t>R{i};</w:t></w:r>' for i in range(1,102))+'</w:p>' if over else ''
+        pack('word-'+case+'.docx',{'word/document.xml':f'<w:document xmlns:w="{W}"><w:body><w:tbl>{table}</w:tbl>{paragraphs}{runs}<w:p><w:r><w:t>Word end</w:t></w:r></w:p></w:body></w:document>'})
         n=101 if over else 85
         slide=''.join(f'<a:p><a:r><a:t>P{i}</a:t></a:r></a:p>' for i in range(1,n+1))
         missing='<a:p><a:r><a:t>'+'X'*3001+'</a:t></a:r></a:p>' if over else ''
-        pack('slides-'+case+'.pptx',{'ppt/presentation.xml':f'<p:presentation xmlns:p="{P}" xmlns:r="{R}"><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst></p:presentation>',
-              'ppt/_rels/presentation.xml.rels':f'<Relationships xmlns="{RELS}"><Relationship Id="rId1" Type="{R}/slide" Target="slides/slide1.xml"/></Relationships>',
-              'ppt/slides/slide1.xml':f'<p:sld xmlns:p="{P}" xmlns:a="{A}"><p:cSld>{missing}{slide}</p:cSld></p:sld>'})
+        count=81 if over else 1
+        ids=''.join(f'<p:sldId id="{255+i}" r:id="rId{i}"/>' for i in range(1,count+1))
+        relations=''.join(f'<Relationship Id="rId{i}" Type="{R}/slide" Target="slides/slide{i}.xml"/>' for i in range(1,count+1))
+        parts={'ppt/presentation.xml':f'<p:presentation xmlns:p="{P}" xmlns:r="{R}"><p:sldIdLst>{ids}</p:sldIdLst></p:presentation>',
+               'ppt/_rels/presentation.xml.rels':f'<Relationships xmlns="{RELS}">{relations}</Relationships>'}
+        for i in range(1,count+1):
+            content=missing+slide if i==1 else f'<a:p><a:r><a:t>Slide {i} END</a:t></a:r></a:p>'
+            parts[f'ppt/slides/slide{i}.xml']=f'<p:sld xmlns:p="{P}" xmlns:a="{A}"><p:cSld>{content}</p:cSld></p:sld>'
+        pack('slides-'+case+'.pptx',parts)
         sheets=25 if over else 21
         book=''.join(f'<sheet name="Sheet{i}" sheetId="{i}" r:id="rId{i}"/>' for i in range(1,sheets+1))
         rels=''.join(f'<Relationship Id="rId{i}" Type="{R}/worksheet" Target="worksheets/sheet{i}.xml"/>' for i in range(1,sheets+1))
@@ -36,7 +44,16 @@ def write(root):
             rs=range(1,rows+1) if i==1 else range(1,2)
             data=''.join(f'<row r="{r}"><c r="A{r}" t="inlineStr"><is><t>X{i}-{r}</t></is></c></row>' for r in rs)
             files[f'xl/worksheets/sheet{i}.xml']=f'<worksheet xmlns="{S}"><sheetData>{data}</sheetData></worksheet>'
+        if over:
+            files['xl/sharedStrings.xml']=f'<sst xmlns="{S}">'+''.join(f'<si><t>Shared {i}</t></si>' for i in range(25001))+'</sst>'
+            files['xl/worksheets/sheet25.xml']=f'<worksheet xmlns="{S}"><sheetData><row r="1"><c r="A1" t="s"><v>25000</v></c><c r="XFD1" t="inlineStr"><is><t>Native last column</t></is></c></row></sheetData></worksheet>'
         pack('workbook-'+case+'.xlsx',files)
+    # Stored cells use real XLSX coordinates and a shared-string reference.
+    # An invalid native column or invalid integer reference must not be
+    # treated as complete just because the arbitrary preview limit is gone.
+    pack('workbook-invalid-cell.xlsx',{'xl/workbook.xml':f'<workbook xmlns="{S}"/>',
+      'xl/sharedStrings.xml':f'<sst xmlns="{S}"><si><t>first</t></si></sst>',
+      'xl/worksheets/sheet1.xml':f'<worksheet xmlns="{S}"><sheetData><row r="1"><c r="A1" t="s"><v>1e0</v></c><c r="XFE1" t="inlineStr"><is><t>invalid</t></is></c><c r="B1" t="inlineStr"><is><t>valid following</t></is></c></row></sheetData></worksheet>'})
     (root/'text-complete.txt').write_text('first\n'+'text line\n'*300+'TEXT END',encoding='utf8')
     (root/'text-limit.txt').write_bytes(b'A'*(2*1024*1024+1))
 

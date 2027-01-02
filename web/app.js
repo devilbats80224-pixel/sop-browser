@@ -581,12 +581,100 @@ function switchFolder(dir,files,{binding=null,rootName=null}={}){
  state.docs=[];state.folders=[];state.byId.clear();state.localFiles.clear();categories();render();
  signal('正在掃描選取資料夾…');pickerStatus('正在讀取本機文件…',true);load();
 }
-function renderTable(host,rows){
- const wrap=make('div','grid-box'),table=make('table','data-table');
- const n=Math.max(0,...rows.map(r=>r.length));
- if(!n){host.append(make('p','notice','未找到可顯示的文字或資料。'));return;}
- for(const row of rows){const tr=make('tr'); for(let i=0;i<n;i++)tr.append(make('td','',row[i]||''));table.append(tr);}
- wrap.append(table);host.append(wrap);
+// The entire validated logical source is retained. Materialize more DOM only
+// when its real viewport has room or the reader explicitly requests it. The
+// sentinel remains accessible until every source item has been rendered; no
+// fixed row/line/character cutoff or hidden "partial complete" state.
+function appendReadingItems(host,items,append,scroller,total=items.length){
+ if(!total)return;
+ const next=make('button','outline reading-more');next.type='button';
+ next.setAttribute('aria-label','載入後續內容');host.append(next);
+ const iterator=items[Symbol.iterator]();let at=0,observer=null,scheduled=false,retired=false,pending=null;
+ const update=()=>{next.textContent=`載入後續內容（${at} / ${total}）`;};
+ function retire(){retired=true;observer?.disconnect();scroller.readingDisposers?.delete(retire);}
+ (scroller.readingDisposers??=new Set()).add(retire);
+ function fill(){
+  scheduled=false;
+  if(retired||!next.isConnected||!scroller.isConnected||scroller.getBoundingClientRect().height<=0)return;
+  // Every activation advances one actual item. Continue only while the
+  // following sentinel remains in the measured visible reader, regardless
+  // of document type, text length, zoom, or device dimensions.
+  try{
+   do{
+    pending??=iterator.next();if(pending.done)throw Error('來源項目數量不一致');
+    append(pending.value,at);at++;pending=null;
+   }while(at<total&&next.getBoundingClientRect().top<scroller.getBoundingClientRect().bottom);
+   if(at===total){retire();next.remove();}
+   else{update();if(next.dataset.readingFailed){delete next.dataset.readingFailed;observer?.observe(next);}}
+  }catch{
+   // A real browser resource/DOM error is explicit; retain the current
+   // item and already rendered content. Do not automatically retry forever.
+   observer?.disconnect();next.dataset.readingFailed='true';
+   next.textContent=`目前無法載入後續內容（已顯示 ${at} / ${total}），按此重試；原檔未變更。`;
+  }
+ }
+ function schedule(){if(retired||scheduled||at===total)return;scheduled=true;requestAnimationFrame(fill);}
+ next.onclick=schedule;update();
+ if(typeof IntersectionObserver==='function'){
+  observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting))schedule();},{root:scroller});
+  observer.observe(next);
+ }
+ // The initial item is available after its sheet is actually mounted.
+ schedule();
+ return next;
+}
+function createReadingTable(host,rows){
+ const wrap=make('div','grid-box'),table=make('table','data-table'),body=make('tbody');
+ const n=rows.reduce((max,row)=>Math.max(max,row.length),0);
+ if(!n){host.append(make('p','notice','未找到可顯示的文字或資料。'));return ()=>{};}
+ table.setAttribute('aria-colcount',String(n));table.append(body);wrap.append(table);host.append(wrap);
+ return row=>{
+  const tr=make('tr');
+  // Coalesce source-empty runs into real table spans. The DOM's colSpan
+  // representability determines splitting (e.g. XLSX's XFD column), not
+  // any guessed number of displayed columns. Nonempty cells keep the exact
+  // logical column location and editable/selectable source text.
+  for(let i=0;i<n;){
+   const start=i,value=row[i]||'';
+   if(value){const td=make('td','',value);td.setAttribute('aria-colindex',String(i+1));tr.append(td);i++;continue;}
+   while(i<row.length&&!row[i])i++;if(i>=row.length)i=n;
+   for(let at=start;at<i;){const td=make('td');td.colSpan=i-at;td.setAttribute('aria-colindex',String(at+1));tr.append(td);at+=td.colSpan;}
+  }
+  body.append(tr);
+ };
+}
+function renderTable(host,rows,scroller){
+ const append=createReadingTable(host,rows);
+ const nextHolder=make('div','reading-next');host.append(nextHolder);
+ appendReadingItems(nextHolder,rows,append,scroller);
+}
+function renderWordReading(content,nextHolder,blocks,scroller){
+ // A single ordered iterator covers both paragraphs and actual table rows;
+ // there cannot be a later paragraph displayed ahead of unrendered rows.
+ function* units(){for(const b of blocks){
+  if(b.type==='table'){
+   yield {table:b.rows};for(const row of b.rows)yield {row};
+  }else yield {paragraph:b};
+ }}
+ const total=blocks.reduce((n,b)=>n+1+(b.type==='table'?b.rows.length:0),0);
+ let appendRow;
+ appendReadingItems(nextHolder,units(),unit=>{
+  if(unit.table){appendRow=createReadingTable(content,unit.table);return;}
+  if(unit.row){appendRow(unit.row);return;}
+  const b=unit.paragraph,p=make('p','paragraph');
+  if(Array.isArray(b.runs)&&b.runs.every(r=>typeof r.text==='string')&&b.runs.map(r=>r.text).join('')===b.text){
+   for(const r of b.runs)p.append(r.bold?make('strong','',r.text):document.createTextNode(r.text));
+  }else p.textContent=b.text;
+  content.append(p);
+ },scroller,total);
+}
+function renderSlideReading(content,nextHolder,slides,scroller){
+ function* units(){for(const slide of slides){yield {number:slide.number};for(const line of slide.lines)yield {line};}}
+ const total=slides.reduce((n,s)=>n+1+s.lines.length,0);let current;
+ appendReadingItems(nextHolder,units(),unit=>{
+  if(Object.hasOwn(unit,'number')){current=make('article','slide');current.append(make('small','eyebrow','投影片 '+unit.number));content.append(current);}
+  else current.append(make('p','paragraph',unit.line));
+ },scroller,total);
 }
 // Office previews use rendered text runs, never PDF coordinates or network fallback.
 // Cross-run reuse requires explicit source/Chinese alignment, never character-proportional guesses.
@@ -705,13 +793,10 @@ function armOfficeSelection(panel,body,actions){
 }
 function notice(block,label){block.append(make('p','notice',label));}
 const officeCoverageLabels=Object.freeze({
- 'word-blocks':'只顯示前 300 個正文區塊','word-graphics':'可能省略原稿的圖片與媒體',
- 'table-rows':'個別表格只顯示前 240 列','table-columns':'個別表格只顯示前 32 欄',
- 'slide-count':'只顯示前 80 張投影片','slide-lines':'個別投影片只顯示前 100 段文字',
+ 'word-graphics':'可能省略原稿的圖片與媒體',
  'slide-graphics':'不重現投影片內的圖片或內嵌圖表',
- 'sheet-count':'只顯示前 24 個工作表','sheet-rows':'個別工作表只顯示前 240 列',
- 'sheet-columns':'個別工作表只顯示前 32 欄','shared-string':'個別儲存格的索引文字未載入',
- 'text-length':'個別長文字只顯示前 3,000 字元','document-budget':'已到單檔預覽資源上限',
+ 'shared-string':'個別儲存格的索引文字未載入',
+ 'invalid-cell':'個別儲存格位置不符合原始文件格式',
 });
 function showOfficeCoverage(body,result,subject='這份檔案'){
  const facts=Array.isArray(result.coverage)?[...new Set(result.coverage)].map(k=>
@@ -773,6 +858,7 @@ async function makePanel(entry,panel){
   panel.append(frame);return;
  }
  const sheet=make('div','office-sheet document-reader');panel.append(sheet);const body=make('div','office-content');sheet.append(body);
+ panel.officeCleanup=()=>{for(const dispose of sheet.readingDisposers||[])dispose();};
  sheet.onclick=event=>{if(event.target===sheet)minimizePreview();};notice(body,'讀取同一份原檔…');
  if(SopLocal.isText(entry.kind)){
   async function loadText(legacy=false){
@@ -821,22 +907,21 @@ async function makePanel(entry,panel){
    try{x=await resp.json();}catch{throw Error('電腦回傳的預覽資料不完整。');}
    if(!resp.ok)throw Error(x.error||'無法開啟文件');
   }
+  if(!panel.isConnected)return;
   body.replaceChildren();
   if(entry.kind==='docx'){
    notice(body,'Word 閱讀預覽 · 顯示正文與表格，非原樣排版');
    showOfficeCoverage(body,x);
-   for(const b of x.blocks){if(b.type==='table')renderTable(body,b.rows);else{
-    const p=make('p','paragraph');
-    if(Array.isArray(b.runs)&&b.runs.every(r=>typeof r.text==='string')&&b.runs.map(r=>r.text).join('')===b.text){
-     for(const r of b.runs)p.append(r.bold?make('strong','',r.text):document.createTextNode(r.text));
-    }else p.textContent=b.text;
-    body.append(p);
-   }}
+   const content=make('div','word-reading-items');body.append(content);
+   const nextHolder=make('div','reading-next');body.append(nextHolder);
+   renderWordReading(content,nextHolder,x.blocks,sheet);
    if(!x.blocks.length)notice(body,'沒有可顯示的正文。');
   } else if(entry.kind==='pptx'){
    notice(body,'PowerPoint 閱讀預覽 · 依投影片顯示文字，非完整投影片畫面');
    showOfficeCoverage(body,x);
-   for(const s of x.slides){const slide=make('article','slide');slide.append(make('small','eyebrow','投影片 '+s.number));for(const line of s.lines)slide.append(make('p','paragraph',line));body.append(slide);}
+   const content=make('div','slide-reading-items');body.append(content);
+   const nextHolder=make('div','reading-next');body.append(nextHolder);
+   renderSlideReading(content,nextHolder,x.slides,sheet);
    if(!x.slides.length)notice(body,'沒有可顯示的投影片文字。');
   } else {
    notice(body,'Excel 閱讀預覽 · 使用檔案內儲存的值，不執行公式或巨集');
@@ -847,7 +932,7 @@ async function makePanel(entry,panel){
     const bt=make('button','outline',s.name);bt.type='button';bt.onclick=()=>{
      if(bt.classList.contains('selected'))return;
      for(const b of choices.children)b.classList.remove('selected');bt.classList.add('selected');
-     if(!rendered){rendered=make('div','sheet-content');showOfficeCoverage(rendered,s,'目前工作表');renderTable(rendered,s.rows);}
+     if(!rendered){rendered=make('div','sheet-content');showOfficeCoverage(rendered,s,'目前工作表');renderTable(rendered,s.rows,sheet);}
      view.replaceChildren(rendered);panel.officeInvalidateSelection?.();
     };
     choices.append(bt);if(!idx)bt.click();

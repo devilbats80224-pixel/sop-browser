@@ -2,7 +2,7 @@ import {makeScratch,useScratch,closeServer} from './test-scratch.mjs';
 import assert from 'node:assert/strict';
 import {readingLayout} from './layout-acceptance.mjs';
 import {execFileSync} from 'node:child_process';
-import {readFile} from 'node:fs/promises';
+import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {join,resolve} from 'node:path';
 import {chromium,devices,webkit} from 'playwright';
@@ -26,6 +26,8 @@ let browser,phase='fixture';
 scratch.prepare(()=>browser?.close(),()=>closeServer(server));
 try{
  execFileSync(process.env.PYTHON||'python3',['tests/office_coverage_fixtures.py',fixtures]);
+ const deep=join(dir,'DeepSource'),nested=join(deep,...Array.from({length:31},(_,i)=>'level'+i));
+ await mkdir(nested,{recursive:true});await writeFile(join(nested,'deep-manual.txt'),'DEEP CURRENT SOURCE');
  await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
  const origin='http://127.0.0.1:'+server.address().port;
  const ios=process.argv.includes('--webkit');
@@ -45,7 +47,7 @@ try{
    const page=await context.newPage();page.on('pageerror',err=>browserErrors.push(err.message));
    await page.goto(origin+prefix);
    const files=['word-complete.docx','word-limit.docx','slides-complete.pptx','slides-limit.pptx',
-    'workbook-complete.xlsx','workbook-limit.xlsx','text-complete.txt','text-limit.txt'];
+    'workbook-complete.xlsx','workbook-limit.xlsx','workbook-invalid-cell.xlsx','text-complete.txt','text-limit.txt'];
    await page.locator('#single-files').setInputFiles(files.map(x=>join(fixtures,x)));
    const current=()=>page.locator('.document-panel:not([hidden])');
    const open=async id=>{
@@ -62,9 +64,25 @@ try{
     return geom.toolbar.height;
    };
    const checked=[];
+   async function reveal(p,found){
+    // Actual viewport laziness: load only until the requested source text
+    // exists. No fixed number of presses or arbitrary row boundary.
+    await p.locator('.office-content').waitFor();
+    while(!await found.count()){
+     const more=p.getByRole('button',{name:'載入後續內容',exact:true});
+     await Promise.race([found.waitFor({state:'attached'}),more.waitFor()]);
+     if(await found.count())break;
+     const before=await more.textContent();
+     await more.scrollIntoViewIfNeeded();
+     if(await more.count()&&await more.textContent()===before)await more.click();
+     await p.waitFor({state:'visible'});
+     await page.waitForFunction(({before})=>{const n=document.querySelector('.document-panel:not([hidden]) .reading-more');return !n||n.textContent!==before;},{before});
+    }
+    await found.scrollIntoViewIfNeeded();
+   }
    async function complete(id,end,selector){
     const p=await open(id),found=selector?selector(p):p.getByText(end,{exact:true});
-    await found.scrollIntoViewIfNeeded();
+    await reveal(p,found);
     assert.ok(await found.isVisible(),'Expected existing trailing content: '+end);
     const height=await oneRow();
     assert.equal(await p.locator('.office-coverage').count(),0,'No false partial warning');
@@ -78,18 +96,10 @@ try{
     assert.equal(await reader.evaluate(e=>e.scrollTop),top);
     await page.locator('#minimize').click();checked.push({id,end,height,zoom,top});
    }
-   async function capped(id,patterns,retained){
-    const p=await open(id),notice=p.locator('.office-coverage').first();
-    await notice.waitFor();
-    for(const re of patterns)assert.match(await notice.textContent(),re);
-    await p.getByText(retained,{exact:true}).scrollIntoViewIfNeeded();
-    await oneRow();
-    await page.locator('#minimize').click();
-   }
    await complete('word-complete','W205-2');
-   await capped('word-limit',[/部分預覽/u,/240 列/u,/32 欄/u],'W240-2');
+   await complete('word-limit','Word end');
    await complete('slides-complete','P85');
-   await capped('slides-limit',[/100 段/u,/3,000 字元/u],'P99');
+   await complete('slides-limit','Slide 81 END');
    // Check the workbook beyond the former first sheet/first 20 tabs, and retain selection.
    await complete('workbook-complete','X1-205');
    {
@@ -102,7 +112,15 @@ try{
     await p.getByText('X21-1',{exact:true}).waitFor();
     await page.locator('#minimize').click();
    }
-   await capped('workbook-limit',[/24 個工作表/u,/240 列/u],'X1-240');
+   await complete('workbook-limit','X1-241');
+   {
+    const p=await open('workbook-limit');
+    await p.getByRole('button',{name:'Sheet25',exact:true}).click();
+    await reveal(p,p.getByText('Native last column',{exact:true}));
+    assert.equal(await p.getByText('Shared 25000',{exact:true}).count(),1);
+    assert.equal(await p.locator('.office-coverage').count(),0);
+    await page.locator('#minimize').click();
+   }
    await complete('text-complete','TEXT END',p=>p.locator('pre').filter({hasText:/TEXT END$/u}));
    {
     const p=await open('text-limit');
@@ -110,8 +128,20 @@ try{
     assert.match(notice,/純文字預覽上限為 2 MiB/u);
     assert.equal(await p.locator('pre').count(),0,'Oversize TXT cannot silently show a partial text file');
    }
+   {
+    const p=await open('workbook-invalid-cell');
+    await reveal(p,p.getByText('valid following',{exact:true}));
+    const warning=await p.locator('.office-coverage').first().textContent();
+    assert.match(warning,/儲存格位置不符合原始文件格式/u);assert.match(warning,/索引文字未載入/u);
+    await page.locator('#minimize').click();
+   }
+   phase=name+' actual deep folder input';
+   await page.locator('#folder-files').setInputFiles(deep);
+   await page.getByRole('button',{name:'預覽 deep-manual',exact:true}).click();
+   await current().getByText('DEEP CURRENT SOURCE',{exact:true}).waitFor();
+   await page.locator('#minimize').click();
    assert.deepEqual(outside,[]);assert.deepEqual(browserErrors,[]);
-   console.log(JSON.stringify({profile:name,complete:checked,partialNotices:true,workbookSelectionRetained:true,egress:outside.length}));
+   console.log(JSON.stringify({profile:name,complete:checked,fullLogicalContent:true,workbookSelectionRetained:true,egress:outside.length}));
   }finally{await context.close();}
  }
 }catch(e){console.error('Office reader coverage failed at '+phase+': '+e.message);throw e;}
