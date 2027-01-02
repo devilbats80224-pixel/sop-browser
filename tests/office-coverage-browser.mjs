@@ -86,7 +86,8 @@ try{
      const more=p.getByRole('button',{name:'載入後續內容',exact:true});
      await Promise.race([found.waitFor({state:'attached'}),more.waitFor()]);
      if(await found.count())break;
-     const before=await more.textContent();
+     const before=await more.evaluateAll(nodes=>nodes[0]?.textContent??null);
+     if(before===null){await found.waitFor({state:'attached'});break;}
      // Scroll the actual reader, not the moving sentinel. Playwright's
      // element-stability scroll can otherwise chase a legitimately moving
      // sentinel whenever IntersectionObserver adds another viewport.
