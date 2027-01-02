@@ -249,7 +249,7 @@ try{
    assert.match(await page.locator('#scope-path').textContent(),/測試資料夾/);
  }
  if(mobile){
-   assert.match(await page.locator('#picker-status').textContent(),/已找到 8 份/);
+   assert.equal(await page.locator('#picker-status').textContent(),'已讀取 8 份本機文件。','All eight source-supported files are now ready for reading, not metadata-only');
    assert.ok((await page.evaluate(()=>window.scanMessages)).some(text=>/正在讀取/.test(text)),'Expected visible progress before file reads complete');
  }
  phase='related search matches normalized partial names and bilingual folder labels without opening a document';
@@ -444,7 +444,7 @@ try{
  await page.locator('.tab-open').filter({hasText:'PDF'}).click();
  await page.locator('.pdf-viewer[data-rendered-page="3"]').waitFor();
  phase='verify only viewer assets were needed before requesting translation';
- assert.deepEqual(requests.slice(baseline.length).sort(),pdfAssets.map(file=>prefix+file).sort(), 'Only pinned SOP-origin viewer assets may load after selection');
+ assert.deepEqual(requests.slice(baseline.length).sort(),[...pdfAssets,...sourceReaderAssets].map(file=>prefix+file).sort(), 'Only the exact pinned SOP-origin native viewer and integrity reader assets may load once after selection');
  phase='two workspaces retain the same open SOP page and pass only a local PDF Blob';
  await (await pdfTool(page,'button','翻譯翻譯')).click();
  await page.frameLocator('iframe.translation-app').getByRole('heading',{name:'翻譯工具測試'}).waitFor();

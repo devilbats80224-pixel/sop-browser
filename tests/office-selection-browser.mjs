@@ -1,3 +1,4 @@
+import {sourceReaderAssets} from './local-reader-assets.mjs';
 import {revealOfficeItem} from './office-reader-scroll.mjs';
 import {makeScratch,useScratch,closeServer,closeChild} from './test-scratch.mjs';
 import assert from 'node:assert/strict';
@@ -125,11 +126,13 @@ try{
  const packageResult=spawnSync('python3',['scripts/build-pages.py',build],{encoding:'utf8'});
  assert.equal(packageResult.status,0,packageResult.stderr);
  const staticAssets={'':'index.html','app.js':'app.js','local-reader.js':'local-reader.js','style.css':'style.css'};
+ for(const name of sourceReaderAssets)staticAssets[name]=name;
  const unexpected=[];
  staticServer=createServer(async(req,res)=>{
-  const key=req.url.replace(/^\/sop-browser\//,'');
+  const pathname=new URL(req.url,'http://localhost').pathname,prefix='/sop-browser/';
+  const key=req.method==='GET'&&pathname.startsWith(prefix)?pathname.slice(prefix.length):null;
   if(!Object.hasOwn(staticAssets,key)){if(req.url!=='/favicon.ico')unexpected.push(req.url);res.writeHead(404).end();return;}
-  const type=key.endsWith('.js')?'text/javascript':key.endsWith('.css')?'text/css':'text/html';
+  const type=/\.m?js$/u.test(key)?'text/javascript':key.endsWith('.css')?'text/css':'text/html';
   res.writeHead(200,{'Content-Type':type});res.end(await readFile(join(build,staticAssets[key])));
  });
  staticServer.listen(0,'127.0.0.1');await once(staticServer,'listening');
