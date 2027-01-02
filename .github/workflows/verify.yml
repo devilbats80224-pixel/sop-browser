@@ -53,7 +53,9 @@ jobs:
           set -o pipefail
           node --check web/app.js
           node --check web/local-reader.js
-          (node --test tests/pinned-peer-runtime.test.mjs tests/pdf-bridge-wait.test.mjs tests/sop-exact-sku-search.test.mjs tests/test-scratch.test.mjs tests/folder-location-contract.test.mjs tests/sop-simple-controls.test.mjs tests/current-preview-source.test.mjs tests/verified-document-reading.test.mjs tests/layout-acceptance.test.mjs && npm run test:browser -- ${{ matrix.profile }} && node tests/chrome-folder.mjs && node tests/office-selection-browser.mjs && node tests/office-sheet-lifetime-local.mjs && node tests/office-sheet-lifetime-local.mjs --pages) 2>&1 | tee browser.log
+          node --check web/local-zip.mjs
+          node --check web/local-digest.mjs
+          (node --test tests/pinned-peer-runtime.test.mjs tests/pdf-bridge-wait.test.mjs tests/sop-exact-sku-search.test.mjs tests/test-scratch.test.mjs tests/folder-location-contract.test.mjs tests/sop-simple-controls.test.mjs tests/current-preview-source.test.mjs tests/streamed-local-reader.test.mjs tests/local-zip-stream.test.mjs tests/local-pdf-range.test.mjs tests/verified-document-reading.test.mjs tests/layout-acceptance.test.mjs && npm run test:browser -- ${{ matrix.profile }} && node tests/chrome-folder.mjs && node tests/office-selection-browser.mjs && node tests/office-sheet-lifetime-local.mjs && node tests/office-sheet-lifetime-local.mjs --pages) 2>&1 | tee browser.log
       - name: Report failure boundary
         if: failure()
         env:

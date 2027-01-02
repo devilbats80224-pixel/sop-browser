@@ -1,3 +1,4 @@
+import {sourceReaderAssets} from './local-reader-assets.mjs';
 import {revealOfficeItem} from './office-reader-scroll.mjs';
 import assert from 'node:assert/strict';
 import {readingLayout} from './layout-acceptance.mjs';
@@ -25,7 +26,7 @@ const fixture=join(folder,'設備商','機型','腔室');
 const literal='繁體中文 <img src="https://example.invalid/sop-preview-must-not-fetch.png">';
 const assets=new Map([['','text/html'],['index.html','text/html'],['app.js','text/javascript'],['local-reader.js','text/javascript'],['style.css','text/css'],['manifest.webmanifest','application/manifest+json'],...['icon-180.png','icon-192.png','icon-512.png'].map(n=>[n,'image/png'])]);
 const pdfAssets=['mobile-pdf.mjs','pdf.min.mjs','pdf.worker.min.mjs'];
-for(const name of pdfAssets)assets.set(name,'text/javascript');
+for(const name of [...pdfAssets,...sourceReaderAssets])assets.set(name,'text/javascript');
 // Only exact current package manifest assets may be loaded by the local
 // reader; malformed RTF is an actual failed reading, not an unsupported list item.
 const packaged=JSON.parse(await readFile(join(output,'build.json')));
@@ -57,7 +58,8 @@ const childFixtures=new Map([
 ]);
 const fullBridgePath=translator+'sop-full.html';
 const roiFrames=()=>requests.filter(r=>r===fullBridgePath).length;
-let roiLegacy=false;
+let roiLegacy=false,roiLargeSent=false;
+const runLargeNativePng=!mobile&&!roiWidth;
 childFixtures.set(fullBridgePath,`<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; connect-src 'none'"><script>
  const nonce='a'.repeat(32),legacy=globalThis.oldPeer;
  parent.postMessage({type:'sop:full-ready:v1',nonce,...(legacy?{}:{pageFocus:'whole-page-focus:v1'})},location.origin);
@@ -67,9 +69,12 @@ childFixtures.set(fullBridgePath,`<!doctype html><meta http-equiv="Content-Secur
     ![1,2,3].includes(e.data.page)||Object.keys(e.data).sort().join()!=='file,id,mode,nonce,page,type'||
     !(e.data.file instanceof File)||await e.data.file.slice(0,5).text()!=='%PDF-')throw Error('Expected authenticated single original page; no ROI or batch fields');
   const {id,page}=e.data,port=e.ports[0];
-  const c=document.createElement('canvas');c.width=595;c.height=842;
-  const x=c.getContext('2d');x.fillStyle='#ff0000';x.fillRect(0,0,c.width,c.height);
+  const c=document.createElement('canvas'),large=globalThis.largeSource===true;c.width=595*(large?5:1);c.height=842*(large?5:1);
+  const x=c.getContext('2d');if(large){const im=x.createImageData(c.width,c.height);let seed=123456789;
+   for(let i=0;i<im.data.length;i+=4){seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;im.data[i]=seed&255;im.data[i+1]=(seed>>>8)&255;im.data[i+2]=(seed>>>16)&255;im.data[i+3]=255;}x.putImageData(im,0,0);
+  }else{x.fillStyle='#ff0000';x.fillRect(0,0,c.width,c.height);}
   c.toBlob(blob=>{
+   document.documentElement.dataset.previewBytes=String(blob.size);
    const packet={type:'sop:page-focus:v1',id,page,phase:'preview',blob,incomplete:false};
    document.documentElement.dataset.received='1';
    port.postMessage({...packet,id:'mismatch'});port.postMessage({...packet,page:page+1});
@@ -90,14 +95,15 @@ try{
  assert.equal(gen.status,0,gen.stderr);
  await writeFile(join(fixture,'utf8-sop-5500-txz-腔室清潔.txt'),Buffer.concat([Buffer.from([0xef,0xbb,0xbf]),Buffer.from(literal+'\n'+Array.from({length:48},(_,i)=>'點檢記錄 '+(i+1)).join('\n')+'\n純文字末尾：檢查完成')]));
  await writeFile(join(fixture,'utf16-sop.md'),Buffer.concat([Buffer.from([0xff,0xfe]),Buffer.from('繁中維修紀錄','utf16le')]));
- await writeFile(join(fixture,'oversize.txt'),Buffer.alloc(2*1024*1024+1,65));
+ await writeFile(join(fixture,'oversize.txt'),Buffer.from(("A".repeat(80)+"\n").repeat(26000)+"LARGE TEXT END"));
  await writeFile(join(fixture,'unsupported.rtf'),'{not a supported preview}');
  await readFile(join(output,'index.html'));
  server=createServer(async(req,res)=>{
    const path=new URL(req.url,'http://127.0.0.1').pathname;
    if(req.method==='GET'&&childFixtures.has(path)){
      requests.push(path);
-     const markup=childFixtures.get(path);
+     let markup=childFixtures.get(path);
+     if(path===fullBridgePath&&!roiLegacy&&runLargeNativePng&&!roiLargeSent){roiLargeSent=true;markup=markup.replace('<script>','<script>globalThis.largeSource=true;');}
      return res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'})
       .end(path===fullBridgePath&&roiLegacy?markup.replace('<script>','<script>globalThis.oldPeer=true;'):
        path.endsWith('/sop-pdf.html')&&holdTranslationResponse?
@@ -550,14 +556,15 @@ try{
   'minimizing a document must not open the Android on-screen keyboard');
  assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('aria-label')),'預覽 demo-sop',
   'minimizing must restore focus to the open button for the same PDF in the library');
- phase='invalid RTF must fail locally, oversized text remains excluded';
+ phase='invalid RTF must fail locally, valid large text retains terminal content';
  await page.locator('.card').filter({hasText:'unsupported'}).locator('button.open').click();
  await page.frameLocator('.advanced-office-reader').locator('body[data-failed]').waitFor({timeout:45000});
  await page.locator('#minimize').click();
- for(const [name,msg] of [['oversize',/2 MiB/]]){
-   await page.locator('.card').filter({hasText:name}).locator('button.open').click();
-   await page.getByText(msg).last().waitFor();assert.equal(await page.getByRole('slider',{name:'原文與中文草稿對照'}).count(),0);await page.locator('#minimize').click();
- }
+ await page.locator('.card').filter({hasText:'oversize'}).locator('button.open').click();
+ const large=page.locator('.document-panel:not([hidden]) .literal-text');await large.waitFor();
+ assert.deepEqual(await large.evaluate(e=>[e.textContent.length,e.textContent.slice(-14)]),[81*26000+14,'LARGE TEXT END']);
+ assert.equal(await page.getByRole('slider',{name:'原文與中文草稿對照'}).count(),0);
+ await page.locator('#minimize').click();
  phase='structured text renders as literal text';
  await page.locator('#single-files').setInputFiles({name:'settings.yaml',mimeType:'text/yaml',buffer:Buffer.from('enabled: true\n項目: 點檢')});
  await card('yaml').locator('button.open').click();
@@ -622,6 +629,7 @@ try{
  await drag();
  const samePaperPeer=page.frameLocator('iframe[title="離線框選翻譯"]');
  await samePaperPeer.locator('html[data-received="1"]').waitFor({state:'attached'});
+ if(runLargeNativePng)assert.ok(Number(await samePaperPeer.locator('html').getAttribute('data-preview-bytes'))>32*1024*1024,'Actual native encoded PNG exceeds former transfer cap');
  assert.equal(await paper.locator('.pdf-existing-translation-mask').count(),0,'Wrong request/page and progress alone must not paint');
  await samePaperPeer.locator('html').evaluate(()=>globalThis.releaseVerifiedTile());
  const tile=paper.locator('.pdf-existing-translation-mask');await tile.waitFor();
@@ -630,7 +638,7 @@ try{
   return {fullSheet:Math.abs(b.width-p.width)<1&&Math.abs(b.height-p.height)<1,
    clipped:el.style.clipPath.startsWith('inset('),pngWidth:el.naturalWidth};
  });
- assert.deepEqual(tileProof,{fullSheet:true,clipped:true,pngWidth:595});
+ assert.deepEqual(tileProof,{fullSheet:true,clipped:true,pngWidth:595*(runLargeNativePng?5:1)});
  assert.deepEqual(await paper.boundingBox(),originalPaper);
  assert.equal(await sourceCanvas.evaluate(el=>el.toDataURL()),originalCanvasBytes,'Original canvas pixels remain untouched');
  assert.equal(await page.locator('.pdf-rail .pdf-paper').count(),3);

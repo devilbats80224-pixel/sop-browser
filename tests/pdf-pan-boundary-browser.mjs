@@ -12,7 +12,7 @@ const scratch=await makeScratch('sop-test-');
 const tmp=useScratch(scratch);
 const gen=spawnSync('python3',['tests/make_demo.py','--bridge-smoke',tmp],{encoding:'utf8'});
 assert.equal(gen.status,0,gen.stderr);
-const assets=['index.html','app.js','local-reader.js','style.css','mobile-pdf.mjs','pdf.min.mjs','pdf.worker.min.mjs','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
+const assets=['index.html','app.js','local-reader.js','style.css','mobile-pdf.mjs','local-pdf-range.mjs','local-digest.mjs','local-digest-runtime/sha2.js','local-digest-runtime/utils.js','local-digest-runtime/_md.js','local-digest-runtime/_u64.js','pdf.min.mjs','pdf.worker.min.mjs','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
 const server=createServer(async(req,res)=>{
  const name=req.url.split('/').at(-1)||'index.html';
  if(!assets.includes(name))return res.writeHead(404).end();

@@ -1,10 +1,9 @@
 'use strict';
 // Local File handles and ZIP reads never pass through the network.
 window.SopLocal=(()=>{
- const MAX_FILE=128*1024*1024,MAX_XML=24*1024*1024;
  const textKinds=new Set(['txt','md','csv','tsv','log','json','xml','yaml','yml']);
- const MAX_TEXT=2*1024*1024;
  const listOnly=new Set();
+ const verifiedDigests=new WeakMap();
  const advancedKinds=new Set(['doc','ppt','xls','odt','ods','odp','docm','pptm','xlsm','rtf','epub','pages','numbers']);
  const kinds=new Set(['pdf','docx','pptx','xlsx',...textKinds,...advancedKinds,...listOnly]);
  const end=tag=>tag.split(':').at(-1);
@@ -18,14 +17,16 @@ window.SopLocal=(()=>{
   if(doc.querySelector('parsererror'))throw Error('文件 XML 不完整');
   return doc;
  };
- async function digest(file){
-  const sha=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
-  return [...new Uint8Array(sha)].map(x=>x.toString(16).padStart(2,'0')).join('');
+ async function digest(file,active=()=>true){
+  if(!active())return null;
+  const {digestBlob}=await import('./local-digest.mjs');
+  const result=await digestBlob(file,active);
+  if(result!==null&&active())verifiedDigests.set(file,result);
+  return result;
  }
  function supported(file){return !file.name.startsWith('~$')&&file.name.includes('.')&&kinds.has(file.name.split('.').at(-1).toLowerCase());}
  function previewStatus(file,k){
   if(listOnly.has(k))return 'unsupported';
-  if(file.size>(textKinds.has(k)?MAX_TEXT:MAX_FILE))return textKinds.has(k)?'text-limit':'size-limit';
   return file.size?'ready':'empty';
  }
  // Iterative DFS preserves the real tree without consuming one JS call stack
@@ -52,7 +53,7 @@ window.SopLocal=(()=>{
  }
  // Per-user-open current file proof. A scan's path/size/time stamp is
  // only an index optimization, never a current-content proof.
- async function verifyPreviewSource(root,entry,active){
+ async function verifyPreviewSource(root,entry,active,{prepareText=false}={}){
   const parts=typeof entry?.path==='string'?entry.path.split('/'):[];
   if(root?.kind!=='directory'||entry.preview!=='ready'||typeof active!=='function'||
      !parts.length||parts.some(x=>!x||x.startsWith('.')||x.startsWith('~$')||x.includes('\\'))||/^[A-Za-z]:$/.test(parts[0]))throw Error('無法核對目前檔案位置。');
@@ -78,9 +79,11 @@ window.SopLocal=(()=>{
   if(!active())return null;
   const kind=file.name.split('.').at(-1).toLowerCase();
   if(file.name!==parts.at(-1)||kind!==entry.kind||!supported(file)||previewStatus(file,kind)!=='ready')throw Error('目前原檔已改變或不再支援預覽。');
-  const id=kind+'-'+await digest(file);
-  if(!active())return null;
-  return {id,file,stamp:entry.path+'|'+file.size+'|'+file.lastModified};
+  const prepared=prepareText&&textKinds.has(kind)?await textAndDigest(file,active):null;
+  const hash=prepared?prepared.digest:await digest(file,active);
+  if(hash===null||!active())return null;
+  const id=kind+'-'+hash;
+  return {id,file,stamp:entry.path+'|'+file.size+'|'+file.lastModified,...(prepared?{textPreview:prepared}: {})};
  }
  // Only the browser-provided relative root name is observable. Do not
  // derive a disk/drive/parent path or accept a mixed file selection.
@@ -112,42 +115,11 @@ window.SopLocal=(()=>{
   return [...[...folders].map(path=>({path,directory:true})),...documents];
  }
  async function zip(file){
-  const raw=await file.arrayBuffer(),view=new DataView(raw),bytes=new Uint8Array(raw);
-  const u16=p=>view.getUint16(p,true),u32=p=>view.getUint32(p,true);
-  let end=-1;
-  for(let p=raw.byteLength-22;p>=Math.max(0,raw.byteLength-65557);p--){
-   if(u32(p)===0x06054b50&&p+22+u16(p+20)===raw.byteLength){end=p;break;}
-  }
-  if(end<0||u16(end+4)||u16(end+6)||u16(end+8)!==u16(end+10))throw Error('不是可讀取的標準 Office 檔');
-  const total=u16(end+10),limit=u32(end+12)+u32(end+16),tbl=new Map();
-  if(total>20000||limit>end)throw Error('Office 壓縮索引太大或無效');
-  const utf8=new TextDecoder('utf-8',{fatal:true});
-  for(let p=u32(end+16),i=0;i<total;i++){
-   if(p+46>limit||u32(p)!==0x02014b50)throw Error('壓縮索引不完整');
-   const n=u16(p+28),x=u16(p+30),c=u16(p+32);
-   if(p+46+n+x+c>limit)throw Error('壓縮項目超出索引');
-   const name=utf8.decode(bytes.subarray(p+46,p+46+n));
-   if(tbl.has(name))throw Error('壓縮檔中有重複文件');
-   tbl.set(name,{flags:u16(p+8),method:u16(p+10),packed:u32(p+20),size:u32(p+24),off:u32(p+42)});
-   p+=46+n+x+c;
-  }
-  return {names:[...tbl.keys()],async xml(name){
-   const x=tbl.get(name);
-   if(!x||x.flags&1||x.size>MAX_XML||x.off+30>end||u32(x.off)!==0x04034b50)throw Error('檔案不完整、已加密或內容太大');
-   const p=x.off+30+u16(x.off+26)+u16(x.off+28);
-   if(p+x.packed>end||x.packed>MAX_XML+65536)throw Error('不接受異常壓縮資料');
-   const data=bytes.subarray(p,p+x.packed);
-   if(x.method===0&&data.length===x.size)return parse(utf8.decode(data));
-   if(x.method!==8)throw Error('不支援這種 Office 壓縮格式');
-   let count=0; const pieces=[];
-   const stream=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
-   try{
-    for(;;){const r=await stream.read();if(r.done)break;count+=r.value.length;if(count>x.size||count>MAX_XML)throw Error('檔案解壓後過大');pieces.push(r.value);}
-   }finally{await stream.cancel().catch(()=>{});}
-   if(count!==x.size)throw Error('XML 長度不符');
-   return parse(await new Blob(pieces).text());
-  }};
+  const {openLocalZip}=await import('./local-zip.mjs');
+  const z=await openLocalZip(file);
+  return {names:z.names,async xml(name){return parse(await z.readText(name));}};
  }
+
  const pageNo=s=>Number(s.match(/(\d+)\.xml$/)?.[1]||0);
  const names=(z,rule)=>z.names.filter(s=>rule.test(s)).sort((a,b)=>pageNo(a)-pageNo(b));
  // XLSX worksheet coordinates are bounded by the actual SpreadsheetML grid
@@ -246,22 +218,54 @@ window.SopLocal=(()=>{
   }
   return check.done({sheets});
  }
- async function text(file,legacy=false){
-  if(file.size>MAX_TEXT)throw Error('純文字預覽上限為 2 MiB');
-  const bytes=new Uint8Array(await file.arrayBuffer());
-  const encoding=bytes[0]===0xff&&bytes[1]===0xfe?'utf-16le':bytes[0]===0xfe&&bytes[1]===0xff?'utf-16be':'utf-8';
+ async function text(file,legacy=false,{active=()=>true,onChunk=null}={}){
+  const prefix=new Uint8Array(await file.slice(0,3).arrayBuffer());
+  const encoding=prefix[0]===0xff&&prefix[1]===0xfe?'utf-16le':prefix[0]===0xfe&&prefix[1]===0xff?'utf-16be':'utf-8';
   const unsafe=value=>/[\x00-\x08\x0b\x0e-\x1f\x7f]/.test(value);
-  let value;
-  try{value=new TextDecoder(encoding,{fatal:true}).decode(bytes);}
-  catch{
-   const canRetry=encoding==='utf-8'&&!(bytes[0]===0xef&&bytes[1]===0xbb&&bytes[2]===0xbf)&&!bytes.some(b=>b<0x09||b===0x0b||(b>=0x0e&&b<=0x1f)||b===0x7f);
-   if(!legacy||!canRetry)throw Object.assign(Error('無法讀取純文字；請使用 UTF-8 或含 BOM 的 UTF-16。'),{big5:canRetry});
-   try{value=new TextDecoder('big5',{fatal:true}).decode(bytes);if(unsafe(value))throw Error();}
-   catch{throw Error('Big5／CP950 無法解碼這份文件。');}
-   return {text:value,encoding:'big5'};
+  const rawUnsafe=b=>b<0x09||b===0x0b||(b>=0x0e&&b<=0x1f)||b===0x7f;
+  const bom=prefix[0]===0xef&&prefix[1]===0xbb&&prefix[2]===0xbf;
+  async function decode(name,inspectRaw){
+   const decoder=new TextDecoder(name,{fatal:true}),reader=file.stream().getReader(),chunks=[];
+   let invalid=false,controls=false,rawControls=false;
+   try{
+    for(;;){
+     if(!active())throw Error('目前檔案讀取已取消');
+     const {done,value}=await reader.read();if(!active())throw Error('目前檔案讀取已取消');if(done)break;
+     onChunk?.(value);
+     if(inspectRaw&&!rawControls)rawControls=value.some(rawUnsafe);
+     if(invalid)continue;
+     try{const part=decoder.decode(value,{stream:true});controls||=unsafe(part);chunks.push(part);}
+     catch{invalid=true;chunks.length=0;}
+    }
+    if(!invalid){
+     try{const part=decoder.decode();controls||=unsafe(part);chunks.push(part);}
+     catch{invalid=true;chunks.length=0;}
+    }
+   }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+   return {invalid,controls,rawControls,text:invalid?'':chunks.join('')};
   }
-  if(unsafe(value))throw Error('無法讀取純文字；文件含有不支援的控制字元。');
-  return {text:value};
+  let result=await decode(encoding,encoding==='utf-8'&&!bom);
+  if(result.invalid){
+   const canRetry=encoding==='utf-8'&&!bom&&!result.rawControls;
+   if(!legacy||!canRetry)throw Object.assign(Error('無法讀取純文字；請使用 UTF-8 或含 BOM 的 UTF-16。'),{big5:canRetry});
+   result=await decode('big5',false);
+   if(result.invalid||result.controls)throw Error('Big5／CP950 無法解碼這份文件。');
+   return {text:result.text,encoding:'big5'};
+  }
+  if(result.controls)throw Error('無法讀取純文字；文件含有不支援的控制字元。');
+  return {text:result.text};
+ }
+ async function textAndDigest(file,active){
+  if(!active())return {digest:null};
+  const {createDigest}=await import('./local-digest.mjs'),hash=createDigest();
+  let count=0,value,error;
+  try{
+   try{value=await text(file,false,{active,onChunk:chunk=>{count+=chunk.length;if(count>file.size)throw Error('來源檔案大小不符');hash.update(chunk);}});}
+   catch(e){error=e;}
+   if(!active())return {digest:null};
+   if(count!==file.size)throw Error('來源檔案大小不符');
+   const result=hash.finish();verifiedDigests.set(file,result);return {digest:result,value,error,file};
+  }finally{hash.close();}
  }
  function rememberDirectorySupported(env){return typeof env?.showDirectoryPicker==="function"&&typeof env?.indexedDB!=="undefined";}
  function folderHintName(value){return typeof value==="string"&&value.length<=255&&value.trim()&&value!=="."&&value!==".."&&!/[\\/\x00-\x1f\x7f]/u.test(value)?value:null;}
@@ -283,5 +287,5 @@ window.SopLocal=(()=>{
   if(parts.some(p=>!folderHintName(p)||p!==p.trim())||parts.at(-1)!==root||(provider==='other'&&parts.length<2))return null;
   return [...(provider==='other'?[]:[mobileLocationProviders[provider]]),...parts].join('／');
  }
- return {mobileFolderLocation,manualFolderPath,rememberDirectorySupported,folderHintName,walk,snapshots,verifyPreviewSource,folderRootName,directoryPickerOptions,digest,office,text,previewStatus,isAdvanced:k=>advancedKinds.has(k),isText:k=>textKinds.has(k)};
+ return {mobileFolderLocation,manualFolderPath,rememberDirectorySupported,folderHintName,walk,snapshots,verifyPreviewSource,folderRootName,directoryPickerOptions,digest,currentDigest:file=>verifiedDigests.get(file)??null,office,text,previewStatus,isAdvanced:k=>advancedKinds.has(k),isText:k=>textKinds.has(k)};
 })();

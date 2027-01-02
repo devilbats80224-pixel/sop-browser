@@ -4,7 +4,7 @@ import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
 import {buildZip} from '../web/office-runtime/cupertino-files/dist/base/zip.js';
-import {verifiedZip} from '../web/office-runtime/verified-zip.mjs';
+import {openLocalZip} from '../web/local-zip.mjs';
 import {resolve,basename,join} from 'node:path';
 import {chromium,webkit,devices} from 'playwright';
 import {makeScratch,useScratch} from './test-scratch.mjs';
@@ -59,12 +59,12 @@ try{
   else if(name==='libetonyek-pages5-extra-dir.pages'){assert.match(await body.textContent(),/Project Proposal/);await photo(f);assert.ok(await body.locator('table').count()>0);assert.match(status,/並非 Apple 原樣版面/);}
   else if(name==='numbers-parser-v14.4-issue102.numbers'){assert.match(await body.textContent(),/Cheetah/);assert.ok(await body.locator('table').count()>0);assert.match(status,/並非 Apple 原樣版面/);}
   else if(name==='testPages.pages'){assert.match(status,/原文件內嵌的 QuickLook PDF/);assert.equal(Number(await f.locator('body').getAttribute('data-count')),2);await next(f,2);const canvas=body.locator('canvas');assert.ok(await canvas.evaluate(c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return d.some((v,i)=>i%4===0&&v<150);}), 'Original second PDF page is not empty');}
-  else if(name==='numbers2-file.numbers'){assert.match(status,/舊版 Numbers 原文工作表閱讀/);assert.equal(await body.locator('table').count(),1);assert.equal(await body.locator('table tr').count(),45);assert.equal(await body.locator('table td').count(),495);assert.equal(await body.locator('table td').allTextContents().then(a=>a.every(x=>x==='')),true,'actual active sheet empty; detached prototypes may not leak into it');}
+  else if(name==='numbers2-file.numbers'){assert.match(status,/舊版 Numbers 原文工作表閱讀/);assert.equal(await body.locator('table').count(),1);let seen=0;for(;;){const rows=await body.locator('table tr').count();seen+=rows;assert.equal(await body.locator('table td').count(),rows*11);assert.equal(await body.locator('table td').allTextContents().then(a=>a.every(x=>x==='')),true,'actual active sheet empty; detached prototypes may not leak into it');if(seen===45)break;assert.ok(seen<45);await body.getByRole('spinbutton',{name:'列起點'}).fill(String(seen+1));await body.getByRole('spinbutton',{name:'列起點'}).press('Tab');}}
   else if(name==='testNumbers.numbers'){
    assert.match(status,/已儲存公式結果/);assert.match(status,/部分圖表/);assert.equal(Number(await f.locator('body').getAttribute('data-count')),2);
    assert.equal(await body.locator('table').count(),2);let rows=await body.locator('table').first().locator('tr').all();assert.deepEqual(await rows[2].locator('td').allTextContents(),['Food','-226']);assert.deepEqual(await rows[3].locator('td').allTextContents(),['Gas','-137.5']);
    rows=await body.locator('table').nth(1).locator('tr').all();assert.equal(rows.length,14);assert.deepEqual(await rows[5].locator('td').allTextContents().then(v=>v.slice(2,5)),['Groceries','Food','-101']);assert.deepEqual(await rows[13].locator('td').allTextContents().then(v=>v.slice(2,5)),['Night on the town','Entertainment','-210']);
-   assert.match(await body.textContent(),/Checking Account: 300545668/);assert.match(await body.textContent(),/Try adding your own account transactions to this table/);assert.equal(await body.locator('input,script,a[href]').count(),0);
+   assert.match(await body.textContent(),/Checking Account: 300545668/);assert.match(await body.textContent(),/Try adding your own account transactions to this table/);assert.equal(await body.locator('input:not(.logical-grid-controls input),script,a[href]').count(),0);
    await next(f,2);rows=await body.locator('table tr').all();assert.equal(rows.length,10);assert.equal((await rows[1].locator('td').allTextContents())[1],'Test');assert.equal((await rows[2].locator('td').allTextContents())[2],'0.5');
   }
   else if(name==='tableHeaders.numbers'){assert.match(status,/舊版 Numbers 原文工作表閱讀/);assert.equal(await body.locator('table').count(),2);const rows=await body.locator('table').nth(1).locator('tr').all();assert.deepEqual(await rows[0].locator('td').allTextContents(),['header1','header2','header3','header4','header5']);assert.equal((await rows[1].locator('td').allTextContents())[0],'row1');assert.equal((await rows[3].locator('td').allTextContents())[0],'row3');}
@@ -72,10 +72,38 @@ try{
   proof.push({name,mode:status,count:Number(await f.locator('body').getAttribute('data-count'))});await close();
  }
  if(!cacheOnly){
+ // A real standard EPUB with a large spine is read from the actual
+ // current source one chapter at a time; last chapter is directly reachable.
+ phase='complete large EPUB spine';const xhtml=n=>'<html xmlns="http://www.w3.org/1999/xhtml"><body><p>Chapter '+n+' original</p></body></html>',count=501;
+ const buf=buildZip([{name:'mimetype',data:new TextEncoder().encode('application/epub+zip')},{name:'META-INF/container.xml',data:new TextEncoder().encode('<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OPS/book.opf"/></rootfiles></container>')},
+  {name:'OPS/book.opf',data:new TextEncoder().encode('<package xmlns="http://www.idpf.org/2007/opf"><manifest>'+Array.from({length:count},(_,i)=>'<item id="ch'+i+'" href="ch'+i+'.xhtml" media-type="application/xhtml+xml"/>').join('')+'</manifest><spine>'+Array.from({length:count},(_,i)=>'<itemref idref="ch'+i+'"/>').join('')+'</spine></package>')},
+  ...Array.from({length:count},(_,i)=>({name:'OPS/ch'+i+'.xhtml',data:new TextEncoder().encode(xhtml(i+1))}))]);
+ await page.locator('#single-files').setInputFiles({name:'complete-501.epub',mimeType:'application/epub+zip',buffer:Buffer.from(buf)});await page.getByRole('button',{name:'預覽 complete-501',exact:true}).click();
+ const largeBook=page.frameLocator('.advanced-office-reader');await largeBook.locator('body[data-ready]').waitFor({timeout:45000});assert.equal(await largeBook.locator('body').getAttribute('data-count'),String(count));assert.match(await largeBook.locator('#surface').textContent(),/Chapter 1 original/);
+ await largeBook.locator('#jump').fill(String(count));await largeBook.locator('#jump').press('Tab');await largeBook.locator('body[data-page="501"]').waitFor();assert.match(await largeBook.locator('#surface').textContent(),/Chapter 501 original/);assert.equal(await largeBook.locator('#surface article').count(),1);await close();
+ // A genuine sparse legacy Numbers sheet has an actual source value beyond
+ // the former 10,000-row/30,000-cell policy ceilings. Navigate its real
+ // logical row/column coordinates instead of materializing empty cells.
+ phase='complete sparse legacy Numbers';
+ const legacyXml='<ls:document xmlns:ls="http://developer.apple.com/namespaces/ls" xmlns:sf="http://developer.apple.com/namespaces/sf" xmlns:sfa="http://developer.apple.com/namespaces/sfa"><ls:workspace-array><ls:workspace ls:workspace-name="Sparse original"><sf:drawables><sf:tabular-info><sf:tabular-model sf:name="Actual source table"><sf:grid sf:numrows="10002" sf:numcols="4"><sf:rows/><sf:columns/><sf:datasource><sf:t sf:ct="0"><sf:ct sfa:s="First original"/></sf:t><sf:t sf:ct="'+(10001*256+3)+'"><sf:ct sfa:s="Last original row and cell"/></sf:t></sf:datasource></sf:grid></sf:tabular-model></sf:tabular-info></sf:drawables></ls:workspace></ls:workspace-array></ls:document>';
+ const largeNumbers=buildZip([{name:'index.xml',data:new TextEncoder().encode(legacyXml)}]);
+ await page.locator('#single-files').setInputFiles({name:'sparse-original.numbers',mimeType:'application/zip',buffer:Buffer.from(largeNumbers)});await page.getByRole('button',{name:'預覽 sparse-original',exact:true}).click();
+ const sparse=page.frameLocator('.advanced-office-reader');await sparse.locator('body[data-ready]').waitFor({timeout:45000});
+ assert.match(await sparse.locator('#status').textContent(),/舊版 Numbers 原文工作表閱讀/);assert.match(await sparse.locator('#surface').textContent(),/First original/);
+ await sparse.getByRole('spinbutton',{name:'列起點'}).fill('10002');await sparse.getByRole('spinbutton',{name:'列起點'}).press('Tab');assert.match(await sparse.locator('#surface').textContent(),/Last original row and cell/);
+ assert.equal(await sparse.locator('#surface table tr').count(),1);assert.equal(await sparse.locator('#surface table td').count(),4);assert.equal(await sparse.locator('#surface table td').last().textContent(),'Last original row and cell');await close();
+ // Exercise the packaged fallback's real DOM over a standard ODF logical
+ // repeated grid; ordinary native/fallback dispatch was already exercised
+ // above on independently pinned documents. No forced native failure.
+ phase='open ODF repeated source range';const odfXml='<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"><office:body><office:spreadsheet><table:table table:name="Actual source"><table:table-row><table:table-cell><text:p>FIRST ORIGINAL</text:p></table:table-cell></table:table-row><table:table-row table:number-rows-repeated="5001"><table:table-cell table:number-columns-repeated="257"/><table:table-cell><text:p>REPEATED ORIGINAL</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell table:number-columns-repeated="257"/><table:table-cell><text:p>LAST ORIGINAL</text:p></table:table-cell></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>';
+ const odf=buildZip([{name:'mimetype',data:new TextEncoder().encode('application/vnd.oasis.opendocument.spreadsheet')},{name:'content.xml',data:new TextEncoder().encode(odfXml)}]);
+ await page.evaluate(async bytes=>{const {readOdf}=await import('./office-runtime/book-reader.mjs');const book=await readOdf('ods',new Blob([new Uint8Array(bytes)]));const host=document.createElement('section');host.id='actual-odf-reader';host.className='book-page';host.append(book.pages[0]);document.body.append(host);},[...odf]);
+ const odfHost=page.locator('#actual-odf-reader');assert.match(await odfHost.textContent(),/FIRST ORIGINAL/);await odfHost.getByRole('spinbutton',{name:'列起點'}).fill('5002');await odfHost.getByRole('spinbutton',{name:'列起點'}).press('Tab');await odfHost.getByRole('spinbutton',{name:'欄起點'}).fill('258');await odfHost.getByRole('spinbutton',{name:'欄起點'}).press('Tab');assert.deepEqual(await odfHost.locator('table td').allTextContents(),['REPEATED ORIGINAL','LAST ORIGINAL']);
+ await odfHost.evaluate(e=>e.remove());
  // Derive two exact format variants only from the same public source bytes:
  // compressed original XML and a deliberately invalid sparse coordinate.
- const actual=verifiedZip(new Uint8Array(await readFile(fixtures.find(f=>basename(f)==='testNumbers.numbers'))));
- const originalXml=actual.read('index.xml'),thumb=actual.read('QuickLook/Thumbnail.jpg');
+ const actual=await openLocalZip(new Blob([await readFile(fixtures.find(f=>basename(f)==='testNumbers.numbers'))]));
+ const originalXml=await actual.readBytes('index.xml'),thumb=await actual.readBytes('QuickLook/Thumbnail.jpg');
  for(const [name,zip,expected] of [
   ['legacy-compressed.numbers',buildZip([{name:'index.xml.gz',data:gzipSync(originalXml)},{name:'QuickLook/Thumbnail.jpg',data:thumb}]),true],
   ['legacy-invalid-grid.numbers',buildZip([{name:'index.xml',data:new TextEncoder().encode(new TextDecoder().decode(originalXml).replace(/sf:ct="0"/u,'sf:ct="999999999"'))},{name:'QuickLook/Thumbnail.jpg',data:thumb}]),false]

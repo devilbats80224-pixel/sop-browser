@@ -1,3 +1,4 @@
+import {sourceReaderAssets} from './local-reader-assets.mjs';
 import {revealOfficeItem} from './office-reader-scroll.mjs';
 import {makeScratch,useScratch,closeServer} from './test-scratch.mjs';
 import assert from 'node:assert/strict';
@@ -23,6 +24,7 @@ const scratch=await makeScratch('sop-test-');
 const dir=useScratch(scratch);
 const fixtures=join(dir,'fixture'),prefix='/sop-browser/';
 const browserErrors=[],outside=[],asset=new Set(['index.html','app.js','style.css','local-reader.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png']);
+for(const name of sourceReaderAssets)asset.add(name);
 const server=createServer(async (req,res)=>{
  const u=new URL(req.url,'http://127.0.0.1');
  const name=u.pathname.startsWith(prefix)?u.pathname.slice(prefix.length)||'index.html':null;
@@ -129,11 +131,11 @@ try{
    }
    if(includes('text-complete'))await complete('text-complete','TEXT END',p=>p.locator('pre').filter({hasText:/TEXT END$/u}));
    if(includes('text-limit')){
-    const p=await open('text-limit');
-    const notice=await p.locator('.notice').textContent();
-    assert.match(notice,/純文字預覽上限為 2 MiB/u);
-    assert.equal(await p.locator('pre').count(),0,'Oversize TXT cannot silently show a partial text file');
-    await page.locator('#minimize').click();console.log(JSON.stringify({phase,event:'explicit-existing-text-limit-pass'}));
+    const p=await open('text-limit'),content=p.locator('pre.literal-text');
+    await content.waitFor();
+    const result=await content.evaluate(el=>({length:el.textContent.length,tail:el.textContent.slice(-14),start:el.textContent.slice(0,4)}));
+    assert.deepEqual(result,{length:86*25000+14,tail:'LARGE TEXT END',start:'晶圓測試'});
+    await oneRow();await page.locator('#minimize').click();console.log(JSON.stringify({phase,event:'actual-complete-large-text-pass'}));
    }
    if(includes('workbook-invalid-cell')){
     const p=await open('workbook-invalid-cell');

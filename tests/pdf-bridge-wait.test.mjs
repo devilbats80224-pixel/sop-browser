@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {test} from 'node:test';
 import {Blob} from 'node:buffer';
+import {localPdfRange} from '../web/local-pdf-range.mjs';
 const program=readFileSync(new URL('../web/mobile-pdf.mjs',import.meta.url),'utf8')
- .replace(/^import[^\n]+\n/u,'')
+ .replace(/^import[^\n]+\n/gmu,'')
  .replace(/^GlobalWorkerOptions[^\n]+\n/mu,'')
  .replace('export async function mountPdf','async function mountPdf')+'\nmountPdf;';
 
@@ -46,7 +47,8 @@ async function harness({decode=()=>Promise.resolve()}={}){
   observe(target){this.target=target;this.cb();}
   disconnect(){this.disconnected=true;}
  }
- const context={ResizeObserver,Event,document:{createElement:element},getDocument,devicePixelRatio:1,crypto:globalThis.crypto,MessageChannel:Channel,Blob,
+ class PDFDataRangeTransport{constructor(length,initialData,progressiveDone){this.length=length;this.initialData=initialData;this.progressiveDone=progressiveDone;}}
+ const context={ResizeObserver,Event,document:{createElement:element},getDocument,localPdfRange,PDFDataRangeTransport,devicePixelRatio:1,crypto:globalThis.crypto,MessageChannel:Channel,Blob,
   URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},location:{origin:'https://test.invalid'},
   setTimeout(fn,ms){cbs.set(++id,{at:clock+ms,fn});return id;},
   clearTimeout(key){cbs.delete(key);}};
@@ -174,7 +176,8 @@ test('cold whole-page sender requires trusted capability, current file, and exac
  assert.ok(payload,'Actual sender must accept whole-page-focus capability');
  assert.deepEqual(Object.keys(payload[0]).sort(),['file','id','mode','nonce','page','type']);
  assert.equal(payload[0].file,file);assert.equal(payload[0].page,2);assert.equal(payload[0].mode,'page-focus');
- const blob=new Blob(['synthetic'],{type:'image/png'});
+ const blob=new Blob([new Uint8Array(33*1024*1024)],{type:'image/png'});
+ assert.ok(blob.size>32*1024*1024,'transport fixture exceeds former byte threshold; current physical image decode remains a separate native proof');
  const preview={type:'sop:page-focus:v1',id:s.id,page:2,phase:'preview',blob,incomplete:false};
  port1.onmessage({data:{...preview,id:'stale'}});port1.onmessage({data:{...preview,page:1}});
  port1.onmessage({data:{...preview,phase:'render'}});

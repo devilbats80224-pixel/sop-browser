@@ -1,0 +1,14 @@
+{
+  "name": "@noble/hashes",
+  "version": "2.5.1",
+  "license": "MIT",
+  "source": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.5.1.tgz",
+  "npmIntegrity": "sha512-mhnBGOEFngMqupzVZ3fN0kiDrb5SMM9mXnG3FE4FlUSR+wRlaUr1P5GGvTc7aaiZfW5ZtDwPMILuy7IyNpIE4g==",
+  "files": {
+    "local-digest-runtime/LICENSE": "4f221aee6e072336700c408c68ab3b96a3fc09f6aebe6f48f1bd99e5ef13faec",
+    "local-digest-runtime/_md.js": "42e514786ef8c7f68c07c9c421a3163541106fd1bec17b97ca3237335cce1807",
+    "local-digest-runtime/_u64.js": "7d77cd3ac53dff972d8b1287c179a704c073f1699c9b9ecb701bec6d37d29c04",
+    "local-digest-runtime/sha2.js": "795faf0867cf58ba80587d2b0e717228c75522b45fed04859745e0e5dec69ee6",
+    "local-digest-runtime/utils.js": "5b3845842f4fb7c85cf33eb1071ed1d8db73a7405a72e17223c1d74b6e78f212"
+  }
+}

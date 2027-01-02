@@ -1,19 +1,16 @@
-import {PagesDocument} from './cupertino-files/dist/pages/document.js';
-import {NumbersDocument} from './cupertino-files/dist/numbers/document.js';
-import {verifiedZip,verifyIwaArchive} from './verified-zip.mjs';
-self.onmessage=e=>{
+import {verifiedIworkDocument} from './verified-iwork-source.mjs';
+self.onmessage=async e=>{
  try{
-  const {kind,bytes}=e.data;if(!['pages','numbers'].includes(kind)||!(bytes instanceof ArrayBuffer))throw Error();
-  const source=new Uint8Array(bytes);verifyIwaArchive(verifiedZip(source));
-  const doc=(kind==='pages'?PagesDocument:NumbersDocument).load(source),images=[];let totalMedia=0,partial=false;
+  const {kind,source}=e.data;if(!['pages','numbers'].includes(kind)||!(source instanceof Blob))throw Error();
+  const result=await verifiedIworkDocument(kind,source),doc=result.doc,images=[];let partial=result.partial;
   // Reading-only export: no setters, save, formula evaluation, or unsafe HTML.
   // Actual original embedded raster images are returned by the library's
   // source-bound image sink, not fetched remotely.
   if(kind==='numbers'){
-   let cells=0;for(const t of doc.tables()){cells+=t.rowCount*t.columnCount;if(!Number.isSafeInteger(cells)||cells>150000)throw Error('cell-limit');}
+   let cells=0;for(const t of doc.tables()){cells+=t.rowCount*t.columnCount;if(!Number.isSafeInteger(cells)||cells<0)throw Error('invalid-cell-count');}
   }
   const imageSink=({fileName,data})=>{
-   if(images.length>=200||data.length>12*1024*1024||(totalMedia+=data.length)>32*1024*1024)throw Error('media-limit');
+   if(!(data instanceof Uint8Array))throw Error('invalid-native-media');
    const id='local-image-'+images.length;images.push({id,fileName,data});return id;
   };
   let text=doc.toMarkdown({images:imageSink});
@@ -32,7 +29,7 @@ self.onmessage=e=>{
     if(photos)text+='\n\n## '+sheet.name+' 內嵌圖片'+photos;
    }
   }else if(doc.images().some(im=>!im.isMaterialized))partial=true;
-  if(typeof text!=='string'||text.length>2000000||!text.trim())throw Error('empty-reading');
+  if(typeof text!=='string'||!text.trim())throw Error('empty-reading');
   self.postMessage({ok:true,text,images,partial});
  }catch{self.postMessage({ok:false});}
 };

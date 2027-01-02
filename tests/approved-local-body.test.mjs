@@ -30,7 +30,7 @@ function harness(cryptoImpl=webcrypto){
    {f,count,navigation}));
  };
  const vm={state,File,Blob,crypto:cryptoImpl,read:()=>[],save(){},make,$:(id)=>id==='query'?{value:query}:nodes.get(id),
-  syncPreview(){},notice(){},SopLocal:{isText:()=>false}, makePanel:async (_entry,panel)=>{
+  syncPreview(){},notice(){},SopLocal:{isText:()=>false,digest:async(f)=>Buffer.from(await cryptoImpl.subtle.digest('SHA-256',await f.arrayBuffer())).toString('hex')}, makePanel:async (_entry,panel)=>{
    const f=state.localFiles.get(_entry.id);
    await new Promise(r=>{release=r;});makeReader(panel,f);
   }};
@@ -85,4 +85,12 @@ test('a pending approval must not win after a folder/query epoch change or a new
  await pending.pop()();assert.equal(await second,true);
  await pending.pop()();assert.equal(await first,false);
  assert.deepEqual(Array.from(h.visible()),['target']);assert.equal(h.anchor(rows[0]).page,4);
+});
+
+test('verified actual body packets retain every page and long source term rather than old arbitrary caps',async()=>{
+ const h=harness();const panel=h.installReady(); // Existing approved scope remains exact.
+ panel.pdfApprovedSourceCount=()=>161;
+ const terms=Array.from({length:162},(_,i)=>'source term '+i+' '+('A'.repeat(110)));
+ const packet={sourceDigest,pageCount:161,pages:Array.from({length:161},(_,i)=>({page:i+1,terms:i===160?terms:['ordinary']}))};
+ assert.equal(await h.ingress(rows[0],packet),true);h.query('source term 161');assert.deepEqual(Array.from(h.visible()),['target']);assert.equal(h.anchor(rows[0]).page,161);
 });

@@ -31,7 +31,7 @@ try{
  await writeFile(join(raster,'manual.pdf'),pdf('',true));
  await writeFile(join(bad,'manual.pdf'),Buffer.from('%PDF-1.4\nnot a usable document'));
  const types={html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css'};
- const allowed=new Set(['index.html','local-reader.js','app.js','style.css','mobile-pdf.mjs','pdf.min.mjs','pdf.worker.min.mjs']);
+ const allowed=new Set(['index.html','local-reader.js','app.js','style.css','mobile-pdf.mjs','local-pdf-range.mjs','local-digest.mjs','local-digest-runtime/sha2.js','local-digest-runtime/utils.js','local-digest-runtime/_md.js','local-digest-runtime/_u64.js','pdf.min.mjs','pdf.worker.min.mjs']);
  server=createServer(async(req,res)=>{
   const path=new URL(req.url,'http://127.0.0.1').pathname.replace(/^\/sop-browser\//u,'')||'index.html';
   if(req.method!=='GET'||!allowed.has(path)){res.writeHead(404).end();return;}
@@ -60,26 +60,24 @@ try{
  phase='native selection';await page.goto(origin+'/sop-browser/');await pick(a);
  await search.fill('Qsyntheticchamber');await page.getByText('找不到符合的手冊').waitFor();await search.clear();
  await select().click();
- phase='pending explicit cancel and late digest refusal';
+ phase='pending explicit cancel and late native result refusal';
  await (await add()).waitFor();
  await page.evaluate(()=>{
-  const original=crypto.subtle.digest.bind(crypto.subtle);
-  crypto.subtle.digest=(...args)=>new Promise(resolve=>{window.releaseFixtureDigest=()=>{
-   crypto.subtle.digest=original;resolve(original(...args));
-  };});
+  const panel=document.querySelector('.document-panel'),original=panel.pdfLocalSearchTerms;
+  panel.pdfLocalSearchTerms=async(...args)=>{const actual=await original(...args);return new Promise(resolve=>{window.releaseFixtureNativeResult=()=>{panel.pdfLocalSearchTerms=original;resolve(actual);};});};
  });
- await (await add()).click();await page.waitForFunction(()=>typeof window.releaseFixtureDigest==='function');
- await (await remove()).click();await page.evaluate(()=>window.releaseFixtureDigest());
+ await (await add()).click();await page.waitForFunction(()=>typeof window.releaseFixtureNativeResult==='function');
+ await (await remove()).click();await page.evaluate(()=>window.releaseFixtureNativeResult());
  await toggle();await search.fill('Qsyntheticchamber');await page.getByText('找不到符合的手冊').waitFor();
  await search.clear();await select().click();
  phase='normal button extracts only the open PDF';
  await page.evaluate(()=>{
-  window.fixtureDigests=0;const original=crypto.subtle.digest.bind(crypto.subtle);
-  crypto.subtle.digest=(...args)=>{window.fixtureDigests++;return original(...args);};
+  window.fixtureDigests=0;const original=SopLocal.digest;
+  SopLocal.digest=(...args)=>{window.fixtureDigests++;return original(...args);};
  });
  await (await add()).click();
  await page.getByText(/已加入可讀原文/u).waitFor();
- assert.equal(await page.evaluate(()=>window.fixtureDigests),1);
+ assert.equal(await page.evaluate(()=>window.fixtureDigests),0,'mounted verified PDF source must not be rehashed');
  await toggle();await search.fill('Qsyntheticchamber');
  phase='result opens physical second page';
  const result=page.getByRole('button',{name:/manual 第 2 頁（已核對內文）/u});await result.click();
@@ -101,6 +99,6 @@ try{
  assert.equal(await page.getByRole('button',{name:'加入本機內文搜尋',exact:true}).count(),0);await toggle();await search.fill('Zdifferentreplace');
  await page.getByText('找不到符合的手冊').waitFor();
  assert.deepEqual(ext,[]);assert.deepEqual(unknown,[]);assert.deepEqual(errors,[]);
- console.log('PASS exact Pages picker opt-in, no pre-search, actual page 2, revoke, same-name byte replacement, raster/malformed refused, exactly one digest, no file/API/network traffic');
+ console.log('PASS exact Pages picker opt-in, no pre-search, actual page 2, revoke, same-name byte replacement, raster/malformed refused, zero redundant digest of mounted source, no file/API/network traffic');
 }catch(e){console.error('SOP local native search first failing phase:',phase);throw e;}
 finally{await scratch.close();}

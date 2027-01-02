@@ -1,3 +1,4 @@
+import {sourceReaderAssets} from './local-reader-assets.mjs';
 import {makeScratch,useScratch,closeServer} from './test-scratch.mjs';
 import {webkit,devices} from 'playwright';
 import {pdfTool,closePdfTools} from './pdf-toolbar-control.mjs';
@@ -23,6 +24,7 @@ const served={
  '/sop-browser/pdf.worker.min.mjs':'pdf.worker.min.mjs',
  '/offline-manual-translator/sop-full.html':null,
 };
+for(const name of sourceReaderAssets)served['/sop-browser/'+name]=name;
 const server=createServer(async(req,res)=>{
  const path=new URL(req.url,'http://127.0.0.1').pathname;
  if(req.method!=='GET'||!Object.hasOwn(served,path))return res.writeHead(404).end();

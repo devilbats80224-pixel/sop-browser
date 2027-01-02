@@ -1,5 +1,5 @@
 """SOP browser: loopback by default; opt-in authenticated private LAN TLS."""
-import argparse, base64, hmac, ipaddress, json, mimetypes, re, ssl, stat, webbrowser
+import argparse, codecs, base64, hmac, ipaddress, json, mimetypes, re, ssl, stat, webbrowser
 from threading import Timer
 from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -9,11 +9,13 @@ from urllib.parse import urlsplit
 from zipfile import BadZipFile
 from xml.etree.ElementTree import ParseError
 
-from catalog import MAX_TEXT_BYTES, TEXT_SUFFIXES, Catalog, ConfinedCatalog
+from catalog import TEXT_SUFFIXES, Catalog, ConfinedCatalog
 from office import preview
 
 PUBLIC=Path(__file__).resolve().parent/"web"
-OFFICE_RUNTIME=set(json.loads((PUBLIC/"office-runtime/vendor-manifest.json").read_text())["files"])|{"office-runtime/engine.html","office-runtime/engine.mjs","office-runtime/engine.css","office-runtime/sw.js","office-runtime/book-reader.mjs","office-runtime/verified-zip.mjs","office-runtime/iwork-reader-worker.mjs","office-runtime/vendor-manifest.json"}
+OFFICE_RUNTIME=set(json.loads((PUBLIC/"office-runtime/vendor-manifest.json").read_text())["files"])|{"office-runtime/engine.html","office-runtime/engine.mjs","office-runtime/engine.css","office-runtime/sw.js","office-runtime/book-reader.mjs","office-runtime/iwork-reader-worker.mjs","office-runtime/iwork-source.mjs","office-runtime/verified-iwork-source.mjs","office-runtime/logical-grid.mjs","office-runtime/vendor-manifest.json"}
+
+DIGEST_RUNTIME=set(json.loads((PUBLIC/"local-digest-runtime/vendor-manifest.json").read_text())["files"])|set(json.loads((PUBLIC/"local-inflate-runtime/vendor-manifest.json").read_text())["files"])|{"local-zip.mjs","local-digest.mjs","local-digest-runtime/vendor-manifest.json","local-inflate-runtime/vendor-manifest.json"}
 
 class Handler(BaseHTTPRequestHandler):
     server_version="SOP-Browser"
@@ -59,8 +61,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers();return
         request=urlsplit(self.path)
         route=request.path
-        files={"/":"index.html","/style.css":"style.css","/app.js":"app.js","/local-reader.js":"local-reader.js", **{"/"+n:n for n in ("mobile-pdf.mjs","pdf.min.mjs","pdf.worker.min.mjs","pdfjs-LICENSE.txt")}}
-        if route.lstrip("/") in OFFICE_RUNTIME: files[route]=route.lstrip("/")
+        files={"/":"index.html","/style.css":"style.css","/app.js":"app.js","/local-reader.js":"local-reader.js", **{"/"+n:n for n in ("mobile-pdf.mjs","local-pdf-range.mjs","pdf.min.mjs","pdf.worker.min.mjs","pdfjs-LICENSE.txt")}}
+        if route.lstrip("/") in OFFICE_RUNTIME|DIGEST_RUNTIME: files[route]=route.lstrip("/")
         if route in files:
             path=PUBLIC/files[route]
             data=path.read_bytes()
@@ -84,25 +86,43 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 if mode=="pdf" and entry.path.suffix.lower()==".pdf": self.pdf(entry);return
                 if mode=="preview" and entry.path.suffix.lower() in TEXT_SUFFIXES:
-                    with self.server.catalog.open_file(entry.path,entry.stat) as stream:
-                        data=stream.read(MAX_TEXT_BYTES+1)
-                    if len(data)>MAX_TEXT_BYTES:
-                        self.json({"error":"純文字預覽上限為 2 MB"},422);return
                     unsafe = re.compile(r"[\x00-\x08\x0b\x0e-\x1f\x7f]")
-                    try:
-                        value=data.decode("utf-16" if data.startswith((b"\xff\xfe",b"\xfe\xff")) else "utf-8-sig")
-                    except UnicodeError:
-                        can_retry = not data.startswith((b"\xff\xfe", b"\xfe\xff", b"\xef\xbb\xbf")) and not unsafe.search(data.decode("latin-1"))
-                        if request.query!="encoding=big5" or not can_retry:
-                            self.json({"error":"無法讀取純文字；請使用 UTF-8 或含 BOM 的 UTF-16。","big5":can_retry},422);return
-                        try:
-                            value=data.decode("cp950")
-                        except UnicodeError:
-                            self.json({"error":"Big5／CP950 無法解碼這份文件。"},422);return
-                        if unsafe.search(value):
-                            self.json({"error":"Big5／CP950 無法解碼這份文件。"},422);return
-                        self.json({"text":value,"encoding":"big5"});return
-                    if unsafe.search(value):
+                    unsafe_bytes = re.compile(br"[\x00-\x08\x0b\x0e-\x1f\x7f]")
+                    with self.server.catalog.open_file(entry.path,entry.stat) as stream:
+                        prefix=stream.read(3)
+                        utf16=prefix.startswith((b"\xff\xfe",b"\xfe\xff"))
+                        bom=prefix.startswith(b"\xef\xbb\xbf")
+                        def decode(encoding, inspect_raw=False):
+                            stream.seek(0)
+                            decoder=codecs.getincrementaldecoder(encoding)(errors="strict")
+                            parts=[];invalid=False;controls=False;raw_controls=False
+                            while chunk:=stream.read(1024*1024):
+                                if inspect_raw and not raw_controls:
+                                    raw_controls=bool(unsafe_bytes.search(chunk))
+                                if invalid: continue
+                                try:
+                                    part=decoder.decode(chunk,final=False)
+                                except UnicodeError:
+                                    invalid=True;parts.clear();continue
+                                controls=controls or bool(unsafe.search(part))
+                                parts.append(part)
+                            if not invalid:
+                                try:
+                                    part=decoder.decode(b"",final=True)
+                                    controls=controls or bool(unsafe.search(part));parts.append(part)
+                                except UnicodeError:
+                                    invalid=True;parts.clear()
+                            return ("".join(parts) if not invalid else "",invalid,controls,raw_controls)
+                        value,invalid,controls,raw_controls=decode("utf-16" if utf16 else "utf-8-sig",not utf16 and not bom)
+                        if invalid:
+                            can_retry=not utf16 and not bom and not raw_controls
+                            if request.query!="encoding=big5" or not can_retry:
+                                self.json({"error":"無法讀取純文字；請使用 UTF-8 或含 BOM 的 UTF-16。","big5":can_retry},422);return
+                            value,invalid,controls,_=decode("cp950")
+                            if invalid or controls:
+                                self.json({"error":"Big5／CP950 無法解碼這份文件。"},422);return
+                            self.json({"text":value,"encoding":"big5"});return
+                    if controls:
                         self.json({"error":"無法讀取純文字；文件含有不支援的控制字元。"},422);return
                     self.json({"text":value});return
                 if mode=="preview" and entry.path.suffix.lower() in {".docx",".pptx",".xlsx"}:

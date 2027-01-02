@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {webcrypto} from 'node:crypto';
 import vm from 'node:vm';
-const context={window:{},crypto:webcrypto};vm.createContext(context);vm.runInContext(readFileSync(new URL('../web/local-reader.js',import.meta.url),'utf8'),context);
+import {fileURLToPath} from 'node:url';
+const context={window:{},crypto:webcrypto,TextDecoder,Blob};vm.createContext(context);vm.runInContext(readFileSync(new URL('../web/local-reader.js',import.meta.url),'utf8'),context,{filename:fileURLToPath(new URL('../web/local-reader.js',import.meta.url)),importModuleDynamically:vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER});
 const local=context.window.SopLocal;
 const file=text=>new File([text],'manual.txt',{lastModified:1730000000000,type:'text/plain'});
 async function fixture(){
@@ -73,4 +74,13 @@ test('ordinary Office progressive reader uses current viewport, retains every so
   return first;
  }
  assert.ok(run(110)>run(60),'larger actual viewport must display more natural items, not a fixed batch');
+});
+
+test('new current text preview hashes and decodes the same File in a single stream, without weakening a stale source or malformed content',async()=>{
+ const f=await fixture();let reads=0;const stream=f.next.stream.bind(f.next);f.next.stream=()=>{reads++;return stream();};f.next.arrayBuffer=()=>{throw Error('whole source forbidden');};
+ const proof=await local.verifyPreviewSource(f.root,f.entry,()=>true,{prepareText:true});
+ assert.equal(reads,1);assert.equal(proof.textPreview.file,f.next);assert.equal(proof.textPreview.value.text,'NEW text');assert.notEqual(proof.id,f.entry.id);
+ const malformed=file('NEW\0text');f.change(malformed);const broken=await local.verifyPreviewSource(f.root,f.entry,()=>true,{prepareText:true});assert.ok(broken.textPreview.error);assert.match(broken.textPreview.error.message,/控制字元/);assert.equal(broken.textPreview.value,undefined);assert.notEqual(broken.id,proof.id);
+ let active=true;const canceled=file('new pending content'),real=canceled.stream.bind(canceled);canceled.stream=()=>{const source=real().getReader();return new ReadableStream({async pull(c){const r=await source.read();active=false;if(r.done)c.close();else c.enqueue(r.value);},cancel(){return source.cancel();}});};f.change(canceled);
+ assert.equal(await local.verifyPreviewSource(f.root,f.entry,()=>active,{prepareText:true}),null);
 });
