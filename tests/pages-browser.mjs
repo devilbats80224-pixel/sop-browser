@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {readingLayout} from './layout-acceptance.mjs';
+import {assertReadableDocumentText} from './document-reader-contrast.mjs';
 import {pdfTool,closePdfTools} from './pdf-toolbar-control.mjs';
 import {createServer} from 'node:http';
 import {readFile,rm,writeFile} from 'node:fs/promises';
@@ -327,6 +328,8 @@ try{
    if(expected){
      const content=page.getByText(expected,{exact:ext!=='txt'});
      await content.waitFor();
+     const nativeText=await assertReadableDocumentText(content,ext+' original text');
+     console.log('READABLE_LOCAL_DOCUMENT '+JSON.stringify({ext,...nativeText}));
      await content.click();
      assert.equal(await page.locator('#preview').isVisible(),true,'Clicking on document content must not minimize');
      const active=page.locator('.document-panel:not([hidden])');
