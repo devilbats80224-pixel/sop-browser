@@ -6,6 +6,7 @@ import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {chromium} from 'playwright';
 import {pdfTool} from './pdf-toolbar-control.mjs';
+import {readPinnedPeerRuntime,routePinnedPeerRuntime,peerTestOrigin} from './pinned-peer-runtime.mjs';
 const [sender,producer,source]=process.argv.slice(2);
 const target=Number(process.env.SOP_PAIR_PAGE??17),count=Number(process.env.SOP_PAIR_PAGES??18);
 assert.ok(Number.isSafeInteger(target)&&target>1&&target<=count);
@@ -23,12 +24,14 @@ useScratch(scratch);
 let browser;
 scratch.prepare(()=>browser?.close(),()=>closeServer(server));
 try{
- await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const loopback='http://127.0.0.1:'+server.address().port;
  browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true});
  const mobile=process.env.SOP_PAIR_MOBILE==='1';
- const ctx=await browser.newContext({viewport:{width:mobile?390:1240,height:900},deviceScaleFactor:1,isMobile:mobile,hasTouch:mobile});
+ const ctx=await browser.newContext({viewport:{width:mobile?390:1240,height:900},deviceScaleFactor:1,isMobile:mobile,hasTouch:mobile,serviceWorkers:'block'});
  const outside=[],cold=[],batch=[],phases=[],sent=[],faults=[];
- await ctx.route(/^https?:/u,r=>r.request().url().startsWith(origin+'/')&&r.request().method()==='GET'?r.continue():(outside.push(1),r.abort()));
+ const runtime=await readPinnedPeerRuntime(join(producer,'..','peer-build.json'),producer,{required:process.env.SOP_REAL_RECEIVER_SMOKE==='1'});
+ const origin=peerTestOrigin(runtime,loopback);
+ await ctx.route(/^https?:/u,r=>routePinnedPeerRuntime(runtime,r,{localOrigin:loopback,outside}));
  await ctx.addInitScript(()=>{
   const emit=(k,v)=>console.info('FOCUS_PAIR '+JSON.stringify([k,v]));
   if(location.pathname.includes('sop-browser')){

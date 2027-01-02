@@ -7,6 +7,7 @@ import {createHash} from 'node:crypto';
 import {join,extname,resolve} from 'node:path';
 import {createServer} from 'node:http';
 import {webkit,chromium,devices} from 'playwright';
+import {readPinnedPeerRuntime,routePinnedPeerRuntime,peerTestOrigin} from './pinned-peer-runtime.mjs';
 const [folder,source,profile='webkit',shot]=process.argv.slice(2),root=resolve(folder);
 const isDps=createHash("sha256").update(await readFile(source)).digest("hex")==="4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61";
 const scratch=await makeScratch('sop-test-');
@@ -22,11 +23,13 @@ const server=createServer(async(req,res)=>{
 let browser;
 scratch.prepare(()=>browser?.close(),()=>closeServer(server));
 try{
- await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const loopback='http://127.0.0.1:'+server.address().port;
  const verifySynthetic=process.env.SOP_REAL_RECEIVER_SMOKE==='1';
  const ios=profile==='webkit';browser=await (ios?webkit:chromium).launch(ios?{}:{executablePath:process.env.CHROME_PATH});
- const c=await browser.newContext(ios?devices['iPhone 13']:profile==='android'?devices['Pixel 7']:{viewport:{width:1250,height:650}});
- const outside=[];await c.route(/^https?:/u,r=>r.request().url().startsWith(base+'/')&&r.request().method()==='GET'?r.continue():(outside.push(r.request().method()),r.abort()));
+ const c=await browser.newContext({... (ios?devices['iPhone 13']:profile==='android'?devices['Pixel 7']:{viewport:{width:1250,height:650}}),serviceWorkers:'block'});
+ const outside=[],runtime=await readPinnedPeerRuntime(join(root,'peer-build.json'),join(root,'offline-manual-translator'),{required:verifySynthetic});
+ const base=peerTestOrigin(runtime,loopback);
+ await c.route(/^https?:/u,r=>routePinnedPeerRuntime(runtime,r,{localOrigin:loopback,outside}));
  const p=await c.newPage();const errors=[];p.on('pageerror',e=>errors.push(String(e)));p.on('crash',()=>console.error('Browser renderer crashed'));
  await p.goto(base+'/sop-browser/index.html');
  await p.locator('#folder-files').setInputFiles(mount);
