@@ -22,7 +22,7 @@ const server=createServer(async (req,res)=>{
    name.endsWith('.css')?'text/css; charset=utf-8':name.endsWith('.png')?'image/png':name.endsWith('.webmanifest')?'application/manifest+json':'text/javascript; charset=utf-8'}).end(bytes);
  }catch{res.writeHead(404).end();}
 });
-let browser,phase='fixture';
+let browser,phase='fixture',primary;
 scratch.prepare(()=>browser?.close(),()=>closeServer(server));
 try{
  execFileSync(process.env.PYTHON||'python3',['tests/office_coverage_fixtures.py',fixtures]);
@@ -38,6 +38,7 @@ try{
  for(const [name,view] of profiles){
   phase=name+' open';
   const context=await browser.newContext({...view,serviceWorkers:'block'});
+  let contextFailure;
   try{
    await context.route(/^https?:/u,r=>{
     const u=new URL(r.request().url()),base=u.pathname.startsWith(prefix)?u.pathname.slice(prefix.length)||'index.html':null;
@@ -53,7 +54,7 @@ try{
    const open=async id=>{
     phase=name+' '+id;
     const button=page.getByRole('button',{name:'預覽 '+id,exact:true});await button.click();
-    return current();
+    console.log(JSON.stringify({phase,event:'open-clicked'}));return current();
    };
    const oneRow=async ()=>{
     const geom=await page.locator('.preview-head').evaluate(h=>{
@@ -68,17 +69,21 @@ try{
     // Actual viewport laziness: load only until the requested source text
     // exists. No fixed number of presses or arbitrary row boundary.
     await p.locator('.office-content').waitFor();
+    console.log(JSON.stringify({phase,event:'reader-mounted'}));
     while(!await found.count()){
      const more=p.getByRole('button',{name:'載入後續內容',exact:true});
      await Promise.race([found.waitFor({state:'attached'}),more.waitFor()]);
      if(await found.count())break;
      const before=await more.textContent();
-     await more.scrollIntoViewIfNeeded();
-     if(await more.count()&&await more.textContent()===before)await more.click();
-     await p.waitFor({state:'visible'});
+     // Scroll the actual reader, not the moving sentinel. Playwright's
+     // element-stability scroll can otherwise chase a legitimately moving
+     // sentinel whenever IntersectionObserver adds another viewport.
+     await p.locator('.document-reader').evaluate(e=>{e.scrollTop=e.scrollHeight;});
+     if(!await page.evaluate(()=>typeof IntersectionObserver==='function')&&await more.count()&&await more.textContent()===before)await more.click();
      await page.waitForFunction(({before})=>{const n=document.querySelector('.document-panel:not([hidden]) .reading-more');return !n||n.textContent!==before;},{before});
     }
     await found.scrollIntoViewIfNeeded();
+    console.log(JSON.stringify({phase,event:'requested-source-visible'}));
    }
    async function complete(id,end,selector){
     const p=await open(id),found=selector?selector(p):p.getByText(end,{exact:true});
@@ -144,7 +149,8 @@ try{
    await page.locator('#minimize').click();
    assert.deepEqual(outside,[]);assert.deepEqual(browserErrors,[]);
    console.log(JSON.stringify({profile:name,complete:checked,fullLogicalContent:true,workbookSelectionRetained:true,egress:outside.length}));
-  }finally{await context.close();}
+  }catch(e){contextFailure=e;throw e;}
+  finally{try{await context.close();}catch(e){if(!contextFailure)throw e;console.error('Secondary context cleanup failure (primary retained): '+e.name);}}
  }
-}catch(e){console.error('Office reader coverage failed at '+phase+': '+e.message);throw e;}
-finally{await scratch.close();}
+}catch(e){primary=e;console.error('Office reader coverage failed at '+phase+': '+e.message);throw e;}
+finally{try{await scratch.close();}catch(e){if(!primary)throw e;console.error('Secondary scratch cleanup failure (primary retained): '+e.name);}}
