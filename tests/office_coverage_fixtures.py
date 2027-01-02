@@ -53,7 +53,7 @@ def write(root):
     # treated as complete just because the arbitrary preview limit is gone.
     pack('workbook-invalid-cell.xlsx',{'xl/workbook.xml':f'<workbook xmlns="{S}"/>',
       'xl/sharedStrings.xml':f'<sst xmlns="{S}"><si><t>first</t></si></sst>',
-      'xl/worksheets/sheet1.xml':f'<worksheet xmlns="{S}"><sheetData><row r="1"><c r="A1" t="s"><v>1e0</v></c><c r="XFE1" t="inlineStr"><is><t>invalid</t></is></c><c r="B1" t="inlineStr"><is><t>valid following</t></is></c></row></sheetData></worksheet>'})
+      'xl/worksheets/sheet1.xml':f'<worksheet xmlns="{S}"><sheetData><row r="1"><c r="A1" t="s"><v>1e0</v></c><c r="XFE1" t="inlineStr"><is><t>invalid</t></is></c><c r="B1" t="inlineStr"><is><t>valid following</t></is></c><c r="B1" t="inlineStr"><is><t>malformed duplicate</t></is></c></row></sheetData></worksheet>'})
     (root/'text-complete.txt').write_text('first\n'+'text line\n'*300+'TEXT END',encoding='utf8')
     (root/'text-limit.txt').write_bytes(b'A'*(2*1024*1024+1))
 

@@ -196,8 +196,8 @@ window.SopLocal=(()=>{
     const doc=await z.xml(source),lines=[];
     if(desc(doc,'pic')||desc(doc,'graphicFrame'))check.flags.add('slide-graphics');
     for(const para of matches(doc,'p')){
-     const text=txt(para).trim();
-     if(!text)continue;
+     const text=txt(para);
+     if(!text.trim())continue;
      lines.push(text);
     }
     slides.push({number:pageNo(source),lines});
@@ -225,10 +225,11 @@ window.SopLocal=(()=>{
    const full=matches(desc(await z.xml(path),'sheetData'),'row'),sheetFlags=new Set();
    const rows=[];
    for(const r of full){
-    const line=[],cells=children(r,'c');
+    const line=[],cells=children(r,'c'),occupied=new Set();
     for(const [i,c] of cells.entries()){
      const j=c.getAttribute('r')?col(c.getAttribute('r')):i;
-     if(j===null||j>=16384){sheetFlags.add('invalid-cell');continue;}
+     if(j===null||j>=16384||occupied.has(j)){sheetFlags.add('invalid-cell');continue;}
+     occupied.add(j);
      let v=desc(c,'v')?.textContent||'';
      if(c.getAttribute('t')==='s'){
       const idx=Number(v);

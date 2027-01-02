@@ -39,8 +39,8 @@ def word(z):
     for n in list(body):
         tag = n.tag.split("}")[-1]
         if tag == "p":
-            content = text(n).strip()
-            if content:
+            content = text(n)
+            if content.strip():
                 value = content
                 runs = []
                 for run in n.findall("{*}r"):
@@ -71,8 +71,8 @@ def slides(z):
         lines=[]
         for para in doc.iter():
             if para.tag.split("}")[-1] != "p": continue
-            t=text(para).strip()
-            if not t: continue
+            t=text(para)
+            if not t.strip(): continue
             lines.append(t)
         output.append({"number":number(name),"lines":lines})
     return c.done(slides=output)
@@ -115,13 +115,14 @@ def sheets(z):
         cells=[]; sheet_flags=set()
         rows=root.findall(".//{*}sheetData/{*}row")
         for row in rows:
-            line=[]
+            line=[]; occupied=set()
             allcells=row.findall("{*}c")
             for offset,cell in enumerate(allcells):
                 j=col(cell.attrib["r"]) if "r" in cell.attrib else offset
-                if j is None or j>=16384:
+                if j is None or j>=16384 or j in occupied:
                     sheet_flags.add("invalid-cell")
                     continue
+                occupied.add(j)
                 while len(line)<=j: line.append("")
                 v=cell.find("{*}v"); value=v.text or "" if v is not None else ""
                 if cell.attrib.get("t")=="s":
