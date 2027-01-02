@@ -47,7 +47,10 @@ export async function openLocalZip(file){
  for(let p=tail.length-22;p>=0;p--)if(u32(tail,p)===0x06054b50&&p+22+u16(tail,p+20)===tail.length){at=p;break;}
  if(at<0||u16(tail,at+4)!==0||u16(tail,at+6)!==0||u16(tail,at+8)!==u16(tail,at+10))fail();
  const end=tailStart+at;let directoryEnd=end,total=u16(tail,at+10),length=u32(tail,at+12),start=u32(tail,at+16);
- if(total===U16||length===U32||start===U32){
+ // ZIP32 can legitimately have exactly 65,535 entries (e.g. native
+ // Python zipfile uses ZIP64 only above that count). The real directory
+ // boundary distinguishes this exact count from a ZIP64 locator.
+ if(length===U32||start===U32||exactSum(start,length)!==end){
   const locator=await range(file,end-20,20);if(u32(locator,0)!==0x07064b50||u32(locator,4)!==0||u32(locator,16)!==1)fail();
   directoryEnd=u64(locator,8);const z=await range(file,directoryEnd,56);if(u32(z,0)!==0x06064b50||u64(z,4)<44||exactSum(directoryEnd,exactSum(12,u64(z,4)))!==end-20||u32(z,16)!==0||u32(z,20)!==0||u64(z,24)!==u64(z,32))fail();
   const n=u64(z,32),l=u64(z,40),s=u64(z,48);

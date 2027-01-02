@@ -32,9 +32,9 @@ test('ZIP32 and genuine ZIP64 directory/descriptor metadata read exact native co
   const reader=await openLocalZip(file);assert.equal(await reader.readText('word/document.xml'),'<t>晶圓</t>');
  }
 });
-test('standard directory can contain more than previous 20,000 indexed members',async()=>{
- const specs=Array.from({length:20001},(_,i)=>({name:'parts/'+i+'.xml',data:'<t>'+i+'</t>',method:0}));
- const reader=await openLocalZip(archive(specs));assert.equal(reader.names.length,specs.length);assert.equal(await reader.readText('parts/20000.xml'),'<t>20000</t>');
+test('standard ZIP32 directory can contain the exact legal 65,535 count without ZIP64',async()=>{
+ const specs=Array.from({length:65535},(_,i)=>({name:'parts/'+i+'.xml',data:'<t>'+i+'</t>',method:0}));
+ const reader=await openLocalZip(archive(specs));assert.equal(reader.names.length,specs.length);assert.equal(await reader.readText('parts/65534.xml'),'<t>65534</t>');
 });
 test('actual integrity refusals remain: duplicate/path, local name, forged CRC, wrong actual compressed/decompressed lengths, descriptor mismatch, encryption',async()=>{
  for(const specs of [[{name:'../outside',data:'x'}],[{name:'C:/outside',data:'x'}],[{name:'same',data:'x'},{name:'same',data:'y'}]])await assert.rejects(()=>openLocalZip(archive(specs)));

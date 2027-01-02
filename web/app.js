@@ -842,7 +842,7 @@ async function makePanel(entry,panel,preparedText=null){
   if(!file){notice(panel,'原檔已移除，請重新掃描。');return;}
   const frame=make('iframe','advanced-office-reader document-reader');
   frame.title='本機 Office 版面預覽';frame.setAttribute('sandbox','allow-scripts allow-same-origin');
-  frame.src=new URL('./office-runtime/engine.html?v=6e4cf64ecf8421f9',scriptBase);
+  frame.src=new URL('./office-runtime/engine.html?v=6e75be507a39570a',scriptBase);
   let live=true,started=false;const origin=location.origin;
   let pendingZoom;
   panel.pdfSetZoom=(zoom,fit)=>{pendingZoom={type:'sop-office-zoom',zoom,fit};if(started&&frame.contentWindow)frame.contentWindow.postMessage(pendingZoom,origin);};
