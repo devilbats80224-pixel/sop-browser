@@ -123,7 +123,9 @@ try{
    {
     const p=await open('workbook-limit');
     await p.getByRole('button',{name:'Sheet25',exact:true}).click();
-    await reveal(p,p.getByText('Native last column',{exact:true}));
+    const nativeLast=p.getByText('Native last column',{exact:true});await reveal(p,nativeLast);
+    assert.equal(await nativeLast.getAttribute('aria-colindex'),'16384');
+    assert.equal(await nativeLast.evaluate(td=>[...td.parentElement.cells].reduce((n,c)=>n+c.colSpan,0)),16384);
     assert.equal(await p.getByText('Shared 25000',{exact:true}).count(),1);
     assert.equal(await p.locator('.office-coverage').count(),0);await oneRow();
     await page.locator('#minimize').click();
