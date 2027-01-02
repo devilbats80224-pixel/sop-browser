@@ -40,3 +40,37 @@ test('expired scope, unsafe path and source failure cannot create a fresh previe
  f.root.getDirectoryHandle=async()=>{throw new DOMException('revoked','NotAllowedError');};
  await assert.rejects(()=>local.verifyPreviewSource(f.root,f.entry,()=>true),/revoked/);
 });
+
+test('deep real folder hierarchy remains discoverable and exact current source still opens',async()=>{
+ const f=file('Deep current content'),names=Array.from({length:31},(_,i)=>'level'+i);
+ const leaf={name:f.name,kind:'file',async getFile(){return f;}};
+ function folder(name,next){return {name,kind:'directory',async *entries(){yield [next.name,next];},async getDirectoryHandle(label,opts){assert.equal(label,next.name);assert.equal(opts.create,false);return next;},async getFileHandle(label,opts){assert.equal(label,next.name);assert.equal(opts.create,false);return next;}};}
+ let root=leaf;for(const n of names.slice().reverse())root=folder(n,root);root=folder('root',root);
+ const rows=[];for await(const row of local.walk(root))rows.push(row);
+ const path=[...names,f.name].join('/');assert.equal(rows.filter(x=>!x.directory).length,1);assert.equal(rows.at(-1).path,path);assert.equal(rows.at(-1).file,f);
+ const result=await local.verifyPreviewSource(root,{path,kind:'txt',preview:'ready'},()=>true);assert.equal(result.id,'txt-'+await local.digest(f));assert.equal(result.file,f);
+ await assert.rejects(()=>local.verifyPreviewSource(root,{path:'../'+path,kind:'txt',preview:'ready'},()=>true));
+});
+
+test('ordinary Office progressive reader uses current viewport, retains every source item and stops on actual renderer failure',()=>{
+ const app=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
+ const start=app.indexOf('function appendReadingItems('),end=app.indexOf('function createReadingTable(',start);assert.ok(start>=0&&end>start);
+ function run(view){
+  const queued=[],rendered=[],disconnected=[];let offset=0,height=0,button,fail=true;
+  const scroller={isConnected:true,getBoundingClientRect:()=>({height:view,bottom:view})};
+  const host={append(n){button=n;}};
+  const env={make(){return {isConnected:true,dataset:{},setAttribute(){},getBoundingClientRect(){return {top:height-offset};},remove(){this.isConnected=false;}};},requestAnimationFrame(fn){queued.push(fn);},IntersectionObserver:class{constructor(cb){this.cb=cb;}observe(){}disconnect(){disconnected.push(true);}}};
+  vm.createContext(env);vm.runInContext(app.slice(start,end),env);
+  const items=Array.from({length:41},(_,i)=>({i,height:13+(i%4)*7}));
+  const flush=()=>{while(queued.length)queued.shift()();};
+  env.appendReadingItems(host,items,item=>{if(item.i===12&&fail)throw Error('actual renderer failure');rendered.push(item.i);height+=item.height;},scroller);flush();
+  const first=rendered.length;assert.ok(first>0&&first<items.length);
+  while(rendered.length<12){offset=height;button.onclick();flush();}
+  assert.equal(button.dataset.readingFailed,'true');assert.match(button.textContent,/無法載入後續內容/);assert.equal(rendered.length,12);
+  assert.equal(queued.length,0);fail=false;offset=height;button.onclick();flush();
+  while(button.isConnected){offset=height;button.onclick();flush();}
+  assert.deepEqual(rendered,items.map(x=>x.i));assert.equal(scroller.readingDisposers.size,0);assert.ok(disconnected.length>=2);
+  return first;
+ }
+ assert.ok(run(110)>run(60),'larger actual viewport must display more natural items, not a fixed batch');
+});

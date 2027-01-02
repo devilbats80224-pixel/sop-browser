@@ -1,3 +1,4 @@
+import {revealOfficeItem} from './office-reader-scroll.mjs';
 import assert from 'node:assert/strict';
 import {readingLayout} from './layout-acceptance.mjs';
 import {assertReadableDocumentText} from './document-reader-contrast.mjs';
@@ -342,7 +343,7 @@ try{
      assert.equal(await page.locator('#zoom-value').inputValue(),'100',ext+' default scale');
      assert.equal(await page.getByRole('button',{name:'框選翻譯',exact:true}).count(),0,'Region translation remains PDF-only');
      if(ext==='docx'){
-      await active.getByText('文件末尾：復歸點檢已完成。',{exact:true}).scrollIntoViewIfNeeded();
+      await revealOfficeItem(page,active,active.locator('.document-reader'),active.getByText('文件末尾：復歸點檢已完成。',{exact:true}));
       assert.ok(await active.locator('.document-reader').evaluate(el=>el.scrollTop>0),'Word end must be reachable by scrolling');
       const reader=active.locator('.document-reader');
       if(mobile){
@@ -361,11 +362,11 @@ try{
       await page.locator('#zoom-value').fill('100');
       await page.locator('#zoom-value').press('Enter');
      }else if(ext==='pptx'){
+      await revealOfficeItem(page,active,active.locator('.document-reader'),active.getByText('第三張：復歸前確認',{exact:true}));
       assert.equal(await active.locator('.slide').count(),3);
-      await active.getByText('第三張：復歸前確認',{exact:true}).scrollIntoViewIfNeeded();
      }else if(ext==='xlsx'){
       await active.getByRole('button',{name:'換件記錄',exact:true}).click();
-      await active.getByText('換件記錄第 36 筆',{exact:true}).scrollIntoViewIfNeeded();
+      await revealOfficeItem(page,active,active.locator('.document-reader'),active.getByText('換件記錄第 36 筆',{exact:true}));
       assert.ok(await active.locator('.document-reader').evaluate(el=>el.scrollTop>0),'Last row of the second sheet must be reachable');
       await active.getByRole('button',{name:'點檢表',exact:true}).click();
      }else if(ext==='txt'){
