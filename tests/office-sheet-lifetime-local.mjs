@@ -1,3 +1,4 @@
+import {revealOfficeItem} from './office-reader-scroll.mjs';
 import {makeScratch,useScratch,closeServer,closeChild} from './test-scratch.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -53,8 +54,14 @@ try{
  const translate=p.getByRole('button',{name:'翻譯選取文字',exact:true});
  await translate.click();await p.waitForFunction(()=>typeof window.releaseDetachedModel==='function');
  await p.getByRole('button',{name:'換件記錄',exact:true}).click();
- const table=p.locator('.document-panel:visible .sheet-data');
+ const panel=p.locator('.document-panel:visible'),table=panel.locator('.sheet-data');
+ // Read the complete new worksheet before snapshotting it. Its normal lazy
+ // source rows are not stale model mutations; every actual source cell must
+ // still be unchanged after the detached old-sheet request completes.
+ await revealOfficeItem(p,panel,panel.locator('.document-reader'),table.getByText('換件記錄第 36 筆',{exact:true}));
+ await table.getByRole('button',{name:'載入後續內容',exact:true}).waitFor({state:'detached'});
  const originalText=await table.innerText();
+ assert.equal(await table.locator('tr').count(),36);
  await p.evaluate(()=>window.releaseDetachedModel('文字：恢復時間仍有保留。'));
  await p.waitForFunction(()=>window.modelClosed===1);
  await p.waitForFunction(()=>!document.querySelector('.office-selection-action').disabled);
